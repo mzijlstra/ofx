@@ -1355,6 +1355,12 @@ blocks each of these for up to gvfs's 90 s. On a thread it also holds ofx's exit
     - **The two main-thread waits:** an action on a share starts its child and returns at once
       (polled as the listing is, "Renaming…" meanwhile, one far action at a time); a file's type
       for Open With and Properties is guessed by its name at once and corrected when gio answers.
+11. **A look at the other Omarchy file browsers** (Michael, 2026-11-11): DHH's folio
+    (github.com/omacom/folio, started 2026-11-10) and flea (github.com/thisisgm/flea). Read each
+    (its README, its code, a build if it builds without touching the desktop) and write a short
+    comparison: what it does that ofx doesn't, how it is built (language, toolkit, how it keeps
+    up with Omarchy's themes), its keys, and what ofx could take or should do differently. A
+    read, not a race: Michael picks what, if anything, becomes a step.
 
 ## F15 design: key bindings the user sets (2026-11-08; Michael's answers the same day)
 
