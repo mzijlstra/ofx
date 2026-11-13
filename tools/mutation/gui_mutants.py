@@ -1302,7 +1302,7 @@ MUTANTS = [
     ('gui/far.c', "            if (buf[i] == '\\n') atomic_fetch_add(&fw.said, 1), atomic_store(&watch.list_ready, true), wake_main();", "            if (buf[i] == '\\n') atomic_fetch_add(&fw.said, 1), wake_main();", 'f16'),   # (step 10 B1)
     ('gui/far.c', '    return getenv("OFX_TEST_FAR_INOTIFY") != NULL;   // (a test', '    return false;   // (a test', 'f16'),   # (step 10 B1)
     ('gui/main.c', '    if (far_watch_lost() && app.far_on) app.far_relist_due', '    if (0 && app.far_on) app.far_relist_due', 'f16'),   # (step 10 B1 review)
-    ('gui/far.c', '    atomic_store(&fw.ended, gen), wake_main();   // (its child is gone', '    wake_main();   // (its child is gone', 'f16'),   # (step 10 B1 review)
+    ('gui/far.c', '    while (cur < gen && !atomic_compare_exchange_weak(&fw.ended, &cur, gen)) {}\n', '', 'f16'),   # (retargeted, step 10 B1 confirm)
     ('gui/main.c', '    if (!window_focused()) return false;   // (none while in the background', '    if (0) return false;   // (none while in the background', 'f16'),   # (step 10 B1 review)
     ('gui/main.c', '    return IsWindowFocused() && !script.unfocused;', '    return !script.unfocused;', 'f16'),   # (step 10 B1 review)
     ('gui/far.c', 'far.killed[far.nkilled].at = silent ? 0 : now_ms();', 'far.killed[far.nkilled].at = now_ms();', 'net'),   # (step 10 B1 review)

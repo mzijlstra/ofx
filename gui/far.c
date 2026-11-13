@@ -452,7 +452,11 @@ static void *far_watch_read(void *arg)
         for (ssize_t i = 0; i < n; i++)
             if (buf[i] == '\n') atomic_fetch_add(&fw.said, 1), atomic_store(&watch.list_ready, true), wake_main();
     close(out);
-    atomic_store(&fw.ended, gen), wake_main();   // (its child is gone: the main loop goes on without it)
+    // (the highest number wins: an older watch's child, held in the kernel, may end after a newer
+    // one's and must not hide it; step 10 B1 confirm)
+    unsigned cur = atomic_load(&fw.ended);
+    while (cur < gen && !atomic_compare_exchange_weak(&fw.ended, &cur, gen)) {}
+    wake_main();   // (its child is gone: the main loop goes on without it)
     return NULL;
 }
 
