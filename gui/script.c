@@ -4,7 +4,8 @@
 //
 // One command per line; # starts a comment.
 //   settle                  wait until the window's size has held for 20 frames (the compositor
-//                           resizes a new window after its first frames)
+//                           resizes a new window after its first frames) and the icon theme's
+//                           indexes are read (gui/icondb.c's thread)
 //   wait <frames>
 //   sleep <ms>              frames until that much time has passed
 //   key <name>              the event a real key sends (ui/keys.c, F15): ctrl-, shift- and alt-
@@ -85,6 +86,9 @@
 //                           pointer move only when it changes what is lit or dragged.
 //   wait-for <ms> <word>... frames until every word is in the state line (a reload comes in its
 //                           own time); an expectation, failed when <ms> pass
+//   doherty <ms> <reason>   this script's longest turn of the main loop may take up to <ms>, not
+//                           400 (the Doherty check, plan.md step 9: a stall we accept is a number
+//                           we chose, and the reason says why)
 //   quit
 //   quits <frames>          the next command must make the window quit within that many frames
 //                           (the last tab's Ctrl+W); what follows it is never run. Without it, a
@@ -116,7 +120,13 @@ static struct {
     bool  gave;          // this frame's command was input (a key, the pointer), not a wait or a check
     bool  user_keys;     // the keyboard's keys and characters reach the window (`user-keys`)
     bool  user_pointer;  // the pointer's input reaches it, as an unscripted window's (`user-pointer`)
+    int   doherty_ms;    // the longest turn allowed (`doherty`; 0: DOHERTY_MS)
 } script;
+
+// The Doherty check (plan.md step 9, Michael 2026-11-10, after LaurieWired's note on the Doherty
+// Threshold): 400 ms is the most a response may take before it breaks the user's flow, so a
+// script whose window took longer in one turn of its main loop fails; past 100 it says so.
+enum { DOHERTY_MS = 400, DOHERTY_WARN_MS = 100 };
 
 static u8 script_mem[KiB(256)];
 
@@ -537,9 +547,13 @@ static void script_state(char *out, size_t cap)
     snprintf(owapp, sizeof owapp, "%.*s", owsel >= 0 ? (int)ow.apps.a[owsel].id.len : 1, owsel >= 0 ? ow.apps.a[owsel].id.p : "-");
     // The icon drawn for that app: its file's name ("-" none).
     const char *owicon = "-";
+    char owicontheme[64] = "-";
     if (owsel >= 0) {
         IconSlot *ic = ow_icon(owsel);
         if (ic && ic->file[0]) owicon = strrchr(ic->file, '/') ? strrchr(ic->file, '/') + 1 : ic->file;
+        // (the icon theme it came from: what a theme change while the panel is up changes, plan.md step 9)
+        const char *th = ic && ic->file[0] ? strstr(ic->file, "/icons/") : NULL;
+        if (th) snprintf(owicontheme, sizeof owicontheme, "%.*s", (int)strcspn(th + 7, "/"), th + 7);
     }
     int owtex = 0;   // the panel's icon textures held (none once it closed)
     for (isize i = 0; i < UI_APPS_MAX; i++) owtex += ow.icon[i].tex.id != 0;
@@ -601,7 +615,7 @@ static void script_state(char *out, size_t cap)
     sw(out, cap, &len, "w=%d ", GetScreenWidth());
     sw(out, cap, &len, "h=%d ", GetScreenHeight());
     sw(out, cap, &len, "themes=%d ", app.themes);
-    sw(out, cap, &len, "frame_ms_max=%.1f ", (double)frame_us_max / 1000.0);
+    sw(out, cap, &len, "maxframe=%d maxframeat=%d ", (int)(turn_us_max / 1000), turn_max_line);   // (the Doherty check, plan.md step 9)
     sw(out, cap, &len, "icon=%s ", icon);
     sw(out, cap, &len, "shown=%d ", app.show_hidden);
     sw(out, cap, &len, "sort=%s ", app.ui.sort.key == SORT_NAME ? "name" : app.ui.sort.key == SORT_SIZE ? "size" : "mtime");
@@ -798,7 +812,7 @@ static void script_state(char *out, size_t cap)
     sw(out, cap, &len, "own=%td ", app.ui.ow.list.n);
     sw(out, cap, &len, "owsel=%td ", app.ui.ow.list.sel);
     sw(out, cap, &len, "owapp=%s ", owapp);
-    sw(out, cap, &len, "owicon=%s ", owicon);
+    sw(out, cap, &len, "owicon=%s owicontheme=%s ", owicon, owicontheme);
     sw(out, cap, &len, "owtex=%d ", owtex);
     sw(out, cap, &len, "owtype=%s ", ow.type[0] ? ow.type : "-");
     sw(out, cap, &len, "owfiles=%td ", ow.n);
@@ -837,7 +851,7 @@ static void script_state(char *out, size_t cap)
     sw(out, cap, &len, "hitdrawn=%d ", hitdrawn);
     sw(out, cap, &len, "datecol=%s ", VIEWS[app.ui.view].date_col);
     sw(out, cap, &len, "datecolw=%.0f ", date_w());
-    sw(out, cap, &len, "owreads=%d ", ow_idb_reads);
+    sw(out, cap, &len, "iconreads=%d iconsbusy=%d ", atomic_load(&idb.reads), icondb_busy());   // (the icon indexes read on a thread, plan.md step 9)
     sw(out, cap, &len, "conf=%s ", confw);
     sw(out, cap, &len, "confbad=%d ", app.conf.bad);
     sw(out, cap, &len, "seldate=%s ", seldate);
@@ -884,7 +898,6 @@ static void script_state(char *out, size_t cap)
     if (len >= 0 && (size_t)len < cap) len += snprintf(out + len, cap - (size_t)len, " statusbad=%d status=%s", app.status[0] && app.status_bad, app.status[0] ? app.status : "-");
     // (cut short, its last words, status= among them, would fail an expect that is right: F13 code-health review)
     if (len < 0 || (size_t)len >= cap) script_fail("the state line is %d bytes, more than its %zu", len, cap);
-    frame_us_max = 0;
 }
 
 // Whether every word of `words` is a whole word of line.
@@ -1090,6 +1103,11 @@ static void script_end(void)
         line = str_trim(line), n++;
         if (line.len && line.p[0] != '#') script.expects++, script_fail("the window quit before line %d, the script's end not reached", n);
     }
+    int ms = (int)(turn_us_max / 1000), limit = script.doherty_ms ? script.doherty_ms : DOHERTY_MS;
+    printf("script: longest turn %d ms (line %d)\n", ms, turn_max_line);
+    script.expects++;
+    if (ms > limit) script_fail("the Doherty check: a turn of the main loop took %d ms at line %d, past %d ms", ms, turn_max_line, limit);
+    else if (ms > DOHERTY_WARN_MS && !script.doherty_ms) printf("script: warning: a turn took %d ms at line %d (past %d; the limit is %d)\n", ms, turn_max_line, DOHERTY_WARN_MS, limit);
     printf("script: %d of %d expectations failed\n", script.failed, script.expects);
     fflush(stdout);
 }
@@ -1118,8 +1136,8 @@ static bool script_input(UiInput *in)
     }
     if (script.settling) {
         int w = GetScreenWidth(), h = GetScreenHeight();
-        if (w == script.settle_w && h == script.settle_h) script.settle_n++;
-        else script.settle_w = w, script.settle_h = h, script.settle_n = 0;
+        if (w == script.settle_w && h == script.settle_h && !icondb_busy()) script.settle_n++;   // (the theme's icons read too: icondb.c,
+        else script.settle_w = w, script.settle_h = h, script.settle_n = 0;                    // and drawn in the 20 frames after)
         if (script.settle_n < 20) return true;
         script.settling = false;
     }
@@ -1158,6 +1176,11 @@ static bool script_input(UiInput *in)
             script.settling = true, script.settle_n = 0;
         } else if (str_eq(cmd, S("wait"))) {
             script.wait = atoi(a);
+        } else if (str_eq(cmd, S("doherty"))) {
+            isize sp2 = str_find(arg, ' ');
+            script.doherty_ms = atoi(a);
+            if (script.doherty_ms <= DOHERTY_WARN_MS || sp2 < 0 || str_trim(str_cut(arg, sp2, arg.len)).len == 0)
+                script_fail("doherty takes a limit past %d ms and its reason: %s", DOHERTY_WARN_MS, a);
         } else if (str_eq(cmd, S("sleep"))) {
             script.until = now_ms() + atoi(a);
         } else if (str_eq(cmd, S("key"))) {
@@ -1348,7 +1371,7 @@ static bool script_input(UiInput *in)
         // What gives the window input, as for a user: not a wait, a check, a point computed, another
         // program's copy; a pointer move only when it changes what is lit or dragged, as
         // input_real's (review, 2026-11-05).
-        static const Str passive[] = { S("settle"), S("wait"), S("sleep"), S("state"), S("expect"), S("wait-for"), S("quits"), S("shot"), S("sh"), S("idle"),
+        static const Str passive[] = { S("settle"), S("wait"), S("sleep"), S("doherty"), S("state"), S("expect"), S("wait-for"), S("quits"), S("shot"), S("sh"), S("idle"),
                                        S("point-ui"), S("point-menu"), S("point-side"), S("user-keys"), S("user-pointer"), S("clip-text"), S("clip-drop") };
         script.gave = true;
         for (size_t k = 0; k < sizeof passive / sizeof *passive; k++) script.gave &= !str_eq(cmd, passive[k]);

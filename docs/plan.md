@@ -1327,6 +1327,18 @@ blocks each of these for up to gvfs's 90 s. On a thread it also holds ofx's exit
    main-loop iteration since start in the state line (`maxframe=` ms, the script's own waits not
    counted), and run.sh fails a group whose window went past 400 ms (a warning past 100). Every GUI
    script becomes a latency check; a stall we accept is a number we chose.
+   - **Done 2026-11-13** (branch `doherty`): the window's longest turn (less the script's own
+     work: its commands, `sh`, shots) is in the state line (`maxframe=`, `maxframeat=`) and printed
+     at each script's end; past 400 ms the script fails, past 100 it warns; `doherty <ms> <reason>`
+     names a chosen stall. The first measurement: the median script's longest turn was 585 ms,
+     every window's first frame, re-reading the icon theme's index (about 600 ms on Yaru) for a
+     scale change, which needs only the cache emptied. Then the index itself: read on a thread
+     (gui/icondb.c, Michael's pick over reading GTK's icon-theme.cache or accepting it), with Open
+     With's app index, so a theme switch (0.6 to 1.2 s), the first Open With (about 350 ms) and a
+     window's start no longer wait for it. After: median 17 ms; past 100 only the named ones,
+     watchgap (its test knob's 300 ms sleep), net and f16f (the bounded `--do` wait, 1.5 s and the
+     test's 3 s, which step 10 removes). Also found: a test window's PATH held `~/.local/bin`, where
+     `make install` now puts `ofx-list`; run-script leaves home's folders off it.
 10. **Responsive on a slow or failing drive** (Michael, 2026-11-10: USB drives that fail hang the
     window). The main thread's waits that can pass 400 ms today: an action on a share (`ofx-list
     --do`, up to 1.5 s, step 3b), a file's type for Open With and Properties (`gio info`, up to 1 s),

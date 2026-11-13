@@ -147,6 +147,7 @@ static void timer_stop(void)
 
 #include "watch.c"
 #include "browse.c"   // (F16 step 7e: Browse Network)
+#include "icondb.c"   // (plan.md step 9: the icon theme's indexes, read on a thread)
 #include "clipboard.c"
 #include "dnd.c"
 #include "far.c"      // (before counts.c: a far folder's counts are its lister's)
@@ -162,7 +163,7 @@ static u8 frame_mem[MiB(1)];       // strings for one frame; reset before each l
 static u8 clay_mem[MiB(8)];        // Clay's own arena, checked against Clay_MinMemorySize
 static u8 list_mem[2][MiB(32)];    // the folder shown, and the one being read (a failed read keeps the old)
 static u8 data_mem[MiB(4)];        // the MIME database and the user directories, read once
-static u8 icon_mem[MiB(16)];       // the icon theme's index and the icon cache; reset on a theme change
+static u8 icon_mem[MiB(16)];       // the icon cache (the theme's index is icondb.c's); reset as it empties
 static u8 scratch_mem[MiB(1)];
 static u8 undo_mem[MiB(4)];        // the undo record's paths
 static u8 own_mem[MiB(2)];         // what ofx itself copied or cut
@@ -323,7 +324,6 @@ static struct {
     Theme     theme_list;   // the files area's (theme_fit_list); theme is the frame's (theme_fit), 2026-11-07
     MimeDb    mime_db;
     UserDirs  user_dirs;
-    IconDb    icons;
     IconSlot  slot[ICONS_MAX];
     int       nslots;
     StrMap    slot_of;
@@ -509,7 +509,12 @@ static void set_status(bool bad, const char *fmt, ...)
 }
 
 static char clay_error[256];
-static i64  frame_us_max;   // the slowest frame (draw and swap) since a script's last `state`
+// The Doherty check (plan.md step 9, Michael 2026-11-10: 400 ms is the most a response may take
+// before it breaks the user's flow): a scripted window's longest turn of the main loop since it
+// opened (input handled, its action run, workers' answers taken, a frame drawn), less the script's
+// own work (its commands, `sh` among them, and shots), and the script's line it ran at.
+static i64 turn_us_max, script_us;
+static int turn_max_line;
 
 static i64 now_us(void)
 {
@@ -597,7 +602,7 @@ static void theme_apply(void)
     app.theme_list = app.theme;
     theme_fit_list(&app.theme_list);   // (2026-11-07: the files area only rescued)
     theme_fit(&app.theme);             // (the frame's colours read on their backgrounds)
-    icons_reset();
+    icondb_start(app.theme.icons);     // (its icons read on a thread: the cache emptied as they come)
 }
 
 #include "script.c"
@@ -691,6 +696,7 @@ static void arenas_init(void)
     arena_init(&lists[1], "list", list_mem[1], sizeof list_mem[1]);
     arena_init(&data, "data", data_mem, sizeof data_mem);
     arena_init(&icona, "icons", icon_mem, sizeof icon_mem);
+    strmap_init(&app.slot_of, &icona, ICONS_MAX);   // (the cache, empty: icon_slots_reset empties it again)
     arena_init(&scratch, "scratch", scratch_mem, sizeof scratch_mem);
     arena_init(&undoa, "undo", undo_mem, sizeof undo_mem);
     arena_init(&owna, "clipboard", own_mem, sizeof own_mem);
@@ -702,7 +708,6 @@ static void arenas_init(void)
     arena_init(&doomeda, "delete", doomed_mem, sizeof doomed_mem);
     arena_init(&propsa, "properties", props_mem, sizeof props_mem);
     arena_init(&owa, "open with", ow_mem, sizeof ow_mem);
-    arena_init(&owia, "open with icons", ow_idb_mem, sizeof ow_idb_mem);
     undo.arena = &undoa;
 }
 
@@ -1026,7 +1031,7 @@ int main(int argc, char **argv)
         if (app.zoomed) ui_refit(&app.ui.list, cols, rows), app.zoomed = false, dirty = true;
         // Once a zoom or view change: the cache emptied, it fills with this size's icons (a frame
         // that alone needs more than it holds would otherwise empty it every frame: f62c).
-        if (app.icons_missed && app.icons_reset_armed) icons_reset(), app.icon_full_resets++, app.icons_reset_armed = false, dirty = true;
+        if (app.icons_missed && app.icons_reset_armed) icon_slots_reset(), app.icon_full_resets++, app.icons_reset_armed = false, dirty = true;
         app.icons_missed = false;
         if (cols != (int)ui_cols(&app.ui.list)) ui_set_cols(&app.ui.list, cols), dirty = true;
         if (rows != app.ui.list.rows) ui_resize(&app.ui.list, rows), dirty = true;
@@ -1034,17 +1039,17 @@ int main(int argc, char **argv)
         if (ui_tip_tick(&app.tip, now_ms())) dirty = true;
         if (spring_tick() || (files_over() && app.spring_tab >= 0)) dirty = true;   // (its bar fills as it waits)
         if (files_over() && app.drop.reloads != app.reloads) drop_find(app.drag_px, app.drag_py), dirty = true;   // (the rows under a still pointer changed)
+        i64 turn0 = now_us();
+        script_us = 0;
         if (dirty || scripted) {
             bool asked = dirty;   // (a frame an unscripted window draws too: what the script's checks read)
-            i64 t0 = now_us();
             draw();
             i64 ta = now_us();
             if (scripted) script_after_draw();
             if (scripted && asked) script_drawn();
             i64 tb = now_us();
+            script_us += tb - ta;
             SwapScreenBuffer();
-            i64 us = now_us() - t0 - (tb - ta);
-            if (us > frame_us_max) frame_us_max = us;
             dirty = font_frame_end();   // out of atlas: the next frame starts from an empty one
             // The frame may have moved things under the pointer: lit again, at once.
             Vector2 m = GetMousePosition();
@@ -1056,9 +1061,12 @@ int main(int argc, char **argv)
         PollInputEvents();   // waits for input, or for watch.c's wake-up
         if (atomic_exchange(&close_signal, false)) close_asked = true, closing_all = true;
         dirty |= poll_workers();
+        if (icondb_take()) icon_slots_reset(), ow_icons_again(), dirty = true;   // (the theme's icon indexes read: plan.md step 9)
         bool seen;
         UiInput in = input_real(&seen);
+        i64 s0 = now_us();
         if (scripted && !script_merge(&in, dirty, &seen)) break;
+        script_us += now_us() - s0;
         input_feed(&in, &seen);
         bool was_editing = app.ui.focus == UI_FOCUS_EDIT, was_confirming = app.ui.confirming;
         UiAction a = ui_handle(&app.ui, (UiNames){ list_name, NULL, list_dir }, &in);
@@ -1080,6 +1088,8 @@ int main(int argc, char **argv)
         // The search field changed (F9): it is searched for 150 ms after the last change.
         if (app.ui.search_edited) app.ui.search_edited = false, app.search_due = now_ms() + SEARCH_TYPE_MS, timer_at(wake_due());
         dirty |= seen;
+        i64 turn = now_us() - turn0 - script_us;
+        if (scripted && turn > turn_us_max) turn_us_max = turn, turn_max_line = script.line;
     }
     if (scripted) script_end();
     app_end();

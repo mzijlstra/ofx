@@ -99,7 +99,7 @@ MUTANTS = [
     # F5.4: a theme switch as omarchy-theme-set makes it
     (W, "        if (e->wd == atomic_load(&watch.current_wd)) *theme = true, rewatch = true;", "        if (e->wd == atomic_load(&watch.current_wd)) rewatch = true;"),
     (W, "        if (e->wd == atomic_load(&watch.theme_wd) && !(e->mask & IN_IGNORED)) *theme = true;", ""),
-    (G, "    theme_fit(&app.theme);             // (the frame's colours read on their backgrounds)\n    icons_reset();", "    theme_fit(&app.theme);             // (the frame's colours read on their backgrounds)"),
+    ('gui/main.c', '    icondb_start(app.theme.icons);     // (its icons read on a thread: the cache emptied as they come)\n', ''),   # (retargeted, Doherty, step 9)
     # F6
     (W, "        if (watch.mount_wd >= 0 && e->wd == watch.mount_wd) *mounts = true;\n", ""),
     ('gui/main.c', '    if (atomic_exchange(&watch.mounts_ready, false)) far_mounts_changed(), places_reload(), trash_state(), dirty = true;\n', ''),   # (retargeted, step C)
@@ -129,7 +129,7 @@ MUTANTS = [
     ('gui/files.c', "    int c = (w - side_w() - 2 * PAD) / cell_w();", "    int c = (w - 2 * PAD) / cell_w();"),
     ('gui/files.c', "    int r = app.ui.grid ? (room - PAD) / cell_h() : (room - COLS_H) / ROW_H;", "    int r = (room - COLS_H) / ROW_H;"),
     ('gui/input.c', "    for (int r = 0; r < list_cells() && h.row < 0; r++)", "    for (int r = 0; r < app.ui.list.rows && h.row < 0; r++)"),
-    ('gui/folder.c', "    if (!same && app.nslots >= app.icons_max) icons_reset(), app.icon_full_resets++;\n", ""),
+    ('gui/folder.c', '    if (!same && app.nslots >= app.icons_max) icon_slots_reset(), app.icon_full_resets++;\n', ''),   # (retargeted, Doherty, step 9)
     (G, "        if (rows != app.ui.list.rows) ui_resize(&app.ui.list, rows), dirty = true;\n", ""),
     ('gui/files.c', "    if (!app.ui.grid) return 1;\n    int c = (w", "    int c = (w"),
     ('gui/icons.c', "    return app.ui.grid ? grid_px() : ICON_PX;", "    return ICON_PX;"),
@@ -165,7 +165,7 @@ MUTANTS = [
     ('gui/input.c', "    return on && !keys_since_pointer ? hover_at(x, y) : hover_at(-1e6f, -1e6f);", "    return hover_at(x, y);"),
     (G, "            if (scripted && !script.user_pointer ? script.pointing && hover_refresh(true, script.px, script.py) : hover_refresh(IsCursorOnScreen(), m.x, m.y))\n                dirty = true, glfwPostEmptyEvent();\n", ""),
     # a full icon cache at a zoom (F6.3 review)
-    (G, "        if (app.icons_missed && app.icons_reset_armed) icons_reset()", "        if (app.icons_missed) icons_reset()"),
+    ('gui/main.c', '        if (app.icons_missed && app.icons_reset_armed) icon_slots_reset()', '        if (app.icons_missed) icon_slots_reset()'),   # (retargeted, Doherty, step 9)
     ('gui/actions.c', "        app.icons_reset_armed = true;   // the other", "        ;   // the other"),
     ('gui/icons.c', "return app.icons_missed = true, arena_restore(&scratch, mark), NULL;", "return arena_restore(&scratch, mark), NULL;"),
     # F6.4: previews in the icon view
@@ -260,7 +260,7 @@ MUTANTS = [
     (OW, '            if ((str_ends_with(icon, S(".png")) || str_ends_with(icon, S(".svg"))) && access(f, R_OK) == 0) file = f;', '', 'f73'),
     (OW, '    return s->tex.id ? s : icon_for(generic, &generic, 1);', '    return s;', 'f73'),
     (OW, '        if (file) icon_tex_load(s, file, ICON_PX);', '', 'f73'),
-    (OW, '            file = icon_find(&scratch, &ow.idb, &icon, 1, ICON_PX, app.icon_scale);', '            file = NULL;', 'f73'),
+    ('gui/openwith.c', '            file = icon_find(&scratch, icondb_apps(), &icon, 1, ICON_PX, app.icon_scale);', '            file = NULL;', 'f73'),   # (retargeted, Doherty, step 9)
     (OW, '        if (ow.icon[i].tex.id) UnloadTexture(ow.icon[i].tex);\n        ow.icon[i] = (IconSlot){ 0 }, ow.icon_tried[i] = false;', '        ow.icon_tried[i] = false;', 'f73'),
     (G, '        if (app.ui.panel != UI_PANEL_OW && ow.icons_on) ow_drop();   // the panel closed: its icons go (F7.3)', '', 'f73'),
     ('gui/icons.c', '    if (str_ends_with(str_from_c(file), S(".svg"))) {', '    if (false) {', 'f73'),
@@ -1271,4 +1271,17 @@ MUTANTS = [
     ('gui/connect.c', '    return app.ui.view == UI_VIEW_NETWORK && (browse_server_of(app.cwd) ? connect_busy() : browse_busy());', '    return app.ui.view == UI_VIEW_NETWORK && browse_busy();', 'f16'),   # (7e code-health C)
     ('gui/connect.c', '    return app.ui.view == UI_VIEW_NETWORK && (browse_server_of(app.cwd) ? connect_busy() : browse_busy());', '    return app.ui.view == UI_VIEW_NETWORK && connect_busy();', 'f16'),   # (7e code-health C)
     ('gui/browse.c', '    if (browse.running) browse.again = true;\n    else {', '    {', 'f16'),   # (7e code-health D: two queries at once)
+    ('gui/icondb.c', '    if (took) idb.live = idb.done, idb.done = -1,', '    if (took) idb.done = -1,', 'f54'),   # (Doherty, step 9)
+    ('gui/icondb.c', '    if (busy) idb.again = true;', '    if (busy) {}', 'f54'),   # (Doherty, step 9)
+    ('gui/icondb.c', '    if (idb.again && !idb.running && icondb_spawn()) idb.again = false;', '    idb.again = false;', 'f54'),   # (Doherty, step 9)
+    ('gui/icondb.c', '    bool busy = idb.running || idb.done >= 0 || idb.again;\n    pthread_mutex_unlock', '    bool busy = idb.running;\n    pthread_mutex_unlock', 'f63'),   # (Doherty, step 9)
+    ('gui/main.c', '        if (icondb_take()) icon_slots_reset(), ow_icons_again(), dirty = true;', '        if (icondb_take()) ow_icons_again(), dirty = true;', 'f54'),   # (Doherty, step 9)
+    ('gui/main.c', '        if (icondb_take()) icon_slots_reset(), ow_icons_again(), dirty = true;', '        if (icondb_take()) icon_slots_reset(), dirty = true;', 'f54'),   # (Doherty, step 9)
+    ('gui/script.c', '    if (ms > limit) script_fail(', '    if (0) script_fail(', 'harness'),   # (Doherty, step 9)
+    ('gui/script.c', 'limit = script.doherty_ms ? script.doherty_ms : DOHERTY_MS;', 'limit = DOHERTY_MS;', 'harness'),   # (Doherty, step 9)
+    ('gui/main.c', '        script_us += now_us() - s0;\n', '', 'f2'),   # (Doherty, step 9)
+    ('gui/main.c', '            script_us += tb - ta;\n', '', 'f2'),   # (Doherty, step 9)
+    ('gui/main.c', '        if (scripted && turn > turn_us_max) turn_us_max = turn,', '        if (0) turn_us_max = turn,', 'harness'),   # (Doherty, step 9)
+    ('gui/script.c', 'if (w == script.settle_w && h == script.settle_h && !icondb_busy()) script.settle_n++;', 'if (w == script.settle_w && h == script.settle_h) script.settle_n++;', 'f63'),   # (Doherty, step 9)
+    ('tools/gui/run-script.sh', 'PATH="$T/fakes:$test_path"', 'PATH="$T/fakes:\\$PATH"', 'f16'),   # (Doherty, step 9)
 ]

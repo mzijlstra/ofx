@@ -348,7 +348,7 @@ static Clay_RenderCommandArray layout(int w, int h)
 static void draw(void)
 {
     font_set_dpi(GetWindowScaleDPI().x);
-    if (window_scale() != app.icon_scale) icons_reset();
+    if (window_scale() != app.icon_scale) icon_slots_reset();
     font_frame_begin();
     thumbs_frame();
     Clay_RenderCommandArray cmds = layout(GetScreenWidth(), GetScreenHeight());

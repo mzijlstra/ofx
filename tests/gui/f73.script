@@ -25,7 +25,13 @@ shot ow-panel.png
 key down
 expect owlist=1 owsel=0
 char j
-expect owapp=ofx-t-code.desktop owicon=utilities-terminal.png
+expect owapp=ofx-t-code.desktop owicon=utilities-terminal.png owicontheme=Yaru
+# A theme change with the panel up: its icons follow, once the new theme's index is read (on a
+# thread: plan.md step 9). HighContrast has its own utilities-terminal; the run's theme comes back.
+sh C="$OFX_ROOT/state/omarchy/current"; rm -rf "$OFX_ROOT/theme.keep" "$C/next-theme"; cp -r "$C/theme" "$OFX_ROOT/theme.keep" && cp -r "$C/theme" "$C/next-theme" && echo HighContrast > "$C/next-theme/icons.theme" && rm -rf "$C/theme" && mv "$C/next-theme" "$C/theme"
+wait-for 6000 ow=1 icons=HighContrast owicontheme=HighContrast iconsbusy=0
+sh C="$OFX_ROOT/state/omarchy/current"; rm -rf "$C/theme" && mv "$OFX_ROOT/theme.keep" "$C/theme"
+wait-for 6000 ow=1 owicontheme=Yaru iconsbusy=0
 char j
 expect owapp=ofx-t-helper.desktop owicon=ofx-t-vec.svg
 char j

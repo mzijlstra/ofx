@@ -9,13 +9,15 @@ static int window_scale(void)
 }
 
 // Every texture dropped, and the icon theme read again: a theme change, or a new scale.
-static void icons_reset(void)
+// The icon cache emptied (its textures, and the names that find them): a scale change, a cache
+// that filled, the theme's index read anew (icondb.c). The index itself isn't read here: on the
+// main thread it took about 600 ms on Yaru (plan.md step 9, the Doherty check).
+static void icon_slots_reset(void)
 {
     for (int i = 0; i < app.nslots; i++)
         if (app.slot[i].tex.id) UnloadTexture(app.slot[i].tex);
     app.nslots = 0;
     arena_reset(&icona);
-    icon_load(&icona, &app.icons, str_from_c(app.theme.icons));
     strmap_init(&app.slot_of, &icona, ICONS_MAX);
     app.icon_scale = window_scale();
 }
@@ -90,7 +92,7 @@ static IconSlot *icon_for_px(Str key, const Str *given, isize ngiven, int px)
     isize n = given ? ngiven : mime_icon_names(&scratch, &app.mime_db, key, names);
     IconSlot *s = &app.slot[app.nslots];
     *s = (IconSlot){ .key = { arena_cstr(&icona, slot_key), slot_key.len } };
-    const char *file = icon_find(&scratch, &app.icons, given ? given : names, n, px, app.icon_scale);
+    const char *file = icon_find(&scratch, icondb_files(), given ? given : names, n, px, app.icon_scale);
     if (file) icon_tex_load(s, file, px);
     arena_restore(&scratch, mark);
     strmap_put(&app.slot_of, s->key, app.nslots);

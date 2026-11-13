@@ -6,7 +6,7 @@
 # printed whole, in order, once all are done; clip, keys and dnd share one (each starts a sway,
 # which takes the first free wayland-N).
 # The groups (one or more scripts on one tree): browse big gone watchgap f2 f3 f4 f5 f52 f53 f54
-# f6 (f6, f6b) usb f62 (f62, f62b, f62c) f63 (f63, f63b, f63c, f63d) f64 (f64, f64b, f64c, f64d) f7 (f7, f7b) f72 (f72, f72m) f73 (f73, f73b, f73c, f73d) f74 f75 (f75, f75b, f75c) f15 (f15, f15b) f16 (f16, f16b, f16c, f16d, f16e, f16f, f16g, f16h, f16q, f16s, f16v, f16w) net (net, netq, netc, netu, nets, netf, netn: the last only with the NFS test server) f8 (f8, f8b, f8c, f8d, f8e) f9 (f9, f9b) f10 (f10, f10b, f10c, f10d) f11 (f11, f11b, f11c, f11d, f11e, f11f, f11g, f11h, f11i, f11j, f11k, f11l, f11m, f11n, f11o, f11p, f11q, f11r, f11s, f11t) f12 (f12, f12b) f12g f12h f12i f13 (f13, f13b, f13c, f13d, f13e, f13f, f13g, f13h) clip (clip, copypath) keys dnd (dnd, dndb, dndc, dndd, dnde, dndf, dndg, dndh, dndi, dndj, dndk) (the three in sway) hang guard3 guard harness (harness, harnessb, harnessc, harnessd). Named ones only, or all of them; a group
+# f6 (f6, f6b) usb f62 (f62, f62b, f62c) f63 (f63, f63b, f63c, f63d) f64 (f64, f64b, f64c, f64d) f7 (f7, f7b) f72 (f72, f72m) f73 (f73, f73b, f73c, f73d) f74 f75 (f75, f75b, f75c) f15 (f15, f15b) f16 (f16, f16b, f16c, f16d, f16e, f16f, f16g, f16h, f16q, f16s, f16v, f16w) net (net, netq, netc, netu, nets, netf, netn: the last only with the NFS test server) f8 (f8, f8b, f8c, f8d, f8e) f9 (f9, f9b) f10 (f10, f10b, f10c, f10d) f11 (f11, f11b, f11c, f11d, f11e, f11f, f11g, f11h, f11i, f11j, f11k, f11l, f11m, f11n, f11o, f11p, f11q, f11r, f11s, f11t) f12 (f12, f12b) f12g f12h f12i f13 (f13, f13b, f13c, f13d, f13e, f13f, f13g, f13h) clip (clip, copypath) keys dnd (dnd, dndb, dndc, dndd, dnde, dndf, dndg, dndh, dndi, dndj, dndk) (the three in sway) hang guard3 guard harness (harness, harnessb, harnessc, harnessd, harnesse, harnessf, harnessg). Named ones only, or all of them; a group
 # that fails says "== <script>: FAILED" or "<group>: FAILED" (tools/mutation/gui.py reads it).
 set -u
 par=1
@@ -916,7 +916,18 @@ h() {   # <script> <rc> <line the output must hold>
 }
 h harness 1 "the window quit before line 7, the script's end not reached"
 h harnessb 1 "the window didn't quit"
-h harnessc 0 "script: 0 of 0 expectations failed"
+h harnessc 0 "script: 0 of 1 expectations failed"   # (the one: the Doherty check, plan.md step 9)
 h harnessd 1 "the window quit during a wait-for, before the script's end"
+# The Doherty check (plan.md step 9): a turn of 500 ms (the watch knob's sleep, as a folder opens)
+# fails a script, unless it names that stall with `doherty`.
+mkdir -p "$T/tree/sub"
+export OFX_TEST_WATCH_DELAY_MS=500
+h harnesse 1 "the Doherty check: a turn of the main loop took 5[0-9][0-9] ms"
+h harnessf 0 "script: 0 of 2 expectations failed"
+unset OFX_TEST_WATCH_DELAY_MS
+# A shot is the script's work, not the window's: its turn (about 120 ms to write the PNG) isn't
+# counted, so no warning.
+h harnessg 0 "script: 0 of 1 expectations failed"
+if grep -q "warning: a turn" "$T/harnessg.out"; then cat "$T/harnessg.out"; echo "harness: FAILED (harnessg: a shot counted as the window's)"; fail=1; fi
 fi
 exit $fail

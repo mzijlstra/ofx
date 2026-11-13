@@ -247,6 +247,14 @@ copy, scripts included, so editing `tests/gui` during a run is safe.
   `OFX_TEST_COPY_DELAY_MS` sleeps per copied block (500 ms at most).
 - The script language is at the top of `gui/script.c`. Start every script with `settle`; check the
   `state` line rather than screenshots where you can.
+- **The Doherty check** (docs/plan.md step 9): every script's window must answer within 400 ms.
+  Its longest turn of the main loop (input, the action, the workers' answers, a frame; not the
+  script's own commands or shots) is printed at the end; past 400 ms the script fails, naming the
+  line; past 100 it warns. A stall we chose is named in the script, `doherty <ms> <reason>`
+  (watchgap, net, f16f). Work that would take longer goes off the main thread, as the icon theme's
+  indexes do (gui/icondb.c).
+- run-script leaves the folders under your home off the window's PATH (`~/.local/bin` holds the
+  installed `ofx-list` and `ofx-clean`), so a test of "not installed" sees none.
 
 ## Where the code is
 

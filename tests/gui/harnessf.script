@@ -1,0 +1,6 @@
+# The same stall as harnesse, named: the script passes.
+settle
+doherty 700 OFX_TEST_WATCH_DELAY_MS=500 sleeps as the folder opens, to test the check itself
+key enter
+wait-for 2000 sel=-
+quit

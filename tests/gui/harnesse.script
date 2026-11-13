@@ -1,0 +1,6 @@
+# The Doherty check fails a stall (run.sh's harness: OFX_TEST_WATCH_DELAY_MS=500 sleeps 500 ms in
+# the turn that opens a folder): this script names no limit, so it must fail.
+settle
+key enter
+wait-for 2000 sel=-
+quit

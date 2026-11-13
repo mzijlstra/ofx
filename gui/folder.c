@@ -46,7 +46,7 @@ static const char *act_dir(UiAction a, char *buf, size_t cap)
 }
 
 static void tree_refresh(bool follow, int fallback);
-static void icons_reset(void);
+static void icon_slots_reset(void);
 
 static TrashDirs trashd;   // the trash folders the trash view shows (F6)
 
@@ -502,7 +502,7 @@ static bool go_to_in(const char *dir, Str select, isize fallback, GoHow how)
     // A full icon cache would leave every icon not in it blank until a theme change: emptied as
     // another folder is entered, where a frame holds none of its slots, it fills again with what is
     // on screen. (A reload of the same folder shows the same icons.)
-    if (!same && app.nslots >= app.icons_max) icons_reset(), app.icon_full_resets++;
+    if (!same && app.nslots >= app.icons_max) icon_slots_reset(), app.icon_full_resets++;
     tree_refresh(!same && view != UI_VIEW_SEARCH, app.ui.side.sel);
     // The drives' space moves with what changes on them; asked again with every listing.
     if (!same) app.cwd_avail = -1;

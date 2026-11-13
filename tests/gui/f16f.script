@@ -2,6 +2,7 @@
 # waiting for it a moment at most), never in ofx: fardos= counts them. run.sh's tree/share (far by
 # the mount list): a.txt (0644) and sub/.
 settle
+doherty 3100 a far action waits for ofx-list --do up to OFX_TEST_FAR_DO_MS (3 s here); plan.md step 10 waits for none
 wait-for 3000 faron=1 farloading=0 n=2 sel=sub fardos=0
 # New Folder: made there ("New folder", the first row); its name isn't edited before its row comes
 # (F2 renames it).

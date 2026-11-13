@@ -1,0 +1,5 @@
+# A shot's time is the script's (run.sh's harness: no Doherty warning from it).
+settle
+shot harnessg.png
+wait 3
+quit

@@ -191,10 +191,15 @@ case $comp:$sock in weston:ofx-test-* | sway:wayland-[0-9]*) ;; *) echo "run-scr
 # absolute path: a program with file capabilities (gvfsd-nfs) ignores a bus address and looks for
 # the bus at $XDG_RUNTIME_DIR/bus, which would be his session's (F16 step 6 review, 2026-11-10).
 mkdir -p "$T/xdg-run" && chmod 700 "$T/xdg-run"
+# Nor his own programs: PATH without the folders under his home (~/.local/bin holds the installed
+# ofx-list and ofx-clean since `make install`; the guard refuses them, but a test of "not
+# installed" would see them: f16, 2026-11-11).
+test_path=$(printf '%s' "$PATH" | tr ':' '\n' | while IFS= read -r d; do case $d in "$HOME"|"$HOME"/*|"") ;; *) printf '%s:' "$d" ;; esac; done)
+test_path=${test_path%:}
 cat > "$T/launch.sh" <<EOS
 #!/bin/sh
 echo \$\$ > "$T/run.pid"
-exec env -u DISPLAY -u WAYLAND_SOCKET -u DBUS_SESSION_BUS_ADDRESS -u HYPRLAND_INSTANCE_SIGNATURE GIO_USE_VFS=local GIT_CEILING_DIRECTORIES="$T" XDG_RUNTIME_DIR="$T/xdg-run" WAYLAND_DISPLAY="$XDG_RUNTIME_DIR/$sock" OFX_TEST_SIZE=${OFX_SCRIPT_SIZE:-936x516} OFX_TEST_WINDOWS="$T/windows" ${script_env} OFX_GUI_ROOT="$T" OFX_GUI_SHOTS="$T/shots" PATH="$T/fakes:\$PATH" XDG_STATE_HOME="$T/state" XDG_CONFIG_HOME="$T/config" XDG_DATA_HOME="$T/data" XDG_CACHE_HOME="$T/cache" \
+exec env -u DISPLAY -u WAYLAND_SOCKET -u DBUS_SESSION_BUS_ADDRESS -u HYPRLAND_INSTANCE_SIGNATURE GIO_USE_VFS=local GIT_CEILING_DIRECTORIES="$T" XDG_RUNTIME_DIR="$T/xdg-run" WAYLAND_DISPLAY="$XDG_RUNTIME_DIR/$sock" OFX_TEST_SIZE=${OFX_SCRIPT_SIZE:-936x516} OFX_TEST_WINDOWS="$T/windows" ${script_env} OFX_GUI_ROOT="$T" OFX_GUI_SHOTS="$T/shots" PATH="$T/fakes:$test_path" XDG_STATE_HOME="$T/state" XDG_CONFIG_HOME="$T/config" XDG_DATA_HOME="$T/data" XDG_CACHE_HOME="$T/cache" \
   LSAN_OPTIONS=suppressions=$root/gui/lsan.supp ASAN_OPTIONS=log_path="$T/asan" ${OFX_TEST_LEAK:+OFX_TEST_LEAK=1} ${OFX_GUI_FAIL_FAST:+OFX_GUI_FAIL_FAST=1} ${OFX_GUI_DEBUG:+OFX_GUI_DEBUG=1} \
   ${OFX_TEST_WATCH_DELAY_MS:+OFX_TEST_WATCH_DELAY_MS=$OFX_TEST_WATCH_DELAY_MS} ${OFX_TEST_COPY_DELAY_MS:+OFX_TEST_COPY_DELAY_MS=$OFX_TEST_COPY_DELAY_MS} ${OFX_TEST_CROSS:+OFX_TEST_CROSS=1} ${OFX_TEST_GIO:+OFX_TEST_GIO=$OFX_TEST_GIO} ${OFX_TEST_CONNECT_CLOSE_MS:+OFX_TEST_CONNECT_CLOSE_MS=$OFX_TEST_CONNECT_CLOSE_MS} ${OFX_TEST_GVFS_MS:+OFX_TEST_GVFS_MS=$OFX_TEST_GVFS_MS} ${OFX_TEST_AVAHI:+OFX_TEST_AVAHI=$OFX_TEST_AVAHI} OFX_TEST_WRITE_MS=${OFX_TEST_WRITE_MS:-100} HOME=$OFX_TEST_HOME ${OFX_TEST_COUNT_DELAY_MS:+OFX_TEST_COUNT_DELAY_MS=$OFX_TEST_COUNT_DELAY_MS} ${OFX_TEST_MOUNTINFO:+OFX_TEST_MOUNTINFO=$OFX_TEST_MOUNTINFO} OFX_TEST_SYSBLOCK=$OFX_TEST_SYSBLOCK OFX_TEST_UDEV=$OFX_TEST_UDEV ${OFX_TEST_MEDIA:+OFX_TEST_MEDIA=$OFX_TEST_MEDIA} ${OFX_TEST_SPACE_DELAY_MS:+OFX_TEST_SPACE_DELAY_MS=$OFX_TEST_SPACE_DELAY_MS} ${OFX_TEST_ICONS_MAX:+OFX_TEST_ICONS_MAX=$OFX_TEST_ICONS_MAX} ${OFX_TEST_THUMB_HELD_MAX:+OFX_TEST_THUMB_HELD_MAX=$OFX_TEST_THUMB_HELD_MAX} \
   OFX_TEST_THUMBNAILERS=$OFX_TEST_THUMBNAILERS ${OFX_TEST_THUMB_RUN_MS:+OFX_TEST_THUMB_RUN_MS=$OFX_TEST_THUMB_RUN_MS} ${OFX_TEST_SANDBOX:+OFX_TEST_SANDBOX=$OFX_TEST_SANDBOX} \
