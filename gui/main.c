@@ -1025,6 +1025,8 @@ int main(int argc, char **argv)
     if (!scripted) EnableEventWaiting();
     bool dirty = true;
     while (!app.quit && !atomic_load(&quit_signal) && !WindowShouldClose()) {
+        i64 turn0 = now_us();   // (the whole turn, its refits and cache resets too: step 9 review)
+        script_us = 0;
         // Rows and columns for the window as it is, before a frame shows them: a resize, the
         // sidebar's mode, the view (F6.2) and the jobs' rows all change them.
         int rows = list_rows(GetScreenHeight()), srows = side_rows(GetScreenHeight()), cols = list_cols(GetScreenWidth());
@@ -1039,8 +1041,6 @@ int main(int argc, char **argv)
         if (ui_tip_tick(&app.tip, now_ms())) dirty = true;
         if (spring_tick() || (files_over() && app.spring_tab >= 0)) dirty = true;   // (its bar fills as it waits)
         if (files_over() && app.drop.reloads != app.reloads) drop_find(app.drag_px, app.drag_py), dirty = true;   // (the rows under a still pointer changed)
-        i64 turn0 = now_us();
-        script_us = 0;
         if (dirty || scripted) {
             bool asked = dirty;   // (a frame an unscripted window draws too: what the script's checks read)
             draw();

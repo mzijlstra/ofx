@@ -8,7 +8,9 @@
 // taken, is read after the take, so the thread never writes a buffer the window reads. Reading
 // the folders under /usr/share/icons (and the data dirs') only. Included by main.c after browse.c.
 
-enum { ICONDB_FILES_MEM = MiB(12), ICONDB_APPS_MEM = MiB(8) };   // (Yaru's: 1.4 MiB and 0.7 MiB)
+// (Yaru's take 1.4 MiB and 0.7 MiB; Papirus's apps' 15.5 MiB, which 8 aborted on: step 9 review.
+// A full arena still aborts, as the old ones did: plan.md's follow-up.)
+enum { ICONDB_FILES_MEM = MiB(12), ICONDB_APPS_MEM = MiB(32) };
 
 static u8 icondb_files_mem[2][ICONDB_FILES_MEM], icondb_apps_mem[2][ICONDB_APPS_MEM];   // (untouched pages cost nothing)
 
@@ -43,13 +45,25 @@ static void *icondb_thread(void *arg)
     return NULL;
 }
 
-// The read started, with the lock held; false when no thread could start (then read here).
-static bool icondb_spawn(void)
+// The read done here, on the main thread, when no thread starts (as before step 9, rather than go
+// without icons), with the lock held: its result taken at the next look.
+static void icondb_read_here(void)
+{
+    int b = 1 - idb.live;
+    arena_reset(&idb.files[b]), arena_reset(&idb.apps[b]);
+    icon_load(&idb.files[b], &idb.fdb[b], str_from_c(idb.want));
+    icon_load_apps(&idb.apps[b], &idb.adb[b], str_from_c(idb.want));
+    idb.done = b;
+    atomic_store(&idb.ready, true);
+}
+
+// The read started, with the lock held: on a thread, else here.
+static void icondb_spawn(void)
 {
     pthread_t t;
     idb.running = pthread_create(&t, NULL, icondb_thread, NULL) == 0;
     if (idb.running) pthread_detach(t);
-    return idb.running;
+    else icondb_read_here();
 }
 
 // The theme's indexes asked for (the window opens, the theme changed).
@@ -65,18 +79,9 @@ static void icondb_start(const char *theme)
     }
     pthread_mutex_lock(&idb.mu);
     snprintf(idb.want, sizeof idb.want, "%s", theme);
-    bool busy = idb.running || idb.done >= 0;
-    if (busy) idb.again = true;
-    bool started = busy || icondb_spawn();
+    if (idb.running || idb.done >= 0) idb.again = true;
+    else icondb_spawn();
     pthread_mutex_unlock(&idb.mu);
-    if (!started) {   // (no thread: read here, as before, rather than go without icons)
-        int b = 1 - idb.live;
-        arena_reset(&idb.files[b]), arena_reset(&idb.apps[b]);
-        icon_load(&idb.files[b], &idb.fdb[b], str_from_c(theme));
-        icon_load_apps(&idb.apps[b], &idb.adb[b], str_from_c(theme));
-        idb.done = b;
-        atomic_store(&idb.ready, true);
-    }
 }
 
 // A finished read made the window's (the main loop, when idb.ready): true when it did, and the
@@ -87,7 +92,7 @@ static bool icondb_take(void)
     pthread_mutex_lock(&idb.mu);
     bool took = idb.done >= 0;
     if (took) idb.live = idb.done, idb.done = -1, atomic_fetch_add(&idb.reads, 1);
-    if (idb.again && !idb.running && icondb_spawn()) idb.again = false;   // (no thread: asked again at the next start)
+    if (idb.again && !idb.running) idb.again = false, icondb_spawn();   // (no thread: read here, so `again` never stays set: step 9 review)
     pthread_mutex_unlock(&idb.mu);
     return took;
 }

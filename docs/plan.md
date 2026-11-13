@@ -1339,6 +1339,11 @@ blocks each of these for up to gvfs's 90 s. On a thread it also holds ofx's exit
      watchgap (its test knob's 300 ms sleep), net and f16f (the bounded `--do` wait, 1.5 s and the
      test's 3 s, which step 10 removes). Also found: a test window's PATH held `~/.local/bin`, where
      `make install` now puts `ofx-list`; run-script leaves home's folders off it.
+   - **From its review:** Papirus's apps index is 15.5 MiB (84,585 names); the thread's 8 MiB
+     aborted as a window opened (before step 9, at the first Open With), so the apps' buffers are
+     32 MiB. Follow-ups: (a) an icon index that doesn't fit gives up (`arena_try_push`, the icons
+     then generic) instead of aborting the window; (b) a theme's `@2x` folders that are symlinks to
+     the 1x ones read once, which would halve such an index.
 10. **Responsive on a slow or failing drive** (Michael, 2026-11-10: USB drives that fail hang the
     window). The main thread's waits that can pass 400 ms today: an action on a share (`ofx-list
     --do`, up to 1.5 s, step 3b), a file's type for Open With and Properties (`gio info`, up to 1 s),
