@@ -1387,6 +1387,14 @@ blocks each of these for up to gvfs's 90 s. On a thread it also holds ofx's exit
       refused second action had already written its state, and the first one's end used it (Ctrl+Z
       removed the user's own folder); now written only once started. A far action's undo loses to
       one made meanwhile, as a job's does. f16r holds the cases. f16f's longest turn 3 s to 20 ms.
+    - **B1 done 2026-11-13** (1e7ad34, 670f506, f17c04a; reviewer-2 SHIP): a far folder shown is
+      watched again. A network share relists (as Ctrl+R) max(5 s, 10 x its last listing's time)
+      after each listing, not while the window is unfocused (Michael's pick) nor while an edit
+      line, menu, panel, find, press or drag, or far action is on. Where inotify works,
+      `ofx-list --watch` (fs/farwatch.c) holds the watch in a child; part D turns it on for
+      removable drives (`far_watchable`); a watch that ends hands over to the timer. Found on the
+      way: a lister left by a relist made the next action "not tried"; a child left as ofx moved on
+      now counts against its share only after 1 s (FAR_STUCK_MS), a silent one at once.
 11. **A look at the other Omarchy file browsers** (Michael, 2026-11-11): DHH's folio
     (github.com/omacom/folio, started 2026-11-10) and flea (github.com/thisisgm/flea). Read each
     (its README, its code, a build if it builds without touching the desktop) and write a short
