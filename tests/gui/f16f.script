@@ -1,13 +1,13 @@
-# F16 step 3b: the actions on a far folder run by ofx-list --do (Michael, 2026-11-09: a child, ofx
-# waiting for it a moment at most), never in ofx: fardos= counts them. run.sh's tree/share (far by
+# F16 step 3b: the actions on a far folder run by ofx-list --do (Michael, 2026-11-09: a child), never
+# in ofx: fardos= counts them as they start; since plan.md step 10 ofx doesn't wait for one
+# (fardoing=1 while it is on its way), so each check waits for fardoing=0. run.sh's tree/share (far by
 # the mount list): a.txt (0644) and sub/.
 settle
-doherty 3100 a far action waits for ofx-list --do up to OFX_TEST_FAR_DO_MS (3 s here); plan.md step 10 waits for none
 wait-for 3000 faron=1 farloading=0 n=2 sel=sub fardos=0
 # New Folder: made there ("New folder", the first row); its name isn't edited before its row comes
 # (F2 renames it).
 key ctrl-shift-n
-wait-for 3000 farloading=0 n=3 idx=0 fardos=1 editing=0
+wait-for 3000 farloading=0 n=3 idx=0 fardos=1 fardoing=0 editing=0
 expect New folder: F2 renames it
 sh test -d "$OFX_DIR/New folder"
 # Rename, then Ctrl+Z: both by ofx-list, the cursor on the name each time.
@@ -16,46 +16,47 @@ expect editing=1
 key ctrl-a
 type nf
 key enter
-wait-for 3000 farloading=0 n=3 sel=nf fardos=2 statusbad=0
+wait-for 3000 farloading=0 n=3 sel=nf fardos=2 fardoing=0 statusbad=0
 sh test -d "$OFX_DIR/nf"
 key ctrl-z
-wait-for 3000 farloading=0 n=3 idx=0 fardos=3 statusbad=0
+wait-for 3000 farloading=0 n=3 idx=0 fardos=3 fardoing=0 statusbad=0
 sh test -d "$OFX_DIR/New folder" && ! test -e "$OFX_DIR/nf"
 # Trash, and Ctrl+Z.
 key delete
-wait-for 3000 farloading=0 n=2 fardos=4 statusbad=0
+wait-for 3000 farloading=0 n=2 fardos=4 fardoing=0 statusbad=0
 sh ! test -e "$OFX_DIR/New folder"
 key ctrl-z
-wait-for 3000 farloading=0 n=3 fardos=5 statusbad=0
+wait-for 3000 farloading=0 n=3 fardos=5 fardoing=0 statusbad=0
 sh test -d "$OFX_DIR/New folder"
 # Make Link on a.txt ("Link to a.txt", the last row), and Ctrl+Z.
 key end
 expect sel=a.txt
 key ctrl-m
-wait-for 3000 farloading=0 n=4 idx=3 fardos=6 statusbad=0
+wait-for 3000 farloading=0 n=4 idx=3 fardos=6 fardoing=0 statusbad=0
 sh test -L "$OFX_DIR/Link to a.txt"
 key ctrl-z
-wait-for 3000 farloading=0 n=3 fardos=7 statusbad=0
+wait-for 3000 farloading=0 n=3 fardos=7 fardoing=0 statusbad=0
 sh ! test -L "$OFX_DIR/Link to a.txt"
 # Paste a copy beside it: its stat and its free name from ofx-list, the copy a job.
 key end
 key ctrl-c
 key ctrl-v
-wait-for 3000 job=- fardos=9
+wait-for 3000 job=- fardos=9 fardoing=0
 wait-for 3000 farloading=0 n=4
 sh test -f "$OFX_DIR/a (copy).txt"
-# Properties: read by ofx-list; the owner's read flipped by it (a stat after), and put back by Ctrl+Z.
+# Properties: read by ofx-list; the owner's read flipped by it (the mode asked for shown: no stat
+# after, plan.md step 10), and put back by Ctrl+Z.
 key home
 key end
 expect sel=a.txt
 key ctrl-i
-wait-for 2000 props=1 propname=a.txt propmode=0644 propcan=1 fardos=10
+wait-for 2000 props=1 propname=a.txt propmode=0644 propcan=1 fardos=10 fardoing=0
 key space
-wait-for 2000 propmode=0244 fardos=12
+wait-for 2000 propmode=0244 fardos=11 fardoing=0
 sh [ "$(stat -c %a "$OFX_DIR/a.txt")" = 244 ]
 key esc
 key ctrl-z
-wait-for 3000 fardos=13 statusbad=0
+wait-for 3000 fardos=12 fardoing=0 statusbad=0
 sh [ "$(stat -c %a "$OFX_DIR/a.txt")" = 644 ]
 # A share its lister says can't be written: a drop onto it (the list's empty space) isn't taken.
 sh chmod a-w "$OFX_DIR"
@@ -161,14 +162,14 @@ key home
 key down
 expect sel=sub
 key ctrl-i
-wait-for 2000 props=1 propname=sub propdone=0 propfiles=0
+wait-for 2000 props=1 propname=sub propdone=0 propfiles=0 fardoing=0
 key esc
 # A far folder pasted into itself: refused, as a local one is (that it is a folder from ofx-list).
 key ctrl-c
 key enter
 wait-for 3000 faron=1 farloading=0 n=0
 key ctrl-v
-expect statusbad=1 job=-
+wait-for 3000 statusbad=1 job=- fardoing=0
 expect paste a folder into itself
 key backspace
 wait-for 3000 farloading=0 n=4
@@ -193,7 +194,7 @@ wait-for 5000 job=- n=0
 sh test -f "$(dirname "$OFX_DIR")/a (copy).txt"
 # The empty far folder's own Properties: a folder, not counted either.
 key ctrl-i
-wait-for 2000 props=1 propname=sub propdone=0
+wait-for 2000 props=1 propname=sub propdone=0 fardoing=0
 key esc
 key backspace
 wait-for 3000 faron=1 farloading=0 n=4
@@ -203,7 +204,7 @@ key ctrl-a
 expect marked=4
 key ctrl-c
 key ctrl-v
-wait-for 5000 job=- fardos=20
+wait-for 5000 job=- fardos=19 fardoing=0
 wait-for 3000 farloading=0 n=8
 # A batch on a slow share (each action 2 s): one deadline (3 s here, run.sh's) for all of it (step 3
 # review: it was each action's). The first done, the second cut off, the rest not tried; the share
@@ -212,10 +213,22 @@ sh cp "$OFX_ROOT/fakes/ofx-list" "$OFX_ROOT/fakes/ofx-list.real" && printf '#!/b
 key ctrl-a
 expect marked=8
 key delete
-expect fardos=22 statusbad=1
+wait-for 6000 fardos=21 fardoing=0 statusbad=1
 expect 1 of 8:
 expect is slow: the rest weren't tried
 wait-for 5000 farloading=0 n=7
+# A permission change there isn't waited for either (plan.md step 10): "Changing …" meanwhile;
+# flipped twice, so it is as it was.
+key home
+key ctrl-i
+wait-for 6000 props=1 fardoing=0 propcan=1
+key space
+expect fardoing=1
+expect status=Changing
+wait-for 6000 fardoing=0 statusbad=0
+key space
+wait-for 6000 fardoing=0 statusbad=0
+key esc
 sh cp "$OFX_ROOT/fakes/ofx-list.real" "$OFX_ROOT/fakes/real" && mv "$OFX_ROOT/fakes/real" "$OFX_ROOT/fakes/ofx-list"
 # A share that doesn't answer an action: ofx waits its deadline at most, says so, and goes on (the child
 # killed; one held in the kernel on a real share is the net group's). Nothing made.
@@ -223,7 +236,19 @@ sh cp "$OFX_ROOT/fakes/ofx-list.real" "$OFX_ROOT/fakes/real" && mv "$OFX_ROOT/fa
 # real one, copied above.)
 sh printf '#!/bin/sh\n[ "$1" = --do ] && exec sleep 8\nexec "%s/fakes/ofx-list.real" "$@"\n' "$OFX_ROOT" > "$OFX_ROOT/fakes/slow" && chmod +x "$OFX_ROOT/fakes/slow" && mv "$OFX_ROOT/fakes/slow" "$OFX_ROOT/fakes/ofx-list"
 key ctrl-shift-n
-expect fardos=23 statusbad=1 n=7
+# (Not waited for, plan.md step 10: the window answers meanwhile, says what it does, and takes no
+# second action on a far drive until this one ends.)
+expect fardoing=1 statusbad=0
+expect status=Making a folder…
+key end
+expect idx=6
+key ctrl-m
+expect fardoing=1 statusbad=1
+expect status=Wait: still making a folder
+key ctrl-shift-n
+expect fardoing=1 statusbad=1 fardos=25
+expect status=Wait: still making a folder
+wait-for 5000 fardos=25 fardoing=0 statusbad=1 n=7
 expect answering: it may still happen there
 sh ! test -e "$OFX_DIR/New folder (2)"
 # A batch stops at the first that doesn't answer (each would wait as long again): all seven marked,
@@ -232,12 +257,12 @@ key home
 key ctrl-a
 expect marked=7
 key delete
-expect fardos=24
+wait-for 5000 fardos=26 fardoing=0
 expect answering: it may still happen there
 key ctrl-a
 expect marked=7
 key ctrl-m
-expect fardos=25
+wait-for 5000 fardos=27 fardoing=0
 expect answering: it may still happen there
 key esc
 # The window answers after it.
@@ -256,4 +281,25 @@ sh rmdir "$OFX_DIR/aa"
 key ctrl-v
 wait-for 5000 job=- farloading=0 n=16
 sh test -f "$OFX_DIR/zz (copy)" && ! test -e "$OFX_DIR/aa (copy)"
+# A far refusal says ofx-list's reason (plan.md step 10): a rename onto a name there already.
+key ctrl-r
+wait-for 3000 farloading=0 n=16
+key end
+key up
+expect sel=zz
+key f2
+key ctrl-a
+type zz (copy)
+key enter
+wait-for 3000 fardoing=0 statusbad=1
+expect status=zz (copy) exists
+# Properties of a link in the share: what it leads to (ofx-list's stat of its target), not the link.
+sh ln -s zz "$OFX_DIR/ln" && chmod 640 "$OFX_DIR/zz"
+key ctrl-l
+type ln
+key enter
+wait-for 3000 farloading=0 sel=ln
+key ctrl-i
+wait-for 3000 props=1 propname=ln propmode=0640 fardoing=0
+key esc
 quit

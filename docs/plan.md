@@ -1372,6 +1372,13 @@ blocks each of these for up to gvfs's 90 s. On a thread it also holds ofx's exit
     - **The two main-thread waits:** an action on a share starts its child and returns at once
       (polled as the listing is, "Renaming…" meanwhile, one far action at a time); a file's type
       for Open With and Properties is guessed by its name at once and corrected when gio answers.
+    - **Michael's picks (2026-11-13):** the features first, the flip last, so his card (all his
+      code) never loses one: A, no main-thread waits (far actions return at once; a file's type by
+      name, then gio's); B, the watch, git status, previews, the deep count and the search walk back
+      on far folders through children; C, the previews switch and "Making previews"; D, removable
+      drives (dm-crypt over USB or SD followed down its slaves) become far. A removable drive's
+      watch is inotify in a child, its events passed on; a network share, which has no inotify,
+      relists on a timer. Each part its own commits and reviewer-2 round.
 11. **A look at the other Omarchy file browsers** (Michael, 2026-11-11): DHH's folio
     (github.com/omacom/folio, started 2026-11-10) and flea (github.com/thisisgm/flea). Read each
     (its README, its code, a build if it builds without touching the desktop) and write a short

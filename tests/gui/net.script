@@ -2,7 +2,6 @@
 # answering, and a lister killed while it waits on the share (in the kernel, for gvfsd's answer)
 # keeps a new one for that folder from starting until it is gone.
 settle
-doherty 1600 a far action waits for ofx-list --do up to FAR_DO_MS (1.5 s); plan.md step 10 waits for none
 wait-for 8000 faron=1 farloading=0 n=2 sel=sub canwrite=1
 wait-for 5000 sizecell=50_items
 # The server stops answering: listed again, the listing kept meanwhile; after 3 s it says so.
@@ -51,8 +50,9 @@ sh "$OFX_ROOT/pause"
 key alt-home
 wait-for 3000 faron=0 n=1 sel=nas
 sh "$OFX_ROOT/unpause"
-# An action on the share with the server stopped (step 3b): run by ofx-list --do, ofx waits 1.5 s
-# for it, says the share isn't answering, and holds the killed child while it is in the kernel.
+# An action on the share with the server stopped (step 3b): run by ofx-list --do, not waited for
+# (plan.md step 10); after 1.5 s without an answer ofx says the share isn't answering, and holds the
+# killed child while it is in the kernel.
 key enter
 wait-for 8000 faron=1 farloading=0 n=2 fardos=0
 # Delete on a gvfs share: it has no trash (gvfs's own root would hold it, and refuses it), said at
@@ -74,7 +74,7 @@ expect drag=files dragn=1 dragname=sub
 key esc
 expect drag=-
 key ctrl-shift-n
-expect fardos=1 statusbad=1 farheld=1
+wait-for 4000 fardos=1 fardoing=0 statusbad=1 farheld=1
 expect answering: it may still happen there
 key down
 expect sel=hello.txt

@@ -65,23 +65,6 @@ static void place_unmount(const Place *p, bool eject)
 
 // ---- on a far drive (F16 step 3b) ------------------------------------------------------------
 
-static FarReply far_r;   // the last far action's answer (its fields in far.c's far_do_mem)
-
-// An action on the far drive under dir, run by ofx-list --do (far_do: ofx waits for it a moment at
-// most), args from the action's name on, NULL ended; until: a batch's deadline (far_batch), 0 for
-// one action's own. False with the reason, its own or "isn't answering"; its answer in far_r.
-static bool far_act_by(const char *dir, const char *const *args, i64 until, Err *err)
-{
-    if (!far_do(app.exe, dir, args, until, &far_r, err)) return false;
-    if (!far_r.ok) return err_set(err, "%.*s", STR_ARG(far_r.f[0])), false;
-    return true;
-}
-
-static bool far_act(const char *dir, const char *const *args, Err *err)
-{
-    return far_act_by(dir, args, 0, err);
-}
-
 // A batch's deadline on a far drive (step 3 review: the wait is bounded for the batch, not each of
 // its actions), set by its first far action: *until 0 before.
 static i64 far_batch(i64 *until)
@@ -104,48 +87,93 @@ static void far_slow_said(Err *why, isize done, const char *path)
     if (done > 0) err_set(why, "%.*s is slow: the rest weren't tried", STR_ARG(far_who(path)));
 }
 
-// ---- one action, made where its folder is: by ofx-list on a far drive (F16 step 3b), else by
-// fs/ops.c. (The code-health review's step D: each caller chose for itself, with its own checks.)
+// ---- a batch whose items may be on far drives (plan.md step 10) ---------------------------------
+//
+// Trash and Make Link go item by item: a local one at once, a far one started (far_do_start) and the
+// batch carried on when it answers, so the window never waits for a share. Its undo is gathered and
+// made one at the end, so an action made meanwhile can't fall into it. One batch at a time.
 
-// from renamed to `to` in folder in.
-static bool act_rename(const char *in, Str from, Str to, Err *err)
+typedef enum { FB_DONE, FB_FAILED, FB_STARTED } FbStep;
+
+static u8    fb_mem[MiB(4)];   // the items' paths and the undo's, for one batch
+static Arena fba;
+typedef struct {
+    bool     on;
+    isize    n, i, ok;
+    i64      until;            // the far ones' deadline (step 3 review: one for the batch)
+    Err      first;            // the first failure's reason
+    bool     stopped;          // a far drive didn't answer: the rest not tried
+    char   **path;             // the items
+    UndoKind undo_kind;
+    isize    nundo;
+    char   **ufrom, **uto, **uinfo;   // the undo's items, gathered
+    FbStep (*step)(isize i, Err *err);                          // item i done here, or started far
+    bool   (*answer)(isize i, const FarReply *r, Err *err);    // a far item's answer: false when it failed
+    void   (*end)(void);
+} FarBatch;
+static FarBatch fb;
+
+static void fb_next(void);
+
+// The batch begun on paths (copied): false, said, when one is on its way.
+static bool fb_begin(char *const *paths, isize n, UndoKind kind, FbStep (*step)(isize, Err *), bool (*answer)(isize, const FarReply *, Err *), void (*end)(void))
 {
-    if (!far_dir(in)) return op_rename(in, from, to, err);
-    char fc[NAME_MAX + 1], tc[NAME_MAX + 1];
-    if (from.len >= (isize)sizeof fc || to.len >= (isize)sizeof tc) return err_set(err, "the name is too long"), false;
-    snprintf(fc, sizeof fc, "%.*s", STR_ARG(from)), snprintf(tc, sizeof tc, "%.*s", STR_ARG(to));
-    return far_act(in, (const char *const[]){ "rename", in, fc, tc, NULL }, err);
+    if (fb.on || fdo.on) { set_status(true, "Wait: still %s", fdo.on ? fdo.doing : "busy"); return false; }
+    if (!fba.base) arena_init(&fba, "far batch", fb_mem, sizeof fb_mem);
+    arena_reset(&fba);
+    fb = (FarBatch){ .on = true, .n = n, .undo_kind = kind, .step = step, .answer = answer, .end = end };
+    fb.path = arena_new(&fba, char *, n + 1);
+    fb.ufrom = arena_new(&fba, char *, n + 1), fb.uto = arena_new(&fba, char *, n + 1), fb.uinfo = arena_new(&fba, char *, n + 1);
+    for (isize i = 0; i < n; i++) fb.path[i] = arena_cstr(&fba, str_from_c(paths[i]));
+    return true;
 }
 
-// An empty file "New file" or (!file) a folder "New folder" in folder in, a number added when the
-// name is taken: the name made into made.
-static bool act_make(const char *in, bool file, char *made, size_t cap, Err *err)
+// An undo item of the batch (from, to, info: NULL for none), made at its end.
+static void fb_undo(const char *from, const char *to, const char *info)
 {
-    const char *name = file ? "New file" : "New folder";
-    if (!far_dir(in)) return file ? op_mkfile(in, str_from_c(name), made, cap, err) : op_mkdir(in, str_from_c(name), made, cap, err);
-    if (!far_act(in, (const char *const[]){ file ? "mkfile" : "mkdir", in, name, NULL }, err)) return false;
-    return snprintf(made, cap, "%.*s", STR_ARG(far_r.f[0])), true;
+    if (fb.nundo >= fb.n) return;
+    fb.ufrom[fb.nundo] = from ? arena_cstr(&fba, str_from_c(from)) : NULL;
+    fb.uto[fb.nundo] = to ? arena_cstr(&fba, str_from_c(to)) : NULL;
+    fb.uinfo[fb.nundo] = info ? arena_cstr(&fba, str_from_c(info)) : NULL;
+    fb.nundo++;
 }
 
-// A link named name to target in folder in, a number added when the name is taken: the name made
-// into made. until: the batch's deadline on a far drive (far_batch).
-static bool act_symlink(const char *in, const char *target, const char *name, char *made, size_t cap, i64 *until, Err *err)
+// Item fb.i ended (ok, or why not): a far drive that didn't answer, or a batch out of time, stops it.
+static void fb_item_end(bool ok, const Err *err)
 {
-    if (!far_dir(in)) return op_symlink(in, target, str_from_c(name), made, cap, err);
-    if (!far_act_by(in, (const char *const[]){ "symlink", in, target, name, NULL }, far_batch(until), err)) return false;
-    return snprintf(made, cap, "%.*s", STR_ARG(far_r.f[0])), true;
+    if (ok) fb.ok++;
+    else {
+        if (!fb.first.msg[0]) fb.first = *err;
+        if (far_silent(err)) fb.first = *err, far_slow_said(&fb.first, fb.ok, fb.path[fb.i]), fb.stopped = true;
+    }
+    fb.i++;
 }
 
-// path's permissions set to perms, the ones it had into *old.
-static bool act_chmod(const char *path, mode_t perms, mode_t *old, Err *err)
+// A far item's answer (far_do_start's then).
+static void fb_then(bool ok, const FarReply *r, const Err *err)
 {
-    if (!far_dir(path)) return op_chmod(path, perms, old, err);
-    char octal[8];
-    snprintf(octal, sizeof octal, "%o", (unsigned)perms);
-    if (!far_act(path, (const char *const[]){ "chmod", path, octal, NULL }, err)) return false;
-    char said[16];
-    snprintf(said, sizeof said, "%.*s", STR_ARG(far_r.f[0]));
-    return *old = (mode_t)strtol(said, NULL, 8), true;
+    Err e = *err;
+    if (ok && !fb.answer(fb.i, r, &e)) ok = false;
+    fb_item_end(ok, &e);
+    fb_next();
+}
+
+// The items from fb.i on: local ones here, until a far one is started (its answer goes on) or none
+// is left; then the undo made and the batch's end.
+static void fb_next(void)
+{
+    while (fb.i < fb.n && !fb.stopped) {
+        Err e = { "" };
+        FbStep s = fb.step(fb.i, &e);
+        if (s == FB_STARTED) return;
+        fb_item_end(s == FB_DONE, &e);
+    }
+    if (fb.nundo) {
+        undo_start(fb.undo_kind);
+        for (isize i = 0; i < fb.nundo; i++) undo_add(&undo, fb.ufrom[i], fb.uto[i], fb.uinfo[i]);
+    }
+    fb.on = false;
+    fb.end();
 }
 
 // "Trashed a.txt", "Trashed 3 items" or "Trashed 2 of 3: why" (verb, ok of n done, one the name
@@ -169,12 +197,42 @@ static void trash_targets(void)
 
 // paths to the trash, as one undo (Delete's, and a drop on the Trash: F13 step 3); marks: they are
 // the marks, which clear (a drag of an unmarked entry leaves them: code-health review, 2026-11-04).
+// One item of a trash batch (fb): here, or by ofx-list on a far drive (F16 step 3b), started.
+static FbStep trash_step(isize i, Err *err)
+{
+    const char *p = fb.path[i];
+    if (!far_dir(p)) {
+        static Trashed t;
+        if (!trash_put(p, &t, err)) return FB_FAILED;
+        fb_undo(t.from, t.file, t.info);
+        return FB_DONE;
+    }
+    char doing[NAME_MAX + 32];
+    snprintf(doing, sizeof doing, "Trashing %s", path_base(str_from_c(p)).p);
+    return far_do_start(app.exe, p, (const char *const[]){ "trash", p, NULL }, far_batch(&fb.until), doing, fb_then, err) ? FB_STARTED : FB_FAILED;
+}
+
+// A far item trashed: where it went (its from, file and info).
+static bool trash_answer(isize i, const FarReply *r, Err *err)
+{
+    (void)i, (void)err;
+    char from[PATH_MAX], file[PATH_MAX], info[PATH_MAX];
+    snprintf(from, sizeof from, "%.*s", STR_ARG(r->f[0])), snprintf(file, sizeof file, "%.*s", STR_ARG(r->f[1])), snprintf(info, sizeof info, "%.*s", STR_ARG(r->f[2]));
+    fb_undo(from, file, info);
+    return true;
+}
+
+static void trash_end(void)
+{
+    if (fb.n > 0) say_done("Trashed", fb.ok, fb.n, path_base(str_from_c(fb.path[0])).p, fb.first.msg);
+    trash_state();
+    reload();
+}
+
 static void trash_paths(char *const *paths, isize n, bool marks)
 {
-    isize ok = 0;
     for (isize i = 0; i < n; i++)
         if (jobs_refuse(paths[i])) return;
-    Err err, first = { "" };
     // gvfs gives a share no trash (step 3 review: its trash would be at gvfs's own root, which
     // refuses it): said at once, as Nautilus does, the files left.
     for (isize i = 0; i < n; i++)
@@ -182,28 +240,9 @@ static void trash_paths(char *const *paths, isize n, bool marks)
             set_status(true, "A network share has no trash: Shift+Delete deletes for good");
             return;
         }
-    i64 until = 0;
-    undo_start(UNDO_TRASH);
-    for (isize i = 0; i < n; i++) {
-        static Trashed t;
-        bool one;
-        if (!far_dir(paths[i])) one = trash_put(paths[i], &t, &err);
-        else if ((one = far_act_by(paths[i], (const char *const[]){ "trash", paths[i], NULL }, far_batch(&until), &err)))   // (F16 step 3b)
-            snprintf(t.from, sizeof t.from, "%.*s", STR_ARG(far_r.f[0])), snprintf(t.file, sizeof t.file, "%.*s", STR_ARG(far_r.f[1])),
-                snprintf(t.info, sizeof t.info, "%.*s", STR_ARG(far_r.f[2]));
-        if (one) undo_add(&undo, t.from, t.file, t.info), ok++;
-        else if (!first.msg[0]) first = err;
-        if (!one && far_silent(&err)) {
-            first = err;
-            far_slow_said(&first, ok, paths[i]);
-            break;
-        }
-    }
-    if (ok == 0) undo_clear(&undo);
-    if (n > 0) say_done("Trashed", ok, n, path_base(str_from_c(paths[0])).p, first.msg);
+    if (!fb_begin(paths, n, UNDO_TRASH, trash_step, trash_answer, trash_end)) return;
     if (marks) ui_mark_clear(&app.ui);
-    trash_state();
-    reload();
+    fb_next();
 }
 
 // What the delete question asks about, taken when it opens: a selection or a cursor that changes
@@ -356,85 +395,136 @@ static bool same_dir(const char *a, const char *b)
 
 // c's files copied (or, cut, moved) into the folder dest, as one job: there already, a copy gets a
 // free name ("a (copy).txt", "a (copy 2).txt"), and a cut one stays. Paste (into this folder, or
-// into one of its folders, F8), and Duplicate (F7.4).
-static void copy_here(const ClipFiles *c, const char *into)
+// into one of its folders, F8), and Duplicate (F7.4). What each far one is, and the free names on a
+// far drive, are asked of ofx-list (all of them in one child, then the names in one more: step 3
+// review), started and not waited for (plan.md step 10): the paste goes on as each answers. Its
+// files are kept here meanwhile (the clipboard may change).
+static u8    paste_far_mem[MiB(2)];
+static Arena paste_fara;
+static struct {
+    bool  waiting;                // a far answer is on its way: another paste waits for it
+    bool  cut, own_cut;
+    u32   own_gen;
+    isize m;
+    char *path[CLIP_PATHS_MAX];
+    char *into;                   // NULL: each beside itself
+    char  kind[CLIP_PATHS_MAX];   // d a folder, o anything else, - gone; 0 not yet
+    char  names[CLIP_PATHS_MAX][NAME_MAX + 1];
+    isize wait[CLIP_PATHS_MAX], nw;
+    isize here, self, gone;
+    i64   until;
+} pf;
+static const char *pf_args[3 * CLIP_PATHS_MAX + 4];
+
+static void paste_job(void);
+
+// The free names asked of ofx-list answered (far_do_start's then).
+static void paste_frees_then(bool ok, const FarReply *r, const Err *err)
 {
-    JobRec *r = job_new();
-    if (!r) return;
-    // What each is (d a folder, o anything else, - gone; 0 not yet) and the name it gets: a far
-    // one's by ofx-list, all of them in one child, and the free names in one more, under one
-    // deadline (step 3 review: one child per item held the window for the whole batch).
-    static char kind[CLIP_PATHS_MAX], names[CLIP_PATHS_MAX][NAME_MAX + 1];
-    static const char *args[3 * CLIP_PATHS_MAX + 4];
-    static isize wait[CLIP_PATHS_MAX];
-    isize m = c->n < CLIP_PATHS_MAX ? c->n : CLIP_PATHS_MAX, k = 0, nw = 0;
-    i64 until = 0;
-    Err err;
+    pf.waiting = false;
+    if (!ok) { set_status(true, "%s", err->msg); return; }
+    for (isize w = 0; w < pf.nw && w < r->n; w++) snprintf(pf.names[pf.wait[w]], sizeof pf.names[0], "%.*s", STR_ARG(r->f[w]));
+    paste_job();
+}
+
+// The kinds known: each item's name where it goes, the far drive's free names asked of ofx-list
+// (then on to paste_frees_then), else the job.
+static void paste_names(void)
+{
+    isize k = 0;
     const char *far_at = NULL;
-    args[k++] = "kinds";
-    for (isize i = 0; i < m; i++) {
-        struct stat st;
-        if (far_dir(c->path[i])) args[k++] = c->path[i], kind[i] = 0, far_at = far_at ? far_at : c->path[i];
-        else kind[i] = lstat(c->path[i], &st) != 0 ? '-' : S_ISDIR(st.st_mode) ? 'd' : 'o';
-    }
-    args[k] = NULL;
-    if (far_at && !far_act_by(far_at, args, far_batch(&until), &err)) {   // (r unused: still free)
-        set_status(true, "%s", err.msg);
-        return;
-    }
-    for (isize i = 0, f = 0; far_at && i < m; i++)
-        if (!kind[i]) kind[i] = f < far_r.n && far_r.f[f].len == 1 ? far_r.f[f].p[0] : '-', f++;
-    isize here = 0, self = 0, gone = 0;
-    k = 0, far_at = NULL;
-    args[k++] = "frees";
-    for (isize i = 0; i < m; i++) {
-        const char *src = c->path[i];
+    pf_args[k++] = "frees";
+    pf.here = pf.self = pf.gone = pf.nw = 0;
+    for (isize i = 0; i < pf.m; i++) {
+        const char *src = pf.path[i];
         Str base = path_base(str_from_c(src));
         char sdir[PATH_MAX];
         path_parent(sdir, sizeof sdir, src);
-        const char *dest = into ? into : sdir;
-        names[i][0] = 0;
-        if (kind[i] == '-') {
-            gone++;
+        const char *dest = pf.into ? pf.into : sdir;
+        pf.names[i][0] = 0;
+        if (pf.kind[i] == '-') {
+            pf.gone++;
             continue;
         }
-        if (kind[i] == 'd' && into_itself_far(src, dest)) {
-            self++;
+        if (pf.kind[i] == 'd' && into_itself_far(src, dest)) {
+            pf.self++;
             continue;
         }
         if (!same_dir(sdir, dest)) {
-            snprintf(names[i], sizeof names[i], "%.*s", STR_ARG(base));
-        } else if (c->cut) {
-            here++;
+            snprintf(pf.names[i], sizeof pf.names[i], "%.*s", STR_ARG(base));
+        } else if (pf.cut) {
+            pf.here++;
         } else if (!far_dir(dest)) {
-            name_free(dest, base, kind[i] == 'd', true, true, names[i], sizeof names[i]);
+            name_free(dest, base, pf.kind[i] == 'd', true, true, pf.names[i], sizeof pf.names[i]);
         } else {   // (a far one: asked of ofx-list with the rest, below)
-            args[k++] = arena_cstr(&r->arena, str_from_c(dest)), args[k++] = kind[i] == 'd' ? "1" : "0", args[k++] = arena_cstr(&r->arena, base);
-            wait[nw++] = i, far_at = far_at ? far_at : src;
+            pf_args[k++] = arena_cstr(&paste_fara, str_from_c(dest)), pf_args[k++] = pf.kind[i] == 'd' ? "1" : "0", pf_args[k++] = arena_cstr(&paste_fara, base);
+            pf.wait[pf.nw++] = i, far_at = far_at ? far_at : src;
         }
     }
-    args[k] = NULL;
-    if (far_at && !far_act_by(far_at, args, far_batch(&until), &err)) {
-        set_status(true, "%s", err.msg);
-        return;
-    }
-    for (isize w = 0; far_at && w < nw && w < far_r.n; w++) snprintf(names[wait[w]], sizeof names[0], "%.*s", STR_ARG(far_r.f[w]));
+    pf_args[k] = NULL;
+    Err err;
+    if (!far_at) paste_job();
+    else if (far_do_start(app.exe, far_at, pf_args, far_batch(&pf.until), "Pasting", paste_frees_then, &err)) pf.waiting = true;
+    else set_status(true, "%s", err.msg);
+}
+
+// The far items' kinds answered (far_do_start's then).
+static void paste_kinds_then(bool ok, const FarReply *r, const Err *err)
+{
+    pf.waiting = false;
+    if (!ok) { set_status(true, "%s", err->msg); return; }
+    for (isize i = 0, f = 0; i < pf.m; i++)
+        if (!pf.kind[i]) pf.kind[i] = f < r->n && r->f[f].len == 1 ? r->f[f].p[0] : '-', f++;
+    paste_names();
+}
+
+// The names all known: the job submitted, or why there is nothing to paste.
+static void paste_job(void)
+{
+    JobRec *r = job_new();
+    if (!r) return;
     isize n = 0;
-    for (isize i = 0; i < m; i++) {
+    for (isize i = 0; i < pf.m; i++) {
         char sdir[PATH_MAX], dst[PATH_MAX];
-        path_parent(sdir, sizeof sdir, c->path[i]);
-        if (!names[i][0] || !path_put(dst, sizeof dst, into ? into : sdir, str_from_c(names[i]))) continue;
-        r->item[n++] = (JobItem){ .src = arena_cstr(&r->arena, str_from_c(c->path[i])), .dst = arena_cstr(&r->arena, str_from_c(dst)) };
+        path_parent(sdir, sizeof sdir, pf.path[i]);
+        if (!pf.names[i][0] || !path_put(dst, sizeof dst, pf.into ? pf.into : sdir, str_from_c(pf.names[i]))) continue;
+        r->item[n++] = (JobItem){ .src = arena_cstr(&r->arena, str_from_c(pf.path[i])), .dst = arena_cstr(&r->arena, str_from_c(dst)) };
     }
     if (n == 0) {
-        if (self) set_status(true, "Can't paste a folder into itself");
-        else if (here) set_status(true, "Already here");
-        else set_status(true, "Nothing to paste: %td %s gone", gone, gone == 1 ? "is" : "are");
+        if (pf.self) set_status(true, "Can't paste a folder into itself");
+        else if (pf.here) set_status(true, "Already here");
+        else set_status(true, "Nothing to paste: %td %s gone", pf.gone, pf.gone == 1 ? "is" : "are");
         return;
     }
-    r->own_cut = c == &own && c->cut, r->own_gen = own_gen;
-    job_submit(r, c->cut ? JOB_MOVE : JOB_COPY, n);
-    if (self) set_status(true, "Skipped %td: a folder can't go into itself", self);
+    r->own_cut = pf.own_cut, r->own_gen = pf.own_gen;
+    job_submit(r, pf.cut ? JOB_MOVE : JOB_COPY, n);
+    if (pf.self) set_status(true, "Skipped %td: a folder can't go into itself", pf.self);
+}
+
+static void copy_here(const ClipFiles *c, const char *into)
+{
+    if (pf.waiting) { set_status(true, "Wait: still %s", fdo.doing); return; }
+    if (!paste_fara.base) arena_init(&paste_fara, "far paste", paste_far_mem, sizeof paste_far_mem);
+    arena_reset(&paste_fara);
+    pf.m = c->n < CLIP_PATHS_MAX ? c->n : CLIP_PATHS_MAX, pf.cut = c->cut, pf.until = 0;
+    pf.own_cut = c == &own && c->cut, pf.own_gen = own_gen;
+    pf.into = into ? arena_cstr(&paste_fara, str_from_c(into)) : NULL;
+    isize k = 0;
+    const char *far_at = NULL;
+    pf_args[k++] = "kinds";
+    for (isize i = 0; i < pf.m; i++) {
+        struct stat st;
+        pf.path[i] = arena_try_push(&paste_fara, (isize)strlen(c->path[i]) + 1, 1);
+        if (!pf.path[i]) { set_status(true, "Too many to paste at once"); return; }
+        strcpy(pf.path[i], c->path[i]);
+        if (far_dir(pf.path[i])) pf_args[k++] = pf.path[i], pf.kind[i] = 0, far_at = far_at ? far_at : pf.path[i];
+        else pf.kind[i] = lstat(pf.path[i], &st) != 0 ? '-' : S_ISDIR(st.st_mode) ? 'd' : 'o';
+    }
+    pf_args[k] = NULL;
+    Err err;
+    if (!far_at) paste_names();
+    else if (far_do_start(app.exe, far_at, pf_args, far_batch(&pf.until), "Pasting", paste_kinds_then, &err)) pf.waiting = true;
+    else set_status(true, "%s", err.msg);
 }
 
 // What a drop on d does with the files dragged (F13 step 3): the Trash trashes them; else
@@ -484,36 +574,52 @@ static void duplicate(void)
 // Make Link, Ctrl+M (F8, as Nemo): beside each marked entry (or the cursor's) a symbolic link to its
 // full path, "Link to <name>" ("Link to a (2).txt" when taken); one undo removes them all, the
 // cursor on the last made.
+static char link_made[NAME_MAX + 1];   // the last link a batch made
+
+// A link made, one beside the item i links to: its undo, and the name the cursor goes to.
+static bool link_made_one(isize i, const char *one, Err *err)
+{
+    char in[PATH_MAX], p[PATH_MAX];
+    path_parent(in, sizeof in, fb.path[i]);
+    if (!path_put(p, sizeof p, in, str_from_c(one))) return err_set(err, "the path is too long"), false;
+    fb_undo(fb.path[i], p, NULL);
+    snprintf(link_made, sizeof link_made, "%s", one);
+    return true;
+}
+
+// One link of a Make Link batch (fb): here, or by ofx-list on a far drive (F16 step 3b), started.
+static FbStep link_step(isize i, Err *err)
+{
+    char name[NAME_MAX + 8], one[NAME_MAX + 1], in[PATH_MAX];
+    Str base = path_base(str_from_c(fb.path[i]));
+    if (snprintf(name, sizeof name, "Link to %.*s", STR_ARG(base)) >= (int)sizeof name)
+        return err_set(err, "the name is too long for a link to %.*s", STR_ARG(base)), FB_FAILED;
+    path_parent(in, sizeof in, fb.path[i]);   // (beside it: a search result's own folder, F9)
+    if (!far_dir(in)) return op_symlink(in, fb.path[i], str_from_c(name), one, sizeof one, err) && link_made_one(i, one, err) ? FB_DONE : FB_FAILED;
+    return far_do_start(app.exe, in, (const char *const[]){ "symlink", in, fb.path[i], name, NULL }, far_batch(&fb.until), "Making a link", fb_then, err) ? FB_STARTED : FB_FAILED;
+}
+
+static bool link_answer(isize i, const FarReply *r, Err *err)
+{
+    char one[NAME_MAX + 1];
+    snprintf(one, sizeof one, "%.*s", STR_ARG(r->f[0]));
+    return link_made_one(i, one, err);
+}
+
+static void link_end(void)
+{
+    if (fb.ok < fb.n) set_status(true, "%s", fb.first.msg);
+    else if (fb.ok == 1) set_status(false, "Made %s", link_made);
+    else set_status(false, "Made %td links", fb.ok);
+    if (fb.ok) ui_mark_clear(&app.ui), go_to(app.cwd, app.ui.view == UI_VIEW_SEARCH ? sel_name() : str_from_c(link_made), app.ui.list.sel);
+}
+
 static void make_link(void)
 {
-    char *paths[CLIP_PATHS_MAX], made[NAME_MAX + 1] = "", p[PATH_MAX];
+    char *paths[CLIP_PATHS_MAX];
     arena_reset(&pastea);
-    isize n = targets(&pastea, paths, CLIP_PATHS_MAX), done = 0;
-    Err err = { 0 };
-    i64 until = 0;   // (on a far drive: one deadline for all of them, step 3 review)
-    for (isize i = 0; i < n; i++) {
-        char name[NAME_MAX + 8], one[NAME_MAX + 1];
-        Str base = path_base(str_from_c(paths[i]));
-        if (snprintf(name, sizeof name, "Link to %.*s", STR_ARG(base)) >= (int)sizeof name) {
-            err_set(&err, "the name is too long for a link to %.*s", STR_ARG(base));
-            continue;
-        }
-        char in[PATH_MAX];
-        path_parent(in, sizeof in, paths[i]);   // (beside it: a search result's own folder, F9)
-        bool ok = act_symlink(in, paths[i], name, one, sizeof one, &until, &err);
-        if (!ok && far_silent(&err)) {
-            far_slow_said(&err, done, paths[i]);
-            break;
-        }
-        if (!ok || !path_put(p, sizeof p, in, str_from_c(one))) continue;
-        if (done++ == 0) undo_start(UNDO_LINK);
-        undo_add(&undo, paths[i], p, NULL);
-        snprintf(made, sizeof made, "%s", one);
-    }
-    if (done < n) set_status(true, "%s", err.msg);
-    else if (done == 1) set_status(false, "Made %s", made);
-    else set_status(false, "Made %td links", done);
-    if (done) ui_mark_clear(&app.ui), go_to(app.cwd, app.ui.view == UI_VIEW_SEARCH ? sel_name() : str_from_c(made), app.ui.list.sel);
+    isize n = targets(&pastea, paths, CLIP_PATHS_MAX);
+    if (n > 0 && fb_begin(paths, n, UNDO_LINK, link_step, link_answer, link_end)) fb_next();
 }
 
 // Follow Link (F8): to the folder of what the link at entry i leads to, with it selected (every
@@ -576,6 +682,46 @@ static Str text_paste(void)
     return g ? str_from_c(arena_cstr(&pastea, str_from_c(g))) : STR_EMPTY;
 }
 
+// A rename as it was asked for (rename_commit), kept for its end: on a far drive that comes later
+// (plan.md step 10), when the window may have moved on.
+static struct {
+    char    in[PATH_MAX], from[NAME_MAX + 1], to[NAME_MAX + 1];
+    char    key[PATH_MAX];   // the cursor's entry as the view names it (a search's: below its root)
+    char    cwd[PATH_MAX];   // the folder shown then
+    UiView  view;
+    UndoKind made;           // a folder or file just made (it stays one for undo), else 0
+} rn;
+
+// The rename done (rn): undo, the status line, and the cursor on its new name, in a search its
+// folder's too, where the result takes the new name in place (F9); the folder shown again when it
+// still is the one.
+static void rename_done(void)
+{
+    char a[PATH_MAX], b[PATH_MAX], keep[PATH_MAX];
+    Str key = str_from_c(rn.key), rel = path_dir(key), to = str_from_c(rn.to);
+    bool here = strcmp(app.cwd, rn.cwd) == 0 && app.ui.view == rn.view;
+    if (here && rn.view == UI_VIEW_SEARCH) search_rename(key, to);
+    if (rel.len) snprintf(keep, sizeof keep, "%.*s/%.*s", STR_ARG(rel), STR_ARG(to));
+    else snprintf(keep, sizeof keep, "%.*s", STR_ARG(to));
+    if (path_put(a, sizeof a, rn.in, str_from_c(rn.from)) && path_put(b, sizeof b, rn.in, to)) {
+        // A folder just made stays a "new folder" for undo, whatever its name now.
+        undo_start(rn.made ? rn.made : UNDO_RENAME);
+        undo_add(&undo, rn.made ? NULL : a, b, NULL);
+    }
+    set_status(false, "Renamed %s to %s", rn.from, rn.to);
+    if (!here) return;
+    view_changed();   // (a folder renamed: the results below it are gone)
+    go_to(app.cwd, str_from_c(keep), app.ui.list.sel);
+}
+
+// A rename on a far drive ended (far_do_start's then).
+static void rename_far_then(bool ok, const FarReply *r, const Err *err)
+{
+    (void)r;
+    if (!ok) set_status(true, "%s", err->msg);
+    else rename_done();
+}
+
 static void rename_commit(void)
 {
     Str to = { app.ui.edit.b, app.ui.edit.len }, from = str_from_c(app.edit_from);
@@ -584,44 +730,62 @@ static void rename_commit(void)
     char was[PATH_MAX], will[PATH_MAX];
     if (path_put(was, sizeof was, in, from) && jobs_refuse(was)) return;
     if (path_put(will, sizeof will, in, to) && jobs_refuse(will)) return;
+    if (to.len >= (isize)sizeof rn.to) { set_status(true, "the name is too long"); return; }
+    Str key = sel_name();
+    snprintf(rn.in, sizeof rn.in, "%s", in), snprintf(rn.from, sizeof rn.from, "%s", app.edit_from);
+    snprintf(rn.to, sizeof rn.to, "%.*s", STR_ARG(to)), snprintf(rn.key, sizeof rn.key, "%.*s", STR_ARG(key));
+    snprintf(rn.cwd, sizeof rn.cwd, "%s", app.cwd), rn.view = app.ui.view, rn.made = app.edit_new;
     Err err;
-    if (!act_rename(in, from, to, &err)) { set_status(true, "%s", err.msg); return; }
-    // The cursor stays on it: by its new name, in a search its folder's too, where the result takes
-    // the new name in place (F9).
-    char a[PATH_MAX], b[PATH_MAX], keep[PATH_MAX];
-    Str key = sel_name(), rel = path_dir(key);
-    if (app.ui.view == UI_VIEW_SEARCH) search_rename(key, to);
-    if (rel.len) snprintf(keep, sizeof keep, "%.*s/%.*s", STR_ARG(rel), STR_ARG(to));
-    else snprintf(keep, sizeof keep, "%.*s", STR_ARG(to));
-    if (path_put(a, sizeof a, in, from) && path_put(b, sizeof b, in, to)) {
-        // A folder just made stays a "new folder" for undo, whatever its name now.
-        undo_start(app.edit_new ? app.edit_new : UNDO_RENAME);
-        undo_add(&undo, app.edit_new ? NULL : a, b, NULL);
+    if (far_dir(in)) {   // (started, not waited for: its end in rename_far_then, plan.md step 10)
+        char doing[NAME_MAX + 32];
+        snprintf(doing, sizeof doing, "Renaming %s", rn.from);
+        if (!far_do_start(app.exe, in, (const char *const[]){ "rename", in, rn.from, rn.to, NULL }, 0, doing, rename_far_then, &err)) { set_status(true, "%s", err.msg); return; }
+        ui_edit_close(&app.ui);
+        return;
     }
+    if (!op_rename(in, from, to, &err)) { set_status(true, "%s", err.msg); return; }
     ui_edit_close(&app.ui);
-    set_status(false, "Renamed %s to %.*s", app.edit_from, STR_ARG(to));
-    view_changed();   // (a folder renamed: the results below it are gone)
-    go_to(app.cwd, str_from_c(keep), app.ui.list.sel);
+    rename_done();
 }
 
 // A new folder "New folder", or (file) an empty file "New file" (F7.1): made, its name in the row
 // to edit at once, all of it selected; a name taken gets a number. Ctrl+Z removes it.
+static struct {
+    char     in[PATH_MAX];
+    UndoKind kind;
+} nmk;   // a New Folder or File on a far drive, for its end (plan.md step 10)
+
+// A new folder or file made far (far_do_start's then): undo, and the cursor on it when its folder
+// is still shown (its row comes with the listing: not edited before it is there, F16 step 3b).
+static void new_far_then(bool ok, const FarReply *r, const Err *err)
+{
+    if (!ok) { set_status(true, "%s", err->msg); return; }
+    char made[NAME_MAX + 1], p[PATH_MAX];
+    snprintf(made, sizeof made, "%.*s", STR_ARG(r->f[0]));
+    if (path_put(p, sizeof p, nmk.in, str_from_c(made))) undo_start(nmk.kind), undo_add(&undo, NULL, p, NULL);
+    set_status(false, "Made %s: F2 renames it", made);
+    if (strcmp(app.cwd, nmk.in) == 0 && app.ui.view == UI_VIEW_FOLDER) ui_mark_clear(&app.ui), go_to(app.cwd, str_from_c(made), app.ui.list.sel);
+}
+
 static void new_made(bool file)
 {
     char made[NAME_MAX + 1], p[PATH_MAX];
     Err err;
     UndoKind kind = file ? UNDO_MKFILE : UNDO_MKDIR;
-    if (!act_make(app.cwd, file, made, sizeof made, &err)) {
+    if (far_dir(app.cwd)) {   // (started, not waited for: plan.md step 10)
+        snprintf(nmk.in, sizeof nmk.in, "%s", app.cwd), nmk.kind = kind;
+        if (!far_do_start(app.exe, app.cwd, (const char *const[]){ file ? "mkfile" : "mkdir", app.cwd, file ? "New file" : "New folder", NULL }, 0,
+                          file ? "Making a file" : "Making a folder", new_far_then, &err))
+            set_status(true, "%s", err.msg);
+        return;
+    }
+    if (!(file ? op_mkfile(app.cwd, str_from_c("New file"), made, sizeof made, &err) : op_mkdir(app.cwd, str_from_c("New folder"), made, sizeof made, &err))) {
         set_status(true, "%s", err.msg);
         return;
     }
     if (path_put(p, sizeof p, app.cwd, str_from_c(made))) undo_start(kind), undo_add(&undo, NULL, p, NULL);
     ui_mark_clear(&app.ui);
     go_to(app.cwd, str_from_c(made), app.ui.list.sel);
-    if (app.far_on) {   // (its row comes with the listing: not edited before it is there, F16 step 3b)
-        set_status(false, "Made %s: F2 renames it", made);
-        return;
-    }
     ui_edit_open_all(&app.ui, str_from_c(made));
     snprintf(app.edit_from, sizeof app.edit_from, "%s", made), snprintf(app.edit_dir, sizeof app.edit_dir, "%s", app.cwd);
     app.edit_new = kind;
@@ -644,23 +808,68 @@ enum { UNDO_FAR_MAX = 256 };   // (each item three arguments to ofx-list: FAR_DO
 
 // The undo by ofx-list --do undo: true with *job when it is a move across drives, checked there,
 // for a job to undo; false with the reason (the undo used up).
-static bool undo_by_far(bool *job, isize *done, Err *err)
+// An undo on a far drive (F16 step 3b): all of it by one ofx-list --do, started (plan.md step 10),
+// its items kept for its end (a move across drives comes back as a job). The undo is used up at
+// once, as it is either way.
+static u8    undo_far_mem[KiB(256)];
+static Arena undo_fara;
+static struct {
+    isize    n;
+    char    *from[UNDO_FAR_MAX], *to[UNDO_FAR_MAX];
+    char     what[64], back[NAME_MAX + 1], cwd[PATH_MAX];
+} uf;
+
+// The undo's end, done here or on a far drive: the status line, and the cursor on what came back.
+static void undo_said(bool ok, const char *msg, const char *what, const char *back, const char *cwd)
+{
+    if (ok) set_status(false, "Undid the %s", what);
+    else set_status(true, "%s", msg);
+    if (strcmp(app.cwd, cwd) != 0) return;
+    if (back[0]) go_to(app.cwd, str_from_c(back), app.ui.list.sel);
+    else reload();
+}
+
+static void undo_far_then(bool ok, const FarReply *r, const Err *err)
+{
+    if (ok && str_eq(r->f[0], S("job"))) {   // (a move across drives: back as a move, a job)
+        JobRec *rec = job_new();
+        if (!rec) return;
+        for (isize i = 0; i < uf.n; i++)
+            rec->item[i] = (JobItem){ .src = arena_cstr(&rec->arena, str_from_c(uf.to[i])), .dst = arena_cstr(&rec->arena, str_from_c(uf.from[i])) };
+        rec->reverse = true;
+        job_submit(rec, JOB_MOVE, uf.n);
+        return;
+    }
+    undo_said(ok, err->msg, uf.what, uf.back, uf.cwd);
+}
+
+// The undo started on its far drive: false, said, when it can't be.
+static bool undo_by_far(const char *what, const char *back)
 {
     static const char *args[3 + 3 * UNDO_FAR_MAX];
     char kind[8];
-    *job = false, *done = 0;
-    if (undo.n > UNDO_FAR_MAX) return err_set(err, "%td items on a network drive is more than ofx undoes at once", undo.n), false;
+    Err err;
+    if (undo.n > UNDO_FAR_MAX) return set_status(true, "%td items on a network drive is more than ofx undoes at once", undo.n), false;
+    if (!undo_fara.base) arena_init(&undo_fara, "far undo", undo_far_mem, sizeof undo_far_mem);
+    arena_reset(&undo_fara);
     snprintf(kind, sizeof kind, "%d", (int)undo.kind);
     int k = 0;
     args[k++] = "undo", args[k++] = kind;
+    uf.n = undo.n;
     for (isize i = 0; i < undo.n; i++) {
         const UndoItem *it = &undo.it[i];
-        args[k++] = it->from ? it->from : "", args[k++] = it->to ? it->to : "", args[k++] = it->info ? it->info : "";
+        uf.from[i] = arena_cstr(&undo_fara, str_from_c(it->from ? it->from : ""));
+        uf.to[i] = arena_cstr(&undo_fara, str_from_c(it->to ? it->to : ""));
+        args[k++] = uf.from[i], args[k++] = uf.to[i], args[k++] = arena_cstr(&undo_fara, str_from_c(it->info ? it->info : ""));
     }
     args[k] = NULL;
-    bool ok = far_act(undo.it[0].to ? undo.it[0].to : app.cwd, args, err);
-    if (ok && str_eq(far_r.f[0], S("job"))) *job = true;
-    else if (far_r.n > 1) *done = (isize)strtol(arena_cstr(&scratch, far_r.f[1]), NULL, 10);
+    snprintf(uf.what, sizeof uf.what, "%s", what), snprintf(uf.back, sizeof uf.back, "%s", back), snprintf(uf.cwd, sizeof uf.cwd, "%s", app.cwd);
+    const char *at = undo.it[0].to ? undo.it[0].to : app.cwd;
+    char doing[96];
+    snprintf(doing, sizeof doing, "Undoing the %s", what);
+    bool ok = far_do_start(app.exe, at, args, 0, doing, undo_far_then, &err);
+    undo_clear(&undo);   // (used up, done or not)
+    if (!ok) set_status(true, "%s", err.msg), reload();
     return ok;
 }
 
@@ -672,17 +881,22 @@ static void undo_last(void)
         if ((undo.it[i].from && jobs_refuse(undo.it[i].from)) || (undo.it[i].to && jobs_refuse(undo.it[i].to))) return;
     undo_gen++;
     Err err;
-    bool on_far = undo_far(), job = false, far_ok = true;
     isize done;
-    if (on_far) far_ok = undo_by_far(&job, &done, &err);
-    if (on_far && !far_ok) {   // (its reason; the undo used up, as undo_do's)
-        undo_clear(&undo), set_status(true, "%s", err.msg);
-        reload();
+    // What comes back here gets the cursor: a renamed, trashed or moved entry.
+    char back[NAME_MAX + 1] = "";
+    if (undo.n && undo.it[0].from && (undo.kind == UNDO_RENAME || undo.kind == UNDO_TRASH || undo.kind == UNDO_MOVE)) {
+        Str f = str_from_c(undo.it[0].from);
+        char dir[PATH_MAX];
+        path_parent(dir, sizeof dir, undo.it[0].from);
+        if (same_dir(dir, app.cwd)) snprintf(back, sizeof back, "%.*s", STR_ARG(path_base(f)));
+    }
+    if (undo_far()) {   // (started, not waited for: plan.md step 10)
+        undo_by_far(what, back);
         return;
     }
-    if (on_far ? job : undo_is_job(&undo)) {
+    if (undo_is_job(&undo)) {
         // A move across drives goes back as a move.
-        if (!on_far && !undo_check(&undo, &err)) { undo_clear(&undo), set_status(true, "%s", err.msg); return; }
+        if (!undo_check(&undo, &err)) { undo_clear(&undo), set_status(true, "%s", err.msg); return; }
         JobRec *r = job_new();
         if (!r) return;
         for (isize i = 0; i < undo.n; i++)
@@ -693,19 +907,8 @@ static void undo_last(void)
         job_submit(r, JOB_MOVE, n);
         return;
     }
-    // What comes back here gets the cursor: a renamed, trashed or moved entry.
-    char back[NAME_MAX + 1] = "";
-    if (undo.n && undo.it[0].from && (undo.kind == UNDO_RENAME || undo.kind == UNDO_TRASH || undo.kind == UNDO_MOVE)) {
-        Str f = str_from_c(undo.it[0].from);
-        char dir[PATH_MAX];
-        path_parent(dir, sizeof dir, undo.it[0].from);
-        if (same_dir(dir, app.cwd)) snprintf(back, sizeof back, "%.*s", STR_ARG(path_base(f)));
-    }
-    if (on_far) undo_clear(&undo), set_status(false, "Undid the %s", what);   // (done by ofx-list above)
-    else if (undo_do(&undo, &done, &err)) set_status(false, "Undid the %s", what);
-    else set_status(true, "%s", err.msg);
-    if (back[0]) go_to(app.cwd, str_from_c(back), app.ui.list.sel);
-    else reload();
+    bool ok = undo_do(&undo, &done, &err);
+    undo_said(ok, err.msg, what, back, app.cwd);
 }
 
 static int tab_slot_free(void)

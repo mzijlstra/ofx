@@ -13,7 +13,8 @@ static struct {
     Str    names[UI_APPS_MAX];    // their names, for ui/'s filter
     char  *paths[CLIP_PATHS_MAX]; // the files to open (in owa)
     isize  n;
-    char   type[128];             // the first one's MIME type, as gio has it
+    char   type[128];             // the first one's MIME type, as gio has it (by its name until gio says)
+    u32    type_gen;              // gio's answer asked for it (gtype_ask's number; 0 none)
     char   what[NAME_MAX + 32];   // "notes.txt", "3 files"
     char   def_why[PATH_MAX + 64];   // why the type's default can't be set here, "" when it can (F7.3.1)
     // The apps' icons (Michael, 2026-10-26: only while the panel is up): each app's texture when its
@@ -42,6 +43,8 @@ static void ow_drop(void)
 
 // The panel opened (UA_OPEN_WITH): the marked entries, or the cursor's; their apps listed for the
 // first one's type (gio's, its content read: what `gio open` would use).
+static void ow_type_apply(void);
+
 static void ow_open(void)
 {
     ow_drop();
@@ -51,17 +54,25 @@ static void ow_open(void)
         ui_picker_close(&app.ui, UI_PANEL_OW);
         return;
     }
-    if (!app.here_local || far_dir(ow.paths[0]) || !spawn_gio_type(ow.paths[0], ow.type, sizeof ow.type, 1000)) {   // (a far link's target: by its name, F16 step 3b)
-        isize i = app.ui.marked ? -1 : app.ui.list.sel;
-        for (isize k = 0; i < 0 && k < app.list.n; k++)
-            if (app.ui.mark[k]) i = k;
-        Str t = i >= 0 ? entry_mime(i) : S("application/octet-stream");
-        snprintf(ow.type, sizeof ow.type, "%.*s", STR_ARG(t));
-    }
+    // The type by its name at once; gio's (its content read) when it comes, asked off the main
+    // thread (gtype.c, plan.md step 10), and only on a local drive (a far link's target: by its
+    // name, F16 step 3b).
+    isize i = app.ui.marked ? -1 : app.ui.list.sel;
+    for (isize k = 0; i < 0 && k < app.list.n; k++)
+        if (app.ui.mark[k]) i = k;
+    Str t = i >= 0 ? entry_mime(i) : S("application/octet-stream");
+    snprintf(ow.type, sizeof ow.type, "%.*s", STR_ARG(t));
+    ow.type_gen = app.here_local && !far_dir(ow.paths[0]) ? gtype_ask(ow.paths[0]) : 0;
     if (ow.n == 1) snprintf(ow.what, sizeof ow.what, "%.*s", STR_ARG(path_base(str_from_c(ow.paths[0]))));
     else snprintf(ow.what, sizeof ow.what, "%td items", ow.n);
     apps_all(&owa, &ow.apps);
     ow.icons_on = true;
+    ow_type_apply();
+}
+
+// The apps listed for ow.type: ranked, Set as Default's reason, and the filter applied again.
+static void ow_type_apply(void)
+{
     ow.shown = apps_rank(&owa, &ow.apps, str_from_c(ow.type));
     // Set as default (F7.3.1, Michael 2026-10-26): not for an empty file's type, which every empty
     // file has; not for a type a list read before the user's sets (Omarchy's hyprland-mimeapps.list),
@@ -78,6 +89,16 @@ static void ow_open(void)
     UiInput in = ui_input_none();
     in.app_name = ow.names, in.app_n = ow.shown < UI_APPS_MAX ? ow.shown : UI_APPS_MAX;
     ui_picker_filter(&app.ui, UI_PANEL_OW, &in);
+}
+
+// gio's type for the panel's file come (gtype.c): the apps ranked for it, when it is another.
+static bool ow_type_take(u32 gen, const char *type)
+{
+    if (!gen || gen != ow.type_gen || app.ui.panel != UI_PANEL_OW || !type[0] || strcmp(type, ow.type) == 0) return false;
+    snprintf(ow.type, sizeof ow.type, "%s", type);
+    ow_icons_again();   // (the rows' icons are by place: the order changes)
+    ow_type_apply();
+    return true;
 }
 
 // The app ui/ picked (UA_LAUNCH): made the type's default first when the box was ticked (def);

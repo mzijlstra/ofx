@@ -279,4 +279,22 @@ expect findopts=r findbad=1
 shot find-toggles.png
 key esc
 key alt-r
+# A file's type from gio comes off the main thread (plan.md step 10): the name's at once, gio's (its
+# content read) when it answers. runme has no extension (by its name application/octet-stream);
+# gio reads its #! line. (A folder of its
+# own: the group's other scripts count this tree.)
+sh mkdir "$OFX_DIR/gt" && printf '#!/bin/sh\necho hi\n' > "$OFX_DIR/gt/runme"
+key ctrl-l
+type gt/runme
+key enter
+wait-for 3000 sel=runme
+key shift-enter
+wait-for 3000 ow=1 owtype=text/x-shellscript
+key esc
+key ctrl-i
+wait-for 3000 props=1 proptype=text/x-shellscript
+key esc
+key backspace
+wait-for 3000 sel=gt
+sh rm -rf "$OFX_DIR/gt"
 quit

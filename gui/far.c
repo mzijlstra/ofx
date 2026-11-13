@@ -300,14 +300,10 @@ static bool far_no_trash(const char *path)
     return far_path(path, real, sizeof real, &reaches) && reaches && far_drive(far_mounts(), real, drive, sizeof drive, &gvfs) && gvfs;
 }
 
-// One action on the far drive under dir (said by its name), args from the action's name on (NULL
-// ended): run by ofx-list --do, its answer in *r. ofx waits for it until `until` (now_ms's; 0:
-// FAR_DO_MS from now, a batch passes its own: step 3 review, one deadline for all of it); then it
-// is killed and held as a lister is (far_hold), and the share is said not to answer: the action
-// may still happen there. Not tried at all while a child of the same share is held (far_stuck).
-// False, with the reason, when there is no answer; true with r->ok false when it was refused
-// (r->f[0] says why).
-static bool far_do(const char *exe, const char *dir, const char *const *args, i64 until, FarReply *r, Err *err)
+// ofx-list --do started for an action on the far drive under dir (said by its name), args from the
+// action's name on (NULL ended), into *c. Not tried at all while a child of the same share is held
+// (far_stuck), nor past a batch's deadline `until`; false with the reason then.
+static bool far_do_spawn(const char *exe, const char *dir, const char *const *args, i64 until, Child *c, Err *err)
 {
     Str name = far_who(dir);
     if (far_stuck(dir)) return err_set(err, "%.*s isn't answering: not tried", STR_ARG(name)), false;
@@ -325,22 +321,92 @@ static bool far_do(const char *exe, const char *dir, const char *const *args, i6
     }
     argv[n] = NULL;
     far.dos++;
-    Child c;
-    if (!child_start(argv, false, false, &c, err)) return false;
-    isize len = 0;
-    if (!until) until = now_ms() + far_do_ms();
-    bool ended = child_read(&c, (char *)far_do_mem, sizeof far_do_mem, &len, until);
-    close(c.out);
-    if (!ended) {   // (no answer in time: killed, held until it is gone)
+    return child_start(argv, false, false, c, err);
+}
+
+// ---- an action on a far drive, not waited for (plan.md step 10, part A; Michael, 2026-11-10) ------
+//
+// The window doesn't stop for an action there any more: its ofx-list --do is started, a thread of
+// its own waits for the child's answer (on its pipe, never the share), and the main loop takes it
+// (far_do_take) and runs the caller's `then` with it. One at a time: another is refused while one
+// is on its way. Past FAR_DO_MS without an answer it is killed and held, as far_do's was: "isn't
+// answering: it may still happen there".
+
+// An action's end: ok when it answered and wasn't refused (r its answer, its fields in far_do_mem
+// until the next action); else err says why (refused: the answer's own reason).
+typedef void (*FarAfter)(bool ok, const FarReply *r, const Err *err);
+
+static void set_status(bool bad, const char *fmt, ...);
+
+static struct {
+    bool        on;           // one on its way (main thread)
+    char        doing[NAME_MAX + 64];   // what it does, as the status line says it ("Renaming a.txt")
+    char        dir[PATH_MAX];
+    FarAfter    then;
+    Child       c;
+    i64         until;
+    isize       len;          // the thread's, before `ready`: what came, and whether the child ended
+    bool        ended;
+    atomic_bool ready;
+} fdo;
+
+static void *far_do_wait(void *arg)
+{
+    (void)arg;
+    fdo.ended = child_read(&fdo.c, (char *)far_do_mem, sizeof far_do_mem, &fdo.len, fdo.until);
+    atomic_store(&fdo.ready, true), wake_main();
+    return NULL;
+}
+
+// An action on the far drive under dir (said by its name), args from the action's name on (NULL
+// ended), started: `then` runs when it ends, in the main loop. until: a batch's deadline (0: this
+// one's own FAR_DO_MS). doing: what the status line says meanwhile, "…" added. False with the reason
+// when it can't start (another on its way, the share held, the batch out of time).
+static bool far_do_start(const char *exe, const char *dir, const char *const *args, i64 until, const char *doing, FarAfter then, Err *err)
+{
+    if (fdo.on) return err_set(err, "Wait: still %s", fdo.doing), false;
+    if (!far_do_spawn(exe, dir, args, until, &fdo.c, err)) return false;
+    fdo.on = true, fdo.then = then, fdo.len = 0, fdo.ended = false;
+    fdo.until = until ? until : now_ms() + far_do_ms();
+    snprintf(fdo.dir, sizeof fdo.dir, "%s", dir);
+    snprintf(fdo.doing, sizeof fdo.doing, "%s", doing);
+    if (fdo.doing[0] >= 'A' && fdo.doing[0] <= 'Z') fdo.doing[0] = (char)(fdo.doing[0] - 'A' + 'a');   // ("Wait: still renaming a.txt")
+    pthread_t t;
+    if (pthread_create(&t, NULL, far_do_wait, NULL) == 0) pthread_detach(t);
+    else far_do_wait(NULL);   // (no thread: waited for here, as before)
+    set_status(false, "%s\xE2\x80\xA6", doing);
+    return true;
+}
+
+// The action's end taken (the main loop): its `then` run. True when one ended.
+static bool far_do_take(void)
+{
+    if (!atomic_exchange(&fdo.ready, false)) return false;
+    close(fdo.c.out);
+    fdo.on = false;   // (before `then`: it may start the next one, a batch's)
+    FarReply r = { 0 };
+    Err err = { "" };
+    bool ok = false;
+    if (!fdo.ended) {   // (no answer in time: killed, held until it is gone)
         pthread_mutex_lock(&far.mu);
-        far_hold(c.pidfd, dir);
+        far_hold(fdo.c.pidfd, fdo.dir);
         pthread_mutex_unlock(&far.mu);
         if (far.started) far_word();
-        return err_set(err, "%.*s isn't answering: it may still happen there", STR_ARG(name)), false;
+        err_set(&err, "%.*s isn't answering: it may still happen there", STR_ARG(far_who(fdo.dir)));
+    } else {
+        close(fdo.c.pidfd);
+        if (!far_reply_parse((Str){ (char *)far_do_mem, fdo.len }, &r)) err_set(&err, "%.*s: no answer from its reader", STR_ARG(far_who(fdo.dir)));
+        else if (!r.ok) err_set(&err, "%.*s", STR_ARG(r.f[0]));
+        else ok = true;
     }
-    close(c.pidfd);
-    if (!far_reply_parse((Str){ (char *)far_do_mem, len }, r)) return err_set(err, "%.*s: no answer from its reader", STR_ARG(name)), false;
+    fdo.then(ok, &r, &err);
     return true;
+}
+
+// At quit: an action on its way killed (its thread ends with its pipe).
+static void far_do_quit(void)
+{
+    if (fdo.on) syscall(SYS_pidfd_send_signal, fdo.c.pidfd, SIGKILL, NULL, 0);
 }
 
 // What the lister said so far: [0, *len) of far_mem, stable once read; *eof once it ended.
@@ -367,6 +433,7 @@ static bool far_count_send(u32 gen, isize idx, Str name)
 // At quit: the lister killed, the thread told to stop (it never blocks on the share: joined).
 static void far_quit(void)
 {
+    far_do_quit();
     far_drop();
     if (!far.started) return;
     pthread_mutex_lock(&far.mu);

@@ -148,6 +148,7 @@ static void timer_stop(void)
 #include "watch.c"
 #include "browse.c"   // (F16 step 7e: Browse Network)
 #include "icondb.c"   // (plan.md step 9: the icon theme's indexes, read on a thread)
+#include "gtype.c"    // (plan.md step 10: a file's type from gio, asked on a thread)
 #include "clipboard.c"
 #include "dnd.c"
 #include "far.c"      // (before counts.c: a far folder's counts are its lister's)
@@ -831,6 +832,10 @@ static bool poll_workers(void)
     dirty |= jobs_poll();
     if (app.have_list && count_take(app.count, app.list.n)) dirty = true;
     if (far_poll()) dirty = true;
+    if (far_do_take()) dirty = true;   // (an action on a far drive ended: plan.md step 10)
+    u32 tg;
+    char ty[128];
+    if (gtype_take(&tg, ty, sizeof ty) && (ow_type_take(tg, ty) | props_type_take(tg, ty))) dirty = true;   // (a file's type from gio)
     if (space_take(&app.places, app.cwd, &app.cwd_avail)) dirty = true;
     if (eject_take()) dirty = true;
     if (connect_take()) dirty = true;

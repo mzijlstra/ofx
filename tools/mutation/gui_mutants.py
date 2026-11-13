@@ -22,10 +22,10 @@ MUTANTS = [
     ('gui/actions.c', "        if (app.ui.marked ? !app.ui.mark[i] : i != app.ui.list.sel) continue;\n        char p[PATH_MAX];", "        if (i != app.ui.list.sel) continue;\n        char p[PATH_MAX];"),
     (J, "            if (it->out != OUT_NEW) continue;", ""),
     (J, "    if (r->own_cut && !atomic_load(&j->cancel) && own_gen == r->own_gen) own.n = 0, clip_clear_own();", ""),
-    ('gui/actions.c', "            name_free(dest, base, kind[i] == 'd', true, true, names[i], sizeof names[i]);", "            name_free(dest, base, kind[i] == 'd', false, true, names[i], sizeof names[i]);"),
-    ('gui/actions.c', "        if (kind[i] == 'd' && into_itself_far(src, dest)) {", '        if (0) {'),
-    ('gui/actions.c', '        } else if (c->cut) {\n            here++;', '        } else if (0) {\n            here++;'),
-    ('gui/actions.c', '        undo_start(app.edit_new ? app.edit_new : UNDO_RENAME);', '        undo_start(UNDO_RENAME);'),
+    ('gui/actions.c', "            name_free(dest, base, pf.kind[i] == 'd', true, true, pf.names[i], sizeof pf.names[i]);", "            name_free(dest, base, pf.kind[i] == 'd', false, true, pf.names[i], sizeof pf.names[i]);"),   # (retargeted, step 10 A)
+    ('gui/actions.c', "        if (pf.kind[i] == 'd' && into_itself_far(src, dest)) {", '        if (0) {'),   # (retargeted, step 10 A)
+    ('gui/actions.c', '        } else if (pf.cut) {\n            pf.here++;', '        } else if (0) {\n            pf.here++;'),   # (retargeted, step 10 A)
+    ('gui/actions.c', '        undo_start(rn.made ? rn.made : UNDO_RENAME);', '        undo_start(UNDO_RENAME);'),   # (retargeted, step 10 A)
     ('gui/actions.c', "    if (back[0]) go_to(app.cwd, str_from_c(back), app.ui.list.sel);\n    else reload();", "    reload();"),
     (J, "        if (jobs.asking >= 0) app.ui.asking = true, app.ui.ask_all = false;", ""),
     (G, "    ops_guard(getenv(\"OFX_GUI_ROOT\"));", ""),
@@ -189,7 +189,7 @@ MUTANTS = [
     ('gui/input.c', '    app.hov = h;\n', '', 'f7'),
     ('gui/input.c', "            if (in_box(CLAY_IDI(\"menu-title\", m), x, y)) h.menu_title = m;", "", 'f7'),
     ('gui/actions.c', '    UndoKind kind = file ? UNDO_MKFILE : UNDO_MKDIR;', '    UndoKind kind = UNDO_MKDIR;', 'f7'),
-    ('gui/actions.c', '    if (!far_dir(in)) return file ? op_mkfile(', '    if (!far_dir(in)) return false ? op_mkfile(', 'f7'),   # (retargeted, step D)
+    ('gui/actions.c', '    if (!(file ? op_mkfile(app.cwd', '    if (!(false ? op_mkfile(app.cwd', 'f7'),   # (retargeted, step 10 A)
     ('gui/actions.c', '    case UA_NEWFILE: new_made(true); break;', '    case UA_NEWFILE: new_made(false); break;', 'f7'),
     ('gui/actions.c', 'if (spawn_window(app.exe, dir, &err))', 'if (spawn_window("ofx", dir, &err))', 'f7'),
     (G, "    if (app.windows[0]) win_signal_others(app.windows, getpid(), SIGUSR1);", "", 'f7'),
@@ -223,7 +223,7 @@ MUTANTS = [
     ('gui/panels.c', '    mode_t old, perms = (props.st.st_mode & 0777) ^ perm_bit(k);', '    mode_t old, perms = (props.st.st_mode & 0777) | perm_bit(k);', 'f72'),
     ('gui/panels.c', '    undo_start(UNDO_CHMOD), undo_add(&undo, NULL, props_path[0], was);', '', 'f72'),
     ('gui/panels.c', '    snprintf(was, sizeof was, "%o %llu %llu", (unsigned)old,', '    snprintf(was, sizeof was, "%u %llu %llu", (unsigned)old,', 'f72'),
-    ('gui/panels.c', '    props_read();\n    set_status(false,', '    set_status(false,', 'f72'),
+    ('gui/panels.c', '    props_read();\n    props_chmod_said(old);', '    props_chmod_said(old);', 'f72'),   # (retargeted, step 10 A)
     ('gui/input.c', '            if (in_box(CLAY_IDI("prop-box", k), x, y)) h.prop_box = k;', '            {}', 'f72'),
     ('gui/input.c', '    in->prop_box = h.prop_box;\n', '', 'f72'),
     ('gui/actions.c', '    case UA_CHMOD: props_chmod((int)a.index); break;', '', 'f72'),
@@ -232,10 +232,10 @@ MUTANTS = [
     (WK, '        if (whole && gen == atomic_load(&walk.gen)) walk.sum = s, walk.sum_gen = gen, walk.done = walk.fresh = true;', '', 'f72'),
     # ---- F7.2 follow-ups: hard links, the MIME type (Michael, 2026-10-26)
     (WK, '.ctx = (void *)(uintptr_t)gen, .inodes = walk_inodes,', '.ctx = (void *)(uintptr_t)gen, .inodes = NULL,', 'f72'),   # (retargeted, step 8 A)
-    ('gui/panels.c', '        props.type_by_name = !app.here_local || far_dir(props_path[0]) || !spawn_gio_type(props_path[0], props.type, sizeof props.type, 1000);', '        props.type_by_name = true;', 'f72'),
+    ('gui/panels.c', '        props.type_gen = app.here_local && !far_dir(props_path[0]) ? gtype_ask(props_path[0]) : 0;', '        props.type_gen = 0;', 'f73'),   # (retargeted, step 10 A)
     ('gui/panels.c', '        mime_comment(&scratch, str_from_c(props.type), props.type_name, sizeof props.type_name);', '', 'f72'),
     # ---- F7.3: Open With, Enter on several, find's toggles
-    (OW, '    if (!app.here_local || far_dir(ow.paths[0]) || !spawn_gio_type(ow.paths[0], ow.type, sizeof ow.type, 1000)) {', '    if (true) {', 'f73'),
+    ('gui/openwith.c', '    ow.type_gen = app.here_local && !far_dir(ow.paths[0]) ? gtype_ask(ow.paths[0]) : 0;', '    ow.type_gen = 0;', 'f73'),   # (retargeted, step 10 A)
     (OW, '    ow.shown = apps_rank(&owa, &ow.apps, str_from_c(ow.type));', '    ow.shown = ow.apps.n;', 'f73'),
     (OW, '    for (isize i = 0; i < ow.shown && i < UI_APPS_MAX; i++) ow.names[i] = ow.apps.a[i].name;', '    for (isize i = 0; i < ow.shown && i < UI_APPS_MAX; i++) ow.names[i] = ow.apps.a[i].id;', 'f73'),
     # Not a mutant: ow_launch's `i >= ow.shown` is inert, ui/ hands only the listed apps' places.
@@ -351,11 +351,11 @@ MUTANTS = [
     ('gui/frame.c', '    u->sel_bm = e && kind_is_dir(e->kind) && entry_path(u->list.sel, p, sizeof p) && bm_find(&bmarks, p) >= 0;', '    u->sel_bm = false;', 'f8'),
     ('gui/folder.c', ' : bm_add(&bmwa, now, dir, &err))', ' : bm_add(&bmwa, now, app.cwd, &err))', 'f8'),
     ('gui/actions.c', '        if (!same_dir(sdir, dest)) {', '        if (!same_dir(sdir, app.cwd)) {', 'f8'),
-    ('gui/actions.c', 'if (!names[i][0] || !path_put(dst, sizeof dst, into ? into : sdir, str_from_c(names[i]))) continue;', 'if (!names[i][0] || !path_put(dst, sizeof dst, app.cwd, str_from_c(names[i]))) continue;', 'f8'),
-    ('gui/actions.c', '    if (!far_dir(in)) return op_symlink(in, target, str_from_c(name), made, cap, err);', '    if (!far_dir(in)) return op_symlink(in, in, str_from_c(name), made, cap, err);', 'f8'),   # (retargeted, step D)
-    ('gui/actions.c', 'if (done++ == 0) undo_start(UNDO_LINK);', 'if (done++ == 0) undo_gen++;', 'f8'),
-    ('gui/actions.c', '        undo_add(&undo, paths[i], p, NULL);\n', '', 'f8'),
-    ('gui/actions.c', '    if (done) ui_mark_clear(&app.ui), go_to(app.cwd, app.ui.view == UI_VIEW_SEARCH ? sel_name() : str_from_c(made), app.ui.list.sel);', '    if (done) ui_mark_clear(&app.ui);', 'f8'),
+    ('gui/actions.c', 'if (!pf.names[i][0] || !path_put(dst, sizeof dst, pf.into ? pf.into : sdir, str_from_c(pf.names[i]))) continue;', 'if (!pf.names[i][0] || !path_put(dst, sizeof dst, app.cwd, str_from_c(pf.names[i]))) continue;', 'f8'),   # (retargeted, step 10 A)
+    ('gui/actions.c', 'return op_symlink(in, fb.path[i], str_from_c(name), one, sizeof one, err)', 'return op_symlink(in, in, str_from_c(name), one, sizeof one, err)', 'f8'),   # (retargeted, step 10 A)
+    ('gui/actions.c', '    fb_undo(fb.path[i], p, NULL);\n    snprintf(link_made', '    snprintf(link_made', 'f8'),   # (retargeted, step 10 A)
+    ('gui/actions.c', '        for (isize i = 0; i < fb.nundo; i++) undo_add(&undo, fb.ufrom[i], fb.uto[i], fb.uinfo[i]);\n', '', 'f8'),   # (retargeted, step 10 A)
+    ('gui/actions.c', '    if (fb.ok) ui_mark_clear(&app.ui), go_to(app.cwd, app.ui.view == UI_VIEW_SEARCH ? sel_name() : str_from_c(link_made), app.ui.list.sel);', '    if (fb.ok) ui_mark_clear(&app.ui);', 'f8'),   # (retargeted, step 10 A)
     ('gui/actions.c', '    go_to(dir, strcmp(real, "/") == 0 ? STR_EMPTY : base, 0);', '    go_to(dir, STR_EMPTY, 0);', 'f8'),
     ('gui/actions.c', '        search_in(act_dir(a, in, sizeof in));', '        search_in(app.cwd);', 'f9'),
     ('gui/actions.c', '        window_on(act_dir(a, on, sizeof on));', '        window_on(app.cwd);', 'f8'),
@@ -560,12 +560,12 @@ MUTANTS = [
     ('gui/search.c', '    memset(search_gone, 0, sizeof search_gone), arena_reset(&search_edits);', '    arena_reset(&search_edits);', 'f9'),
     ('gui/search.c', '        r->name = (Str){ p, name.len }, ok = true;', '        ok = true;', 'f9'),
     ('gui/search.c', '        if (search_gone[i] || !str_eq(r->name, was) || !str_eq(r->dir, dir)) continue;', '        if (search_gone[i] || !str_eq(r->name, was)) continue;', 'f9'),
-    ('gui/actions.c', '    if (app.ui.view == UI_VIEW_SEARCH) search_rename(key, to);', '', 'f9'),
+    ('gui/actions.c', '    if (here && rn.view == UI_VIEW_SEARCH) search_rename(key, to);\n', '', 'f9'),   # (retargeted, step 10 A)
     ('gui/actions.c', '    if (rel.len) snprintf(keep, sizeof keep, "%.*s/%.*s", STR_ARG(rel), STR_ARG(to));', '    if (false) {}', 'f9'),
     ('gui/actions.c', '    if (e && entry_path(app.ui.list.sel, path, sizeof path)) path_parent(app.edit_dir, sizeof app.edit_dir, path);', '    if (false) {}', 'f9'),
     ('gui/actions.c', '    snprintf(app.edit_from, sizeof app.edit_from, "%.*s", e ? (int)e->name.len : 0, e ? e->name.p : "");', '    snprintf(app.edit_from, sizeof app.edit_from, "%.*s", STR_ARG(sel_name()));', 'f9'),
-    ('gui/actions.c', '        bool ok = act_symlink(in, paths[i], name, one, sizeof one, &until, &err);', '        bool ok = act_symlink(app.cwd, paths[i], name, one, sizeof one, &until, &err);', 'f9'),   # (retargeted, step D)
-    ('gui/actions.c', '        const char *dest = into ? into : sdir;', '        const char *dest = into ? into : app.cwd;', 'f9'),
+    ('gui/actions.c', "    path_parent(in, sizeof in, fb.path[i]);   // (beside it: a search result's own folder, F9)", '    snprintf(in, sizeof in, "%s", app.cwd);', 'f9'),   # (retargeted, step 10 A)
+    ('gui/actions.c', '        const char *dest = pf.into ? pf.into : sdir;', '        const char *dest = pf.into ? pf.into : app.cwd;', 'f9'),   # (retargeted, step 10 A)
     ('gui/folder.c', '    return app.ui.view == UI_VIEW_SEARCH ? app.search_root : app.cwd;', '    return app.cwd;', 'f9'),
     ('gui/folder.c', '    if (!a.all) return here_dir();', '    if (!a.all) return app.cwd;', 'f9'),
     ('gui/actions.c', '        go_to(dir, app.list.e[a.index].name, 0);', '        go_to(dir, STR_EMPTY, 0);', 'f9'),
@@ -791,7 +791,7 @@ MUTANTS = [
     ('gui/folder.c', '    for (int k = 0; read && k < nwas; k++) {', '    for (int k = 0; k < nwas; k++) {', 'usb'),
     ('gui/folder.c', '    watch_trashes(&trashd);   // armed before', '    // armed before', 'f6'),
     ('gui/watch.c', ' | IN_DELETE_SELF | IN_MOVE_SELF |\n                                                    IN_ONLYDIR | IN_MASK_ADD);', ' | IN_DELETE_SELF | IN_MOVE_SELF |\n                                                    IN_ONLYDIR);', 'f6'),
-    ('gui/actions.c', '    if (marks) ui_mark_clear(&app.ui);\n    trash_state();\n    reload();', '    if (marks) ui_mark_clear(&app.ui);\n    reload();', 'f6'),
+    ('gui/actions.c', '    if (fb.n > 0) say_done("Trashed", fb.ok, fb.n, path_base(str_from_c(fb.path[0])).p, fb.first.msg);\n    trash_state();', '    if (fb.n > 0) say_done("Trashed", fb.ok, fb.n, path_base(str_from_c(fb.path[0])).p, fb.first.msg);', 'f6'),   # (retargeted, step 10 A)
     # F13 step 1 (2026-11-04): Copy Path (copypath, in the clip group)
     ('gui/input.c', '    case UM_COPY_PATH_IT: path_copy(dir); break;\n', '', 'clip'),
     ('gui/actions.c', '    if (only) c.path[0] = arena_cstr(&pastea, str_from_c(only)), c.n = 1;', '    if (false) c.path[0] = arena_cstr(&pastea, str_from_c(only)), c.n = 1;', 'clip'),
@@ -856,7 +856,7 @@ MUTANTS = [
     ('gui/frame.c', '    if (bx + w > (float)GetScreenWidth()) bx = app.drag_px - 14 - w;\n', '', 'f13'),
     # F13 code-health step A (2026-11-04)
     ('gui/main.c', '        if (files_over() && app.drop.reloads != app.reloads) drop_find', '        if (false) drop_find', 'f13'),
-    ('gui/actions.c', '    if (marks) ui_mark_clear(&app.ui);\n    trash_state();', '    ui_mark_clear(&app.ui);\n    trash_state();', 'f13'),
+    ('gui/actions.c', '    if (marks) ui_mark_clear(&app.ui);\n    fb_next();', '    ui_mark_clear(&app.ui);\n    fb_next();', 'f13'),   # (retargeted, step 10 A)
     ('gui/input.c', '    app.side_px = w, app.drag_moved = true;', '    app.side_px = w;', 'f13'),
     ('gui/actions.c', '    snprintf(app.text_copied, sizeof app.text_copied, "%.*s", STR_ARG(t));\n    if (!clip_set_text(t))', '    snprintf(app.text_copied, sizeof app.text_copied, "%.*s", STR_ARG(t));\n    if (true)', 'clip'),
     # The script runner's early-quit checks (2026-11-04): the harness group runs scripts that must fail
@@ -1053,31 +1053,31 @@ MUTANTS = [
     # does for what a drag takes, measured in net); Open With's and Properties' type of a far link
     # by its name (gio info in a child, bounded at 1 s: a stall, not a hang); the menus' write check
     # on a far folder (the same cache answers access). Kept by principle, each one line.)
-    ('gui/far.c', 'sizeof far_do_mem, &len, until);', 'sizeof far_do_mem, &len, now_ms() + 600000);', 'f16'),   # (retargeted, step G)
-    ('gui/far.c', '    if (!ended) {   // (no answer in time', '    if (0) {   // (no answer in time', 'f16'),
-    ('gui/far.c', '        far_hold(c.pidfd, dir);\n        pthread_mutex_unlock(&far.mu);', '        close(c.pidfd);\n        pthread_mutex_unlock(&far.mu);', 'net'),   # (retargeted, step G)
+    ('gui/far.c', 'sizeof far_do_mem, &fdo.len, fdo.until);', 'sizeof far_do_mem, &fdo.len, now_ms() + 600000);', 'f16'),   # (retargeted, step 10 A)
+    ('gui/far.c', '    if (!fdo.ended) {   // (no answer in time', '    if (0) {   // (no answer in time', 'f16'),   # (retargeted, step 10 A)
+    ('gui/far.c', '        far_hold(fdo.c.pidfd, fdo.dir);\n        pthread_mutex_unlock(&far.mu);', '        close(fdo.c.pidfd);\n        pthread_mutex_unlock(&far.mu);', 'net'),   # (retargeted, step 10 A)
     ('gui/far.c', '    far.dos++;\n', '', 'f16'),
-    ('gui/actions.c', '    if (!far_r.ok) return err_set(err, "%.*s", STR_ARG(far_r.f[0])), false;', '', 'f16'),
+    ('gui/far.c', '        else if (!r.ok) err_set(&err, "%.*s", STR_ARG(r.f[0]));\n', '', 'f16'),   # (retargeted, step 10 A)
     ('gui/actions.c', '    return strstr(err->msg, " isn\'t answering: ") != NULL || strstr(err->msg, " is slow: ") != NULL;', '    return false;', 'f16'),
-    ('gui/actions.c', '        if (far_dir(c->path[i])) args[k++] = c->path[i]', '        if (0) args[k++] = c->path[i]', 'f16'),
-    ('gui/actions.c', '        if (!far_dir(paths[i])) one = trash_put(paths[i], &t, &err);', '        if (1) one = trash_put(paths[i], &t, &err);', 'f16'),
-    ('gui/actions.c', '        if (!one && far_silent(&err)) {\n            first = err;\n            far_slow_said(&first, ok, paths[i]);\n            break;\n        }', '        if (!one && far_silent(&err)) {\n            first = err;\n            far_slow_said(&first, ok, paths[i]);\n        }', 'f16'),
+    ('gui/actions.c', '        if (far_dir(pf.path[i])) pf_args[k++] = pf.path[i]', '        if (0) pf_args[k++] = pf.path[i]', 'f16'),   # (retargeted, step 10 A)
+    ('gui/actions.c', '    const char *p = fb.path[i];\n    if (!far_dir(p)) {', '    const char *p = fb.path[i];\n    if (1) {', 'f16'),   # (retargeted, step 10 A)
+    ('gui/actions.c', '        if (far_silent(err)) fb.first = *err, far_slow_said(&fb.first, fb.ok, fb.path[fb.i]), fb.stopped = true;', '        if (far_silent(err)) fb.first = *err, far_slow_said(&fb.first, fb.ok, fb.path[fb.i]);', 'f16'),   # (retargeted, step 10 A)
     ('gui/actions.c', '        } else if (!far_dir(dest)) {\n            name_free(', '        } else if (1) {\n            name_free(', 'f16'),
     # (Dropped, step 3 review: into_itself by realpath for a paste's far folder. As same_dir, it is reached only after ofx-list answered for the batch; on a live share it answers the same.)
     ('gui/actions.c', '    return far_path(src, s, sizeof s, &fs) && far_path(dst_dir, d, sizeof d, &fd) && path_within(d, s);', '    return false;', 'f13'),
     ('gui/actions.c', '    if (!far_dir(in)) return op_symlink(', '    if (1) return op_symlink(', 'f16'),   # (retargeted, step D)
-    ('gui/actions.c', '        if (!ok && far_silent(&err)) {\n            far_slow_said(&err, done, paths[i]);\n            break;\n        }', '        if (!ok && far_silent(&err)) {\n            far_slow_said(&err, done, paths[i]);\n        }', 'f16'),
-    ('gui/actions.c', '    if (!far_dir(in)) return op_rename(', '    if (1) return op_rename(', 'f16'),   # (retargeted, step D)
-    ('gui/actions.c', '    if (!far_dir(in)) return file ? op_mkfile(', '    if (1) return file ? op_mkfile(', 'f16'),   # (retargeted, step D)
-    ('gui/actions.c', '    if (app.far_on) {   // (its row comes with the listing', '    if (0) {   // (its row comes with the listing', 'f16'),
+    # (dropped, step 10 A: step 10 A: Make Link and trash share fb_item_end (its stop: #850))
+    ('gui/actions.c', '    if (far_dir(in)) {   // (started, not waited for: its end in rename_far_then', '    if (0) {   // (started, not waited for: its end in rename_far_then', 'f16'),   # (retargeted, step 10 A)
+    ('gui/actions.c', '    if (far_dir(app.cwd)) {   // (started, not waited for: plan.md step 10)\n        snprintf(nmk.in', '    if (0) {   // (started, not waited for: plan.md step 10)\n        snprintf(nmk.in', 'f16'),   # (retargeted, step 10 A)
+    ('gui/actions.c', '    if (strcmp(app.cwd, nmk.in) == 0 && app.ui.view == UI_VIEW_FOLDER) ui_mark_clear(&app.ui), go_to(', '    if (0) ui_mark_clear(&app.ui), go_to(', 'f16'),   # (retargeted, step 10 A)
     ('gui/actions.c', '        if ((undo.it[i].to && far_dir(undo.it[i].to)) || (undo.it[i].from && far_dir(undo.it[i].from))) return true;', '', 'f16'),
-    ('gui/actions.c', '    if (on_far) undo_clear(&undo), set_status(false, "Undid the %s", what);', '    if (0) undo_clear(&undo), set_status(false, "Undid the %s", what);', 'f16'),
-    ('gui/actions.c', '    if (ok && str_eq(far_r.f[0], S("job"))) *job = true;', '    if (0) *job = true;', 'f16'),
+    ('gui/actions.c', '    if (undo_far()) {   // (started, not waited for: plan.md step 10)', '    if (0) {   // (started, not waited for: plan.md step 10)', 'f16'),   # (retargeted, step 10 A)
+    ('gui/actions.c', '    if (ok && str_eq(r->f[0], S("job"))) {', '    if (0) {', 'f16'),   # (retargeted, step 10 A)
     # (Dropped: ofx-list reading OFX_TEST_CROSS. Without it the child undoes the move itself, the same
     # on disk; it is only there so f16f reaches the job path, which #864's kill shows it does.)
-    ('gui/panels.c', '    if (far_dir(path)) {\n        if (!props_read_far(path)) return;', '    if (0) {\n        if (!props_read_far(path)) return;', 'f16'),
-    ('gui/panels.c', '    memcpy(&props.st, far_r.f[far_r.f[1].len ? 1 : 0].p, sizeof props.st);', '    memcpy(&props.st, far_r.f[0].p, sizeof props.st);', 'f16'),
-    ('gui/actions.c', '    if (!far_dir(path)) return op_chmod(', '    if (1) return op_chmod(', 'f16'),   # (retargeted, step D)
+    ('gui/panels.c', '    if (far_dir(path)) {\n        Err err;', '    if (0) {\n        Err err;', 'f16'),   # (retargeted, step 10 A)
+    ('gui/panels.c', '    memcpy(&props.st, r->f[r->f[1].len ? 1 : 0].p, sizeof props.st);', '    memcpy(&props.st, r->f[0].p, sizeof props.st);', 'f16'),   # (retargeted, step 10 A)
+    ('gui/panels.c', '    if (far_dir(props_path[0])) {   // (started, not waited for: plan.md step 10)', '    if (0) {   // (started, not waited for: plan.md step 10)', 'f16'),   # (retargeted, step 10 A)
     ('gui/panels.c', '    bool any_dir = !props.local && (here || app.list.n == 0);', '    bool any_dir = false;', 'f16'),
     ('gui/folder.c', '    return here ? !app.far_loading && app.far_can_write : true;', '    return true;', 'f16'),
     ('gui/folder.c', '            bool moved = app.far_kept && app.ui.list.sel != app.far_kept_sel;', '            bool moved = app.far_kept;', 'f16'),
@@ -1086,7 +1086,7 @@ MUTANTS = [
     # no trash, a paste's looks in two children)
     ('gui/far.c', '    if (far_stuck(dir)) return err_set(err, "%.*s isn\'t answering: not tried", STR_ARG(name)), false;', '', 'net'),
     ('gui/far.c', '    for (int i = 0; i < far.nkilled && !stuck; i++) stuck = far_drive(mi, far.killed[i].dir, other, sizeof other, &gvfs) && strcmp(other, drive) == 0;', '', 'net'),
-    ('gui/far.c', '    if (!until) until = now_ms() + far_do_ms();', '    until = now_ms() + far_do_ms();', 'f16'),
+    ('gui/far.c', '    fdo.until = until ? until : now_ms() + far_do_ms();', '    fdo.until = now_ms() + far_do_ms();', 'f16'),   # (retargeted, step 10 A)
     ('gui/actions.c', '    if (done > 0) err_set(why, "%.*s is slow: the rest weren\'t tried", STR_ARG(far_who(path)));', '', 'f16'),
     # (Justified, step 3 confirm: far_do's "is slow" before spawning past a batch's deadline. The
     # deadline passes during a child's wait, which kills it, and the batch stops there; it is only
@@ -1094,8 +1094,8 @@ MUTANTS = [
     ('gui/actions.c', '    if (!*until) *until = now_ms() + far_do_ms();', '    *until = now_ms() + far_do_ms();', 'f16'),
     ('gui/actions.c', '        if (far_no_trash(paths[i])) {', '        if (0) {', 'net'),
     ('gui/far.c', '    return far_path(path, real, sizeof real, &reaches) && reaches && far_drive(far_mounts(), real, drive, sizeof drive, &gvfs) && gvfs;', '    return false;', 'net'),
-    ('gui/actions.c', "        if (!kind[i]) kind[i] = f < far_r.n && far_r.f[f].len == 1 ? far_r.f[f].p[0] : '-', f++;", "        if (!kind[i]) kind[i] = 'o', f++;", 'f16'),
-    ('gui/actions.c', '    for (isize w = 0; far_at && w < nw && w < far_r.n; w++) snprintf(names[wait[w]]', '    for (isize w = 0; far_at && w < nw && w < far_r.n; w++) snprintf(names[w]', 'f16'),
+    ('gui/actions.c', "        if (!pf.kind[i]) pf.kind[i] = f < r->n && r->f[f].len == 1 ? r->f[f].p[0] : '-', f++;", "        if (!pf.kind[i]) pf.kind[i] = 'o', f++;", 'f16'),   # (retargeted, step 10 A)
+    ('gui/actions.c', '    for (isize w = 0; w < pf.nw && w < r->n; w++) snprintf(pf.names[pf.wait[w]]', '    for (isize w = 0; w < pf.nw && w < r->n; w++) snprintf(pf.names[w]', 'f16'),   # (retargeted, step 10 A)
     ('gui/folder.c', '    if (!(app.far_loading && strcmp(dir, app.cwd) == 0) || (how.reload ? app.far_then == FAR_THEN_SHOW : how.then != FAR_THEN_SHOW)) app.far_then = how.then;', '    if (!(app.far_loading && strcmp(dir, app.cwd) == 0) || (!how.reload && how.then != FAR_THEN_SHOW)) app.far_then = how.then;', 'f16'),   # (retargeted, step D review)
     # F16 step 4: Connect to Server (gui/connect.c), against the test Samba
     ('gui/connect.c', '        if (rounds > answered) {   // gio asks (again): the user answers', '        if (answered == 0) {', 'net'),
@@ -1284,4 +1284,11 @@ MUTANTS = [
     ('gui/main.c', '        if (scripted && turn > turn_us_max) turn_us_max = turn,', '        if (0) turn_us_max = turn,', 'harness'),   # (Doherty, step 9)
     ('gui/script.c', 'if (w == script.settle_w && h == script.settle_h && !icondb_busy()) script.settle_n++;', 'if (w == script.settle_w && h == script.settle_h) script.settle_n++;', 'f63'),   # (Doherty, step 9)
     ('tools/gui/run-script.sh', 'PATH="$T/fakes:$test_path"', 'PATH="$T/fakes:\\$PATH"', 'f16'),   # (Doherty, step 9)
+    ('gui/far.c', "    fdo.on = false;   // (before `then`: it may start the next one, a batch's)\n", '', 'f16'),   # (step 10 A)
+    ('gui/far.c', '    if (fdo.on) return err_set(err, "Wait: still %s", fdo.doing), false;\n', '', 'f16'),   # (step 10 A)
+    # (dropped, step 10 A: step 10 A: equivalent unless a batch mixes local and far items while an action runs (far_do_start refuses each far item with the same words); no script can make that batch)
+    ('gui/panels.c', '    props.st.st_mode = (props.st.st_mode & ~(mode_t)07777) | props_chmod_perms;\n', '', 'f16'),   # (step 10 A)
+    ('gui/actions.c', '    snprintf(from, sizeof from, "%.*s", STR_ARG(r->f[0])), snprintf(file, sizeof file, "%.*s", STR_ARG(r->f[1])), snprintf(info, sizeof info, "%.*s", STR_ARG(r->f[2]));\n    fb_undo(from, file, info);', '    snprintf(from, sizeof from, "%.*s", STR_ARG(r->f[0])), snprintf(file, sizeof file, "%.*s", STR_ARG(r->f[1])), snprintf(info, sizeof info, "%.*s", STR_ARG(r->f[2]));', 'f16'),   # (step 10 A)
+    ('gui/openwith.c', "    ow_icons_again();   // (the rows' icons are by place: the order changes)\n    ow_type_apply();\n    return true;", "    ow_icons_again();   // (the rows' icons are by place: the order changes)\n    return true;", 'f73'),   # (step 10 A)
+    ('gui/panels.c', '    snprintf(props.type, sizeof props.type, "%s", type);\n    props.type_by_name = false;', '    props.type_by_name = false;', 'f73'),   # (step 10 A)
 ]

@@ -144,7 +144,10 @@ shared state. Every test runs against fakes and scratch folders. Keep it that wa
   a child (gui/far.c, fs/farlist.c), never by ofx: a read there can block for 90 s, and a thread
   blocked on it would hold the whole process. Its actions (rename, New Folder/File, Trash, Make
   Link, Permissions, undo, a paste's checks, Properties) run in `ofx-list --do` (fs/fardo.c), which
-  ofx waits for 1.5 s at most; its writes go through the same guard. A path reaching a far drive
+  ofx doesn't wait for (plan.md step 10): a thread reads its answer, the main loop goes on with it,
+  one at a time; past 1.5 s it is killed and the share said not to answer. Its writes go through
+  the same guard. A file's type for Open With and Properties (`gio info`) is asked on a thread too
+  (gui/gtype.c), only on a local drive; the name's type meanwhile. A path reaching a far drive
   through local links is judged by `far_real` (fs/list.c), which never looks past the far mount.
   run-script copies the `ofx-list` beside the binary among the fakes (the guard runs no other). The
   `f16` group stands a scratch folder in for a share through its mount list; `net` uses a real one.

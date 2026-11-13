@@ -203,12 +203,14 @@ typedef struct {
     i64         btime;      // its creation (statx), -1 when the file system doesn't say
     char        owner[64], group[64];
     char        type[128], type_name[128];   // one entry's MIME type, as gio has it, and its words
-    bool        type_by_name;                // the type from its name only (gio didn't say)
+    bool        type_by_name;                // the type from its name only (gio didn't say, or hasn't yet)
+    u32         type_gen;                    // gio's answer asked for it (gtype_ask's number; 0 none)
     DuSum       sum;
     bool        done;
 } Props;
 
 static Props props;
+static u32   props_opened;   // which opening of the panel it is: a far drive's answer fills only its own (plan.md step 10)
 
 // t as 2026-10-25 14:03:12, local time.
 static void props_when(char *buf, size_t cap, i64 t)
@@ -232,34 +234,59 @@ static const char *props_drive(const char *path)
     return best >= 0 ? app.places.p[best].label : "-";
 }
 
-// The one entry's details as ofx-list read them on a far drive (F16 step 3b): false when it didn't
-// answer (said in the status line).
-static bool props_read_far(const char *path)
+// gio's type for the panel's one entry come (gtype.c): shown in place of the name's.
+static bool props_type_take(u32 gen, const char *type)
 {
-    Err err;
-    if (!far_act(path, (const char *const[]){ "stat", path, NULL }, &err)) {
-        set_status(true, "%s", err.msg);
-        return props.have = false;
-    }
-    if (far_r.n != 4 || far_r.f[0].len != (isize)sizeof props.st || (far_r.f[1].len && far_r.f[1].len != (isize)sizeof props.st)) return props.have = false;
-    props.have = true;
-    struct stat lst;   // (copied out: the answer's bytes aren't aligned for a struct)
-    memcpy(&lst, far_r.f[0].p, sizeof lst);
-    props.broken = S_ISLNK(lst.st_mode) && !far_r.f[1].len;
-    memcpy(&props.st, far_r.f[far_r.f[1].len ? 1 : 0].p, sizeof props.st);
-    snprintf(props.link, sizeof props.link, "%.*s", STR_ARG(far_r.f[2]));
-    props.btime = (i64)strtoll(arena_cstr(&scratch, far_r.f[3]), NULL, 10);
+    if (!gen || gen != props.type_gen || app.ui.panel != UI_PANEL_PROPS || !type[0]) return false;
+    snprintf(props.type, sizeof props.type, "%s", type);
+    props.type_by_name = false;
+    mime_comment(&scratch, str_from_c(props.type), props.type_name, sizeof props.type_name);
     return true;
 }
 
-// The one entry's details, read again.
+// The one entry's owner and group by name, and whether its permissions can change: only when it is
+// Michael's, not in the trash, and there (one entry: props_read is only for one).
+static void props_set_owner(void)
+{
+    snprintf(props.owner, sizeof props.owner, "%s", id_name(false, props.st.st_uid));   // (the list's columns' names, cached)
+    snprintf(props.group, sizeof props.group, "%s", id_name(true, props.st.st_gid));
+    app.ui.prop_can = app.ui.view != UI_VIEW_TRASH && !props.broken && props.st.st_uid == geteuid();
+}
+
+static u32 props_far_opened;   // the opening a far read was started for
+
+// The one entry's details as ofx-list read them on a far drive (F16 step 3b; far_do_start's then,
+// plan.md step 10): into the panel when it is still that opening's.
+static void props_far_then(bool ok, const FarReply *r, const Err *err)
+{
+    if (props_far_opened != props_opened || app.ui.panel != UI_PANEL_PROPS) return;
+    if (!ok) { set_status(true, "%s", err->msg); return; }
+    if (r->n != 4 || r->f[0].len != (isize)sizeof props.st || (r->f[1].len && r->f[1].len != (isize)sizeof props.st)) return;
+    props.have = true;
+    struct stat lst;   // (copied out: the answer's bytes aren't aligned for a struct)
+    memcpy(&lst, r->f[0].p, sizeof lst);
+    props.broken = S_ISLNK(lst.st_mode) && !r->f[1].len;
+    memcpy(&props.st, r->f[r->f[1].len ? 1 : 0].p, sizeof props.st);
+    snprintf(props.link, sizeof props.link, "%.*s", STR_ARG(r->f[2]));
+    props.btime = (i64)strtoll(arena_cstr(&scratch, r->f[3]), NULL, 10);
+    props_set_owner();
+    app.status[0] = 0;   // ("Reading …" said meanwhile)
+}
+
+// The one entry's details, read again; on a far drive asked of ofx-list, the panel filled when it
+// answers (props_far_then).
 static void props_read(void)
 {
     const char *path = props_path[0];
     struct stat lst;
     props.link[0] = 0, props.broken = false, props.btime = -1;
     if (far_dir(path)) {
-        if (!props_read_far(path)) return;
+        Err err;
+        char doing[NAME_MAX + 32];
+        snprintf(doing, sizeof doing, "Reading %s", props.name);
+        props.have = false, app.ui.prop_can = false, props_far_opened = props_opened;
+        if (!far_do_start(app.exe, path, (const char *const[]){ "stat", path, NULL }, 0, doing, props_far_then, &err)) set_status(true, "%s", err.msg);
+        return;
     } else {
         props.have = lstat(path, &lst) == 0;
         if (!props.have) return;
@@ -274,11 +301,7 @@ static void props_read(void)
         if (statx(AT_FDCWD, path, props.broken ? AT_SYMLINK_NOFOLLOW : 0, STATX_BTIME, &sx) == 0 && (sx.stx_mask & STATX_BTIME))
             props.btime = (i64)sx.stx_btime.tv_sec;
     }
-    snprintf(props.owner, sizeof props.owner, "%s", id_name(false, props.st.st_uid));   // (the list's columns' names, cached)
-    snprintf(props.group, sizeof props.group, "%s", id_name(true, props.st.st_gid));
-    // Its permissions change only when it is Michael's, not in the trash, and there (one entry:
-    // props_read is only for one).
-    app.ui.prop_can = app.ui.view != UI_VIEW_TRASH && !props.broken && props.st.st_uid == geteuid();
+    props_set_owner();
 }
 
 // The panel opened (ui_props_open): the marked entries, or the cursor's; the folder itself when it
@@ -288,6 +311,7 @@ static void props_open(const char *path)
 {
     arena_reset(&propsa);
     props = (Props){ .idx = -1, .btime = -1 };
+    props_opened++;
     bool here = path != NULL;
     isize n = !here && app.have_list && app.list.n > 0 ? targets(&propsa, props_path, WALK_ROOTS_MAX) : 0;
     if (here) props_path[0] = arena_cstr(&propsa, str_from_c(path)), n = 1;
@@ -309,13 +333,13 @@ static void props_open(const char *path)
     if (n == 1) {
         snprintf(props.name, sizeof props.name, "%.*s", STR_ARG(base.len ? base : S("/")));
         if (app.ui.view == UI_VIEW_TRASH && props.idx >= 0) snprintf(props.name, sizeof props.name, "%.*s", STR_ARG(app.list.e[props.idx].name));
-        // The type gio opens it as, its content read (Michael, 2026-10-26); on a network drive,
-        // whose reads can hang (F6.4), or when gio doesn't say, the name's.
-        props.type_by_name = !app.here_local || far_dir(props_path[0]) || !spawn_gio_type(props_path[0], props.type, sizeof props.type, 1000);   // (a far link too, F16 step 3b)
-        if (props.type_by_name) {
-            Str type = props.idx >= 0 ? entry_mime(props.idx) : S("inode/directory");
-            snprintf(props.type, sizeof props.type, "%.*s", STR_ARG(type));
-        }
+        // The type gio opens it as, its content read (Michael, 2026-10-26), when it comes (asked off
+        // the main thread, gtype.c: plan.md step 10); the name's meanwhile, and on a network drive,
+        // whose reads can hang (F6.4; a far link too, F16 step 3b), or when gio doesn't say.
+        Str type = props.idx >= 0 ? entry_mime(props.idx) : S("inode/directory");
+        snprintf(props.type, sizeof props.type, "%.*s", STR_ARG(type));
+        props.type_by_name = true;
+        props.type_gen = app.here_local && !far_dir(props_path[0]) ? gtype_ask(props_path[0]) : 0;
         mime_comment(&scratch, str_from_c(props.type), props.type_name, sizeof props.type_name);
     }
     if (app.ui.view == UI_VIEW_TRASH) snprintf(props.where, sizeof props.where, "Trash");
@@ -341,6 +365,35 @@ static void props_open(const char *path)
     }
 }
 
+static mode_t props_chmod_perms;   // what a far change asked for (props_chmod_far_then)
+
+// The undo of a permission change, and the status line: old the mode it had, the panel's mode now
+// the new one.
+static void props_chmod_said(mode_t old)
+{
+    char was[64];   // the old mode, and the file's device and inode (UNDO_CHMOD)
+    snprintf(was, sizeof was, "%o %llu %llu", (unsigned)old, (unsigned long long)props.st.st_dev, (unsigned long long)props.st.st_ino);
+    undo_start(UNDO_CHMOD), undo_add(&undo, NULL, props_path[0], was);
+    set_status(false, "%s: %04o", props.name, (unsigned)(props.st.st_mode & 07777));
+}
+
+// A permission change on a far drive ended (far_do_start's then, plan.md step 10): the panel shows
+// the mode asked for (not read again: one round trip); a refusal reads it again.
+static void props_chmod_far_then(bool ok, const FarReply *r, const Err *err)
+{
+    bool mine = props_far_opened == props_opened && app.ui.panel == UI_PANEL_PROPS;
+    if (!ok) {
+        set_status(true, "%s", err->msg);
+        if (mine) props_read();
+        return;
+    }
+    if (!mine) return;   // (the panel closed or another opened: its undo too would name the wrong file)
+    char said[16];
+    snprintf(said, sizeof said, "%.*s", STR_ARG(r->f[0]));
+    props.st.st_mode = (props.st.st_mode & ~(mode_t)07777) | props_chmod_perms;
+    props_chmod_said((mode_t)strtol(said, NULL, 8));
+}
+
 // The grid's place k flipped (UA_CHMOD): applied at once, Ctrl+Z puts it back (F7.2).
 static void props_chmod(int k)
 {
@@ -348,16 +401,21 @@ static void props_chmod(int k)
     mode_t old, perms = (props.st.st_mode & 0777) ^ perm_bit(k);
     Err err;
     if (jobs_refuse(props_path[0])) return;
-    if (!act_chmod(props_path[0], perms, &old, &err)) {
+    if (far_dir(props_path[0])) {   // (started, not waited for: plan.md step 10)
+        char octal[8], doing[NAME_MAX + 32];
+        snprintf(octal, sizeof octal, "%o", (unsigned)perms), snprintf(doing, sizeof doing, "Changing %s", props.name);
+        props_chmod_perms = perms, props_far_opened = props_opened;   // (as chmod sets it: the special bits too)
+        if (!far_do_start(app.exe, props_path[0], (const char *const[]){ "chmod", props_path[0], octal, NULL }, 0, doing, props_chmod_far_then, &err))
+            set_status(true, "%s", err.msg);
+        return;
+    }
+    if (!op_chmod(props_path[0], perms, &old, &err)) {
         set_status(true, "%s", err.msg);
         props_read();
         return;
     }
-    char was[64];   // the old mode, and the file's device and inode (UNDO_CHMOD)
-    snprintf(was, sizeof was, "%o %llu %llu", (unsigned)old, (unsigned long long)props.st.st_dev, (unsigned long long)props.st.st_ino);
-    undo_start(UNDO_CHMOD), undo_add(&undo, NULL, props_path[0], was);
     props_read();
-    set_status(false, "%s: %04o", props.name, (unsigned)(props.st.st_mode & 07777));
+    props_chmod_said(old);
 }
 
 // A label and its value, one line of the panel.
