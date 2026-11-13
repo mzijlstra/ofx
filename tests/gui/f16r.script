@@ -1,0 +1,99 @@
+# plan.md step 10, part A's review: far actions aren't waited for, so a second one is refused while
+# one is on its way; the refused one must never take over the first one's end. run.sh's f16r:
+# tree/share (far by the mount list) holds sub/, a.txt (0644) and b.txt; ofx-list's --do made 2 s
+# slow below.
+settle
+wait-for 3000 faron=1 farloading=0 n=3 fardos=0
+sh cp "$OFX_ROOT/fakes/ofx-list" "$OFX_ROOT/fakes/ofx-list.real" && printf '#!/bin/sh\n[ "$1" = --do ] && sleep 2\nexec "%s/fakes/ofx-list.real" "$@"\n' "$OFX_ROOT" > "$OFX_ROOT/fakes/slow" && chmod +x "$OFX_ROOT/fakes/slow" && mv "$OFX_ROOT/fakes/slow" "$OFX_ROOT/fakes/ofx-list"
+# A rename, and a second one refused meanwhile: the first one's is said and undone.
+key home
+key down
+expect sel=a.txt
+key f2
+key ctrl-a
+type a2.txt
+key enter
+expect fardoing=1
+key down
+expect sel=b.txt
+key f2
+key ctrl-a
+type b2.txt
+key enter
+expect status=Wait: still renaming a.txt
+key esc
+wait-for 6000 fardoing=0 statusbad=0
+expect status=Renamed a.txt to a2.txt
+sh test -e "$OFX_DIR/a2.txt" && test -e "$OFX_DIR/b.txt" && ! test -e "$OFX_DIR/b2.txt"
+key ctrl-z
+expect fardoing=1
+wait-for 6000 fardoing=0 statusbad=0
+sh test -e "$OFX_DIR/a.txt" && ! test -e "$OFX_DIR/a2.txt"
+# New Folder, and one refused in sub (which holds a New folder of the user's own): Ctrl+Z removes
+# the one ofx made, not the user's.
+sh mkdir "$OFX_DIR/sub/New folder"
+key ctrl-shift-n
+expect fardoing=1
+key home
+expect sel=sub
+key enter
+wait-for 3000 farloading=0 n=1
+key ctrl-shift-n
+expect status=Wait: still making a folder
+wait-for 6000 fardoing=0 statusbad=0
+key ctrl-z
+expect fardoing=1
+wait-for 6000 fardoing=0 statusbad=0
+sh test -d "$OFX_DIR/New folder" && ! test -e "$(dirname "$OFX_DIR")/New folder"
+key backspace
+wait-for 3000 farloading=0 n=3
+# Properties: a permission flipped, a second flip refused meanwhile: the panel shows the first.
+key home
+key down
+expect sel=a.txt
+key ctrl-i
+wait-for 6000 props=1 propmode=0644 fardoing=0
+key space
+expect fardoing=1
+key right
+key space
+expect status=Wait: still changing a.txt
+wait-for 6000 fardoing=0 propmode=0244
+sh [ "$(stat -c %a "$OFX_DIR/a.txt")" = 244 ] && chmod 644 "$OFX_DIR/a.txt"
+key esc
+# Properties of sub on its way, closed, then Properties of a.txt refused: sub's answer doesn't fill
+# a.txt's panel (nor let a Space change a.txt).
+key home
+key ctrl-i
+expect fardoing=1
+key esc
+key down
+expect sel=a.txt
+key ctrl-i
+expect status=Wait: still reading sub
+wait-for 6000 fardoing=0
+expect props=1 propcan=0 propmode=0000
+key space
+sh [ "$(stat -c %a "$OFX_DIR/a.txt")" = 644 ]
+key esc
+# An action made while a far one is on its way keeps its own undo (a newer action's undo wins, as
+# a job's does): a far rename, then a local New Folder in the folder above; Ctrl+Z removes that.
+key home
+key down
+expect sel=a.txt
+key f2
+key ctrl-a
+type a3.txt
+key enter
+expect fardoing=1
+key alt-up
+wait-for 3000 faron=0 sel=share
+key ctrl-shift-n
+expect editing=1
+key esc
+wait-for 6000 fardoing=0
+sh test -e "$OFX_DIR/share/a3.txt" && test -d "$OFX_DIR/New folder"
+key ctrl-z
+wait-for 3000 statusbad=0
+sh ! test -e "$OFX_DIR/New folder" && test -e "$OFX_DIR/share/a3.txt"
+quit

@@ -91,10 +91,14 @@ static void ow_type_apply(void)
     ui_picker_filter(&app.ui, UI_PANEL_OW, &in);
 }
 
-// gio's type for the panel's file come (gtype.c): the apps ranked for it, when it is another.
+// gio's type for the panel's file come (gtype.c): the apps ranked for it, when it is another and
+// the list untouched.
 static bool ow_type_take(u32 gen, const char *type)
 {
     if (!gen || gen != ow.type_gen || app.ui.panel != UI_PANEL_OW || !type[0] || strcmp(type, ow.type) == 0) return false;
+    // (only while the list is as it opened: a re-rank moves the cursor to the top, and Enter after a
+    // move down would open another app; then the name's type stays: step 10A review)
+    if (app.ui.ow.in_list || app.ui.ow.list.sel != 0 || app.ui.ow.filter.len) return false;
     snprintf(ow.type, sizeof ow.type, "%s", type);
     ow_icons_again();   // (the rows' icons are by place: the order changes)
     ow_type_apply();

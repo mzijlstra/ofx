@@ -25,7 +25,7 @@ MUTANTS = [
     ('gui/actions.c', "            name_free(dest, base, pf.kind[i] == 'd', true, true, pf.names[i], sizeof pf.names[i]);", "            name_free(dest, base, pf.kind[i] == 'd', false, true, pf.names[i], sizeof pf.names[i]);"),   # (retargeted, step 10 A)
     ('gui/actions.c', "        if (pf.kind[i] == 'd' && into_itself_far(src, dest)) {", '        if (0) {'),   # (retargeted, step 10 A)
     ('gui/actions.c', '        } else if (pf.cut) {\n            pf.here++;', '        } else if (0) {\n            pf.here++;'),   # (retargeted, step 10 A)
-    ('gui/actions.c', '        undo_start(rn.made ? rn.made : UNDO_RENAME);', '        undo_start(UNDO_RENAME);'),   # (retargeted, step 10 A)
+    ('gui/actions.c', '        undo_start(a->made ? a->made : UNDO_RENAME);', '        undo_start(UNDO_RENAME);'),   # (retargeted, step 10A review)
     ('gui/actions.c', "    if (back[0]) go_to(app.cwd, str_from_c(back), app.ui.list.sel);\n    else reload();", "    reload();"),
     (J, "        if (jobs.asking >= 0) app.ui.asking = true, app.ui.ask_all = false;", ""),
     (G, "    ops_guard(getenv(\"OFX_GUI_ROOT\"));", ""),
@@ -221,9 +221,9 @@ MUTANTS = [
     ('gui/panels.c', '    props.walking = props.local;\n    if (props.local) walk_ask(props_path, n);', '    props.walking = false;\n    if (false) {}', 'f72'),
     (G, '    if (props.walking && walk_take(&props.sum, &props.done)) dirty = true;', '', 'f72'),
     ('gui/panels.c', '    mode_t old, perms = (props.st.st_mode & 0777) ^ perm_bit(k);', '    mode_t old, perms = (props.st.st_mode & 0777) | perm_bit(k);', 'f72'),
-    ('gui/panels.c', '    undo_start(UNDO_CHMOD), undo_add(&undo, NULL, props_path[0], was);', '', 'f72'),
+    ('gui/panels.c', '    if (gen == undo_gen) undo_start(UNDO_CHMOD), undo_add(&undo, NULL, props_path[0], was);\n', '', 'f72'),   # (retargeted, step 10A review)
     ('gui/panels.c', '    snprintf(was, sizeof was, "%o %llu %llu", (unsigned)old,', '    snprintf(was, sizeof was, "%u %llu %llu", (unsigned)old,', 'f72'),
-    ('gui/panels.c', '    props_read();\n    props_chmod_said(old);', '    props_chmod_said(old);', 'f72'),   # (retargeted, step 10 A)
+    ('gui/panels.c', '    props_read();\n    props_chmod_said(old, undo_gen);', '    props_chmod_said(old, undo_gen);', 'f72'),   # (retargeted, step 10A review)
     ('gui/input.c', '            if (in_box(CLAY_IDI("prop-box", k), x, y)) h.prop_box = k;', '            {}', 'f72'),
     ('gui/input.c', '    in->prop_box = h.prop_box;\n', '', 'f72'),
     ('gui/actions.c', '    case UA_CHMOD: props_chmod((int)a.index); break;', '', 'f72'),
@@ -560,7 +560,7 @@ MUTANTS = [
     ('gui/search.c', '    memset(search_gone, 0, sizeof search_gone), arena_reset(&search_edits);', '    arena_reset(&search_edits);', 'f9'),
     ('gui/search.c', '        r->name = (Str){ p, name.len }, ok = true;', '        ok = true;', 'f9'),
     ('gui/search.c', '        if (search_gone[i] || !str_eq(r->name, was) || !str_eq(r->dir, dir)) continue;', '        if (search_gone[i] || !str_eq(r->name, was)) continue;', 'f9'),
-    ('gui/actions.c', '    if (here && rn.view == UI_VIEW_SEARCH) search_rename(key, to);\n', '', 'f9'),   # (retargeted, step 10 A)
+    ('gui/actions.c', '    if (here && a->view == UI_VIEW_SEARCH) search_rename(key, to);\n', '', 'f9'),   # (retargeted, step 10A review)
     ('gui/actions.c', '    if (rel.len) snprintf(keep, sizeof keep, "%.*s/%.*s", STR_ARG(rel), STR_ARG(to));', '    if (false) {}', 'f9'),
     ('gui/actions.c', '    if (e && entry_path(app.ui.list.sel, path, sizeof path)) path_parent(app.edit_dir, sizeof app.edit_dir, path);', '    if (false) {}', 'f9'),
     ('gui/actions.c', '    snprintf(app.edit_from, sizeof app.edit_from, "%.*s", e ? (int)e->name.len : 0, e ? e->name.p : "");', '    snprintf(app.edit_from, sizeof app.edit_from, "%.*s", STR_ARG(sel_name()));', 'f9'),
@@ -1068,7 +1068,7 @@ MUTANTS = [
     ('gui/actions.c', '    if (!far_dir(in)) return op_symlink(', '    if (1) return op_symlink(', 'f16'),   # (retargeted, step D)
     # (dropped, step 10 A: step 10 A: Make Link and trash share fb_item_end (its stop: #850))
     ('gui/actions.c', '    if (far_dir(in)) {   // (started, not waited for: its end in rename_far_then', '    if (0) {   // (started, not waited for: its end in rename_far_then', 'f16'),   # (retargeted, step 10 A)
-    ('gui/actions.c', '    if (far_dir(app.cwd)) {   // (started, not waited for: plan.md step 10)\n        snprintf(nmk.in', '    if (0) {   // (started, not waited for: plan.md step 10)\n        snprintf(nmk.in', 'f16'),   # (retargeted, step 10 A)
+    ('gui/actions.c', '    if (far_dir(app.cwd)) {   // (started, not waited for: plan.md step 10)\n        if (!far_do_start(', '    if (0) {   // (started, not waited for: plan.md step 10)\n        if (!far_do_start(', 'f16'),   # (retargeted, step 10A review)
     ('gui/actions.c', '    if (strcmp(app.cwd, nmk.in) == 0 && app.ui.view == UI_VIEW_FOLDER) ui_mark_clear(&app.ui), go_to(', '    if (0) ui_mark_clear(&app.ui), go_to(', 'f16'),   # (retargeted, step 10 A)
     ('gui/actions.c', '        if ((undo.it[i].to && far_dir(undo.it[i].to)) || (undo.it[i].from && far_dir(undo.it[i].from))) return true;', '', 'f16'),
     ('gui/actions.c', '    if (undo_far()) {   // (started, not waited for: plan.md step 10)', '    if (0) {   // (started, not waited for: plan.md step 10)', 'f16'),   # (retargeted, step 10 A)
@@ -1291,4 +1291,9 @@ MUTANTS = [
     ('gui/actions.c', '    snprintf(from, sizeof from, "%.*s", STR_ARG(r->f[0])), snprintf(file, sizeof file, "%.*s", STR_ARG(r->f[1])), snprintf(info, sizeof info, "%.*s", STR_ARG(r->f[2]));\n    fb_undo(from, file, info);', '    snprintf(from, sizeof from, "%.*s", STR_ARG(r->f[0])), snprintf(file, sizeof file, "%.*s", STR_ARG(r->f[1])), snprintf(info, sizeof info, "%.*s", STR_ARG(r->f[2]));', 'f16'),   # (step 10 A)
     ('gui/openwith.c', "    ow_icons_again();   // (the rows' icons are by place: the order changes)\n    ow_type_apply();\n    return true;", "    ow_icons_again();   // (the rows' icons are by place: the order changes)\n    return true;", 'f73'),   # (step 10 A)
     ('gui/panels.c', '    snprintf(props.type, sizeof props.type, "%s", type);\n    props.type_by_name = false;', '    props.type_by_name = false;', 'f73'),   # (step 10 A)
+    ('gui/actions.c', '        rn_far = a;   // (only once it started', '        // (only once it started', 'f16'),   # (step 10A review)
+    ('gui/actions.c', '        else snprintf(nmk.in, sizeof nmk.in, "%s", app.cwd), nmk.kind = kind, nmk.gen = undo_gen;', '        snprintf(nmk.in, sizeof nmk.in, "%s", app.cwd), nmk.kind = kind, nmk.gen = undo_gen;', 'f16'),   # (step 10A review)
+    ('gui/panels.c', '        else props_far_opened = props_opened;   // (only once it started', '        props_far_opened = props_opened;   // (only once it started', 'f16'),   # (step 10A review)
+    ('gui/panels.c', '        else props_chmod_perms = perms, props_far_opened = props_opened, props_chmod_gen = undo_gen;', '        props_chmod_perms = perms, props_far_opened = props_opened, props_chmod_gen = undo_gen;', 'f16'),   # (step 10A review)
+    ('gui/actions.c', '    if (a->gen == undo_gen && path_put(was,', '    if (path_put(was,', 'f16'),   # (step 10A review)
 ]

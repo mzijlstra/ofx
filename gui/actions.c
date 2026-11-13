@@ -105,6 +105,7 @@ typedef struct {
     bool     stopped;          // a far drive didn't answer: the rest not tried
     char   **path;             // the items
     UndoKind undo_kind;
+    u32      undo_gen;         // undo_gen as it began: a newer action's undo record wins over the batch's
     isize    nundo;
     char   **ufrom, **uto, **uinfo;   // the undo's items, gathered
     FbStep (*step)(isize i, Err *err);                          // item i done here, or started far
@@ -121,7 +122,7 @@ static bool fb_begin(char *const *paths, isize n, UndoKind kind, FbStep (*step)(
     if (fb.on || fdo.on) { set_status(true, "Wait: still %s", fdo.on ? fdo.doing : "busy"); return false; }
     if (!fba.base) arena_init(&fba, "far batch", fb_mem, sizeof fb_mem);
     arena_reset(&fba);
-    fb = (FarBatch){ .on = true, .n = n, .undo_kind = kind, .step = step, .answer = answer, .end = end };
+    fb = (FarBatch){ .on = true, .n = n, .undo_kind = kind, .undo_gen = undo_gen, .step = step, .answer = answer, .end = end };
     fb.path = arena_new(&fba, char *, n + 1);
     fb.ufrom = arena_new(&fba, char *, n + 1), fb.uto = arena_new(&fba, char *, n + 1), fb.uinfo = arena_new(&fba, char *, n + 1);
     for (isize i = 0; i < n; i++) fb.path[i] = arena_cstr(&fba, str_from_c(paths[i]));
@@ -168,7 +169,7 @@ static void fb_next(void)
         if (s == FB_STARTED) return;
         fb_item_end(s == FB_DONE, &e);
     }
-    if (fb.nundo) {
+    if (fb.nundo && fb.undo_gen == undo_gen) {   // (an action made meanwhile keeps its own undo)
         undo_start(fb.undo_kind);
         for (isize i = 0; i < fb.nundo; i++) undo_add(&undo, fb.ufrom[i], fb.uto[i], fb.uinfo[i]);
     }
@@ -404,7 +405,7 @@ static Arena paste_fara;
 static struct {
     bool  waiting;                // a far answer is on its way: another paste waits for it
     bool  cut, own_cut;
-    u32   own_gen;
+    u32   own_gen, undo_gen;      // undo_gen as it began: the job's undo loses to a newer action's
     isize m;
     char *path[CLIP_PATHS_MAX];
     char *into;                   // NULL: each beside itself
@@ -498,6 +499,7 @@ static void paste_job(void)
     }
     r->own_cut = pf.own_cut, r->own_gen = pf.own_gen;
     job_submit(r, pf.cut ? JOB_MOVE : JOB_COPY, n);
+    r->undo_gen = pf.undo_gen;   // (as it began, not as its far answers came: step 10A review)
     if (pf.self) set_status(true, "Skipped %td: a folder can't go into itself", pf.self);
 }
 
@@ -507,7 +509,7 @@ static void copy_here(const ClipFiles *c, const char *into)
     if (!paste_fara.base) arena_init(&paste_fara, "far paste", paste_far_mem, sizeof paste_far_mem);
     arena_reset(&paste_fara);
     pf.m = c->n < CLIP_PATHS_MAX ? c->n : CLIP_PATHS_MAX, pf.cut = c->cut, pf.until = 0;
-    pf.own_cut = c == &own && c->cut, pf.own_gen = own_gen;
+    pf.own_cut = c == &own && c->cut, pf.own_gen = own_gen, pf.undo_gen = undo_gen;
     pf.into = into ? arena_cstr(&paste_fara, str_from_c(into)) : NULL;
     isize k = 0;
     const char *far_at = NULL;
@@ -684,31 +686,34 @@ static Str text_paste(void)
 
 // A rename as it was asked for (rename_commit), kept for its end: on a far drive that comes later
 // (plan.md step 10), when the window may have moved on.
-static struct {
-    char    in[PATH_MAX], from[NAME_MAX + 1], to[NAME_MAX + 1];
-    char    key[PATH_MAX];   // the cursor's entry as the view names it (a search's: below its root)
-    char    cwd[PATH_MAX];   // the folder shown then
-    UiView  view;
-    UndoKind made;           // a folder or file just made (it stays one for undo), else 0
-} rn;
+typedef struct {
+    char     in[PATH_MAX], from[NAME_MAX + 1], to[NAME_MAX + 1];
+    char     key[PATH_MAX];   // the cursor's entry as the view names it (a search's: below its root)
+    char     cwd[PATH_MAX];   // the folder shown then
+    UiView   view;
+    UndoKind made;            // a folder or file just made (it stays one for undo), else 0
+    u32      gen;             // undo_gen then: a newer action's undo record wins over this one's
+} RenameAsk;
 
-// The rename done (rn): undo, the status line, and the cursor on its new name, in a search its
-// folder's too, where the result takes the new name in place (F9); the folder shown again when it
-// still is the one.
-static void rename_done(void)
+static RenameAsk rn_far;   // the far rename on its way (written only once it started: step 10A review)
+
+// The rename a done: undo (unless a newer action made its own meanwhile), the status line, and the
+// cursor on its new name, in a search its folder's too, where the result takes the new name in
+// place (F9); the folder shown again when it still is the one.
+static void rename_done(const RenameAsk *a)
 {
-    char a[PATH_MAX], b[PATH_MAX], keep[PATH_MAX];
-    Str key = str_from_c(rn.key), rel = path_dir(key), to = str_from_c(rn.to);
-    bool here = strcmp(app.cwd, rn.cwd) == 0 && app.ui.view == rn.view;
-    if (here && rn.view == UI_VIEW_SEARCH) search_rename(key, to);
+    char was[PATH_MAX], now[PATH_MAX], keep[PATH_MAX];
+    Str key = str_from_c(a->key), rel = path_dir(key), to = str_from_c(a->to);
+    bool here = strcmp(app.cwd, a->cwd) == 0 && app.ui.view == a->view;
+    if (here && a->view == UI_VIEW_SEARCH) search_rename(key, to);
     if (rel.len) snprintf(keep, sizeof keep, "%.*s/%.*s", STR_ARG(rel), STR_ARG(to));
     else snprintf(keep, sizeof keep, "%.*s", STR_ARG(to));
-    if (path_put(a, sizeof a, rn.in, str_from_c(rn.from)) && path_put(b, sizeof b, rn.in, to)) {
+    if (a->gen == undo_gen && path_put(was, sizeof was, a->in, str_from_c(a->from)) && path_put(now, sizeof now, a->in, to)) {
         // A folder just made stays a "new folder" for undo, whatever its name now.
-        undo_start(rn.made ? rn.made : UNDO_RENAME);
-        undo_add(&undo, rn.made ? NULL : a, b, NULL);
+        undo_start(a->made ? a->made : UNDO_RENAME);
+        undo_add(&undo, a->made ? NULL : was, now, NULL);
     }
-    set_status(false, "Renamed %s to %s", rn.from, rn.to);
+    set_status(false, "Renamed %s to %s", a->from, a->to);
     if (!here) return;
     view_changed();   // (a folder renamed: the results below it are gone)
     go_to(app.cwd, str_from_c(keep), app.ui.list.sel);
@@ -719,7 +724,7 @@ static void rename_far_then(bool ok, const FarReply *r, const Err *err)
 {
     (void)r;
     if (!ok) set_status(true, "%s", err->msg);
-    else rename_done();
+    else rename_done(&rn_far);
 }
 
 static void rename_commit(void)
@@ -730,22 +735,24 @@ static void rename_commit(void)
     char was[PATH_MAX], will[PATH_MAX];
     if (path_put(was, sizeof was, in, from) && jobs_refuse(was)) return;
     if (path_put(will, sizeof will, in, to) && jobs_refuse(will)) return;
-    if (to.len >= (isize)sizeof rn.to) { set_status(true, "the name is too long"); return; }
+    static RenameAsk a;
+    if (to.len >= (isize)sizeof a.to) { set_status(true, "the name is too long"); return; }
     Str key = sel_name();
-    snprintf(rn.in, sizeof rn.in, "%s", in), snprintf(rn.from, sizeof rn.from, "%s", app.edit_from);
-    snprintf(rn.to, sizeof rn.to, "%.*s", STR_ARG(to)), snprintf(rn.key, sizeof rn.key, "%.*s", STR_ARG(key));
-    snprintf(rn.cwd, sizeof rn.cwd, "%s", app.cwd), rn.view = app.ui.view, rn.made = app.edit_new;
+    snprintf(a.in, sizeof a.in, "%s", in), snprintf(a.from, sizeof a.from, "%s", app.edit_from);
+    snprintf(a.to, sizeof a.to, "%.*s", STR_ARG(to)), snprintf(a.key, sizeof a.key, "%.*s", STR_ARG(key));
+    snprintf(a.cwd, sizeof a.cwd, "%s", app.cwd), a.view = app.ui.view, a.made = app.edit_new, a.gen = undo_gen;
     Err err;
     if (far_dir(in)) {   // (started, not waited for: its end in rename_far_then, plan.md step 10)
         char doing[NAME_MAX + 32];
-        snprintf(doing, sizeof doing, "Renaming %s", rn.from);
-        if (!far_do_start(app.exe, in, (const char *const[]){ "rename", in, rn.from, rn.to, NULL }, 0, doing, rename_far_then, &err)) { set_status(true, "%s", err.msg); return; }
+        snprintf(doing, sizeof doing, "Renaming %s", a.from);
+        if (!far_do_start(app.exe, in, (const char *const[]){ "rename", in, a.from, a.to, NULL }, 0, doing, rename_far_then, &err)) { set_status(true, "%s", err.msg); return; }
+        rn_far = a;   // (only once it started: a refused one must not take over the one on its way)
         ui_edit_close(&app.ui);
         return;
     }
     if (!op_rename(in, from, to, &err)) { set_status(true, "%s", err.msg); return; }
     ui_edit_close(&app.ui);
-    rename_done();
+    rename_done(&a);
 }
 
 // A new folder "New folder", or (file) an empty file "New file" (F7.1): made, its name in the row
@@ -753,7 +760,8 @@ static void rename_commit(void)
 static struct {
     char     in[PATH_MAX];
     UndoKind kind;
-} nmk;   // a New Folder or File on a far drive, for its end (plan.md step 10)
+    u32      gen;   // undo_gen then
+} nmk;   // a New Folder or File on a far drive, for its end (plan.md step 10; written once it started)
 
 // A new folder or file made far (far_do_start's then): undo, and the cursor on it when its folder
 // is still shown (its row comes with the listing: not edited before it is there, F16 step 3b).
@@ -762,7 +770,7 @@ static void new_far_then(bool ok, const FarReply *r, const Err *err)
     if (!ok) { set_status(true, "%s", err->msg); return; }
     char made[NAME_MAX + 1], p[PATH_MAX];
     snprintf(made, sizeof made, "%.*s", STR_ARG(r->f[0]));
-    if (path_put(p, sizeof p, nmk.in, str_from_c(made))) undo_start(nmk.kind), undo_add(&undo, NULL, p, NULL);
+    if (nmk.gen == undo_gen && path_put(p, sizeof p, nmk.in, str_from_c(made))) undo_start(nmk.kind), undo_add(&undo, NULL, p, NULL);   // (a newer action's undo wins)
     set_status(false, "Made %s: F2 renames it", made);
     if (strcmp(app.cwd, nmk.in) == 0 && app.ui.view == UI_VIEW_FOLDER) ui_mark_clear(&app.ui), go_to(app.cwd, str_from_c(made), app.ui.list.sel);
 }
@@ -773,10 +781,10 @@ static void new_made(bool file)
     Err err;
     UndoKind kind = file ? UNDO_MKFILE : UNDO_MKDIR;
     if (far_dir(app.cwd)) {   // (started, not waited for: plan.md step 10)
-        snprintf(nmk.in, sizeof nmk.in, "%s", app.cwd), nmk.kind = kind;
         if (!far_do_start(app.exe, app.cwd, (const char *const[]){ file ? "mkfile" : "mkdir", app.cwd, file ? "New file" : "New folder", NULL }, 0,
                           file ? "Making a file" : "Making a folder", new_far_then, &err))
             set_status(true, "%s", err.msg);
+        else snprintf(nmk.in, sizeof nmk.in, "%s", app.cwd), nmk.kind = kind, nmk.gen = undo_gen;   // (only once it started: step 10A review)
         return;
     }
     if (!(file ? op_mkfile(app.cwd, str_from_c("New file"), made, sizeof made, &err) : op_mkdir(app.cwd, str_from_c("New folder"), made, sizeof made, &err))) {

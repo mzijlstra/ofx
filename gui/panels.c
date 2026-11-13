@@ -284,8 +284,9 @@ static void props_read(void)
         Err err;
         char doing[NAME_MAX + 32];
         snprintf(doing, sizeof doing, "Reading %s", props.name);
-        props.have = false, app.ui.prop_can = false, props_far_opened = props_opened;
+        props.have = false, app.ui.prop_can = false;
         if (!far_do_start(app.exe, path, (const char *const[]){ "stat", path, NULL }, 0, doing, props_far_then, &err)) set_status(true, "%s", err.msg);
+        else props_far_opened = props_opened;   // (only once it started: a refused one must not take over the one on its way, step 10A review)
         return;
     } else {
         props.have = lstat(path, &lst) == 0;
@@ -366,14 +367,15 @@ static void props_open(const char *path)
 }
 
 static mode_t props_chmod_perms;   // what a far change asked for (props_chmod_far_then)
+static u32    props_chmod_gen;     // undo_gen as it began: a newer action's undo record wins
 
-// The undo of a permission change, and the status line: old the mode it had, the panel's mode now
-// the new one.
-static void props_chmod_said(mode_t old)
+// The undo of a permission change (unless a newer action made its own: gen, undo_gen as it began),
+// and the status line: old the mode it had, the panel's mode now the new one.
+static void props_chmod_said(mode_t old, u32 gen)
 {
     char was[64];   // the old mode, and the file's device and inode (UNDO_CHMOD)
     snprintf(was, sizeof was, "%o %llu %llu", (unsigned)old, (unsigned long long)props.st.st_dev, (unsigned long long)props.st.st_ino);
-    undo_start(UNDO_CHMOD), undo_add(&undo, NULL, props_path[0], was);
+    if (gen == undo_gen) undo_start(UNDO_CHMOD), undo_add(&undo, NULL, props_path[0], was);
     set_status(false, "%s: %04o", props.name, (unsigned)(props.st.st_mode & 07777));
 }
 
@@ -391,7 +393,7 @@ static void props_chmod_far_then(bool ok, const FarReply *r, const Err *err)
     char said[16];
     snprintf(said, sizeof said, "%.*s", STR_ARG(r->f[0]));
     props.st.st_mode = (props.st.st_mode & ~(mode_t)07777) | props_chmod_perms;
-    props_chmod_said((mode_t)strtol(said, NULL, 8));
+    props_chmod_said((mode_t)strtol(said, NULL, 8), props_chmod_gen);
 }
 
 // The grid's place k flipped (UA_CHMOD): applied at once, Ctrl+Z puts it back (F7.2).
@@ -404,9 +406,9 @@ static void props_chmod(int k)
     if (far_dir(props_path[0])) {   // (started, not waited for: plan.md step 10)
         char octal[8], doing[NAME_MAX + 32];
         snprintf(octal, sizeof octal, "%o", (unsigned)perms), snprintf(doing, sizeof doing, "Changing %s", props.name);
-        props_chmod_perms = perms, props_far_opened = props_opened;   // (as chmod sets it: the special bits too)
         if (!far_do_start(app.exe, props_path[0], (const char *const[]){ "chmod", props_path[0], octal, NULL }, 0, doing, props_chmod_far_then, &err))
             set_status(true, "%s", err.msg);
+        else props_chmod_perms = perms, props_far_opened = props_opened, props_chmod_gen = undo_gen;   // (as chmod sets it; only once it started)
         return;
     }
     if (!op_chmod(props_path[0], perms, &old, &err)) {
@@ -415,7 +417,7 @@ static void props_chmod(int k)
         return;
     }
     props_read();
-    props_chmod_said(old);
+    props_chmod_said(old, undo_gen);
 }
 
 // A label and its value, one line of the panel.
