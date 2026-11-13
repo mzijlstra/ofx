@@ -86,6 +86,8 @@
 //                           pointer move only when it changes what is lit or dragged.
 //   wait-for <ms> <word>... frames until every word is in the state line (a reload comes in its
 //                           own time); an expectation, failed when <ms> pass
+//   unfocus, refocus        the window taken as not having the keyboard's focus, and again as having
+//                           it (the test compositor can't move the focus)
 //   doherty <ms> <reason>   this script's longest turn of the main loop may take up to <ms>, not
 //                           400 (the Doherty check, plan.md step 9: a stall we accept is a number
 //                           we chose, and the reason says why)
@@ -121,6 +123,7 @@ static struct {
     bool  user_keys;     // the keyboard's keys and characters reach the window (`user-keys`)
     bool  user_pointer;  // the pointer's input reaches it, as an unscripted window's (`user-pointer`)
     int   doherty_ms;    // the longest turn allowed (`doherty`; 0: DOHERTY_MS)
+    bool  unfocused;     // the window taken as not focused (`unfocus`, until `refocus`)
 } script;
 
 // The Doherty check (plan.md step 9, Michael 2026-11-10, after LaurieWired's note on the Doherty
@@ -1173,7 +1176,10 @@ static bool script_input(UiInput *in)
         char a[1024];
         snprintf(a, sizeof a, "%.*s", STR_ARG(arg));
         int moved = -1;   // a pointer command's: whether it changed what is lit or dragged
-        if (str_eq(cmd, S("settle"))) {
+        if (str_eq(cmd, S("unfocus")) || str_eq(cmd, S("refocus"))) {
+            script.unfocused = str_eq(cmd, S("unfocus"));
+            glfwPostEmptyEvent();   // (as a focus change wakes the window)
+        } else if (str_eq(cmd, S("settle"))) {
             script.settling = true, script.settle_n = 0;
         } else if (str_eq(cmd, S("wait"))) {
             script.wait = atoi(a);
@@ -1372,7 +1378,7 @@ static bool script_input(UiInput *in)
         // What gives the window input, as for a user: not a wait, a check, a point computed, another
         // program's copy; a pointer move only when it changes what is lit or dragged, as
         // input_real's (review, 2026-11-05).
-        static const Str passive[] = { S("settle"), S("wait"), S("sleep"), S("doherty"), S("state"), S("expect"), S("wait-for"), S("quits"), S("shot"), S("sh"), S("idle"),
+        static const Str passive[] = { S("settle"), S("wait"), S("sleep"), S("doherty"), S("unfocus"), S("refocus"), S("state"), S("expect"), S("wait-for"), S("quits"), S("shot"), S("sh"), S("idle"),
                                        S("point-ui"), S("point-menu"), S("point-side"), S("user-keys"), S("user-pointer"), S("clip-text"), S("clip-drop") };
         script.gave = true;
         for (size_t k = 0; k < sizeof passive / sizeof *passive; k++) script.gave &= !str_eq(cmd, passive[k]);

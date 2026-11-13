@@ -813,16 +813,26 @@ static void app_start(void)
     app.press.row = -1, app.panel_press.row = -1, app.edge_press.row = -1, app.spring_tab = -1;
 }
 
+// Whether the window has the keyboard's focus (a script's `unfocus` says not: the test compositor
+// can't move it).
+static bool window_focused(void)
+{
+    return IsWindowFocused() && !script.unfocused;
+}
+
 // A far folder shown, its relist due (a share has no inotify, plan.md step 10 B1): listed again as
 // Ctrl+R does (the rows kept until the answer, the cursor kept), unless the user is in the middle
-// of something a new listing would disturb (an edit line, a menu, a panel or question, a drag, a
-// far action on its way): then tried again a relist later. True when it relisted.
+// of something a new listing would disturb (an edit line, a menu, a panel or question, a press or a
+// drag, type-ahead find, a far action on its way): then tried again a relist later. A watch whose
+// child ended hands over to the timer here. True when it relisted.
 static bool far_relist_take(void)
 {
+    if (far_watch_lost() && app.far_on) app.far_relist_due = now_ms() + far_relist_ms(), timer_at(wake_due());   // (its watch gone: the timer)
     if (!app.far_on || !app.far_relist_due || now_ms() < app.far_relist_due) return false;
+    if (!window_focused()) return false;   // (none while in the background: due still, so at once when focused again; Michael 2026-11-13)
     app.far_relist_due = 0;
     bool busy = app.far_loading || app.ui.view != UI_VIEW_FOLDER || app.ui.focus == UI_FOCUS_EDIT || app.ui.menu_on || modal_kind() != UI_ON_NONE ||
-                files_over() || fdo.on;
+                drag_of_files() || app.ui.finding || fdo.on;   // (a press that may become a drag, type-ahead find too: step 10 B1 review)
     if (busy) {
         app.far_relist_due = now_ms() + far_relist_ms(), timer_at(wake_due());
         return false;

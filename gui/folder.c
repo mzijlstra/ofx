@@ -350,7 +350,7 @@ static bool far_poll(void)
             bool ok = go_to_in(app.cwd, select, moved ? app.ui.list.sel : app.far_fallback, (GoHow){ .stepping = true, .far_take = true });
             app.far_loading = false;
             if (!ok) return far_refused(refused), true;
-            if (!fw.on) app.far_relist_due = now_ms() + far_relist_ms(), timer_at(wake_due());   // (a share has no inotify: listed again, plan.md step 10 B1)
+            if (!fw.on) app.far_relist_due = now_ms() + far_relist_gap(far_relist_ms(), now_ms() - app.far_since), timer_at(wake_due());   // (a share has no inotify: listed again, plan.md step 10 B1)
             if (app.far_slow) app.status[0] = 0;   // (its "isn't answering" said its last)
             app.far_note[0] = 0, app.far_slow = false;
             return true;

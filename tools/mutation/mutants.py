@@ -3081,4 +3081,6 @@ MUTANTS += [
     ('fs/farwatch.c', '            nanosleep(&t, NULL);\n            gone = far_watch_drain(fd);', '            gone = far_watch_drain(fd);'),   # (step 10 B1)
     ('fs/farwatch.c', '    if (fd < 0 || inotify_add_watch(fd, dir, FAR_WATCH_MASK) < 0) return', '    if (fd < 0) return'),   # (step 10 B1)
     ('fs/farwatch.c', '        if (fflush(out) != 0 || gone) return 0;', '        if (fflush(out) != 0) return 0;'),   # (step 10 B1)
+    ('fs/farwatch.c', '    i64 slow = took_ms > 0 ? took_ms * 10 : 0;', '    i64 slow = took_ms > 0 ? took_ms : 0;'),   # (step 10 B1 review)
+    ('fs/farwatch.c', '    return slow > base_ms ? slow : base_ms;', '    return base_ms;'),   # (step 10 B1 review)
 ]

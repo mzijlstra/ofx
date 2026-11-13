@@ -647,6 +647,9 @@ static void test_far_watch(void)
     CHECK(waitpid(pid, &st, 0) == pid && WIFEXITED(st) && WEXITSTATUS(st) == 0);
     close(out), rmdir(dir);
     // A folder that isn't there: said, and over.
+    // The relist's gap: the base, or ten times the last listing's time when longer (Michael,
+    // 2026-11-13: a big folder over a slow link isn't listed again and again).
+    CHECK(far_relist_gap(5000, 100) == 5000 && far_relist_gap(5000, 501) == 5010 && far_relist_gap(5000, 0) == 5000 && far_relist_gap(5000, -3) == 5000);
     pid = fw_start(at("fw-none"), &in, &out);
     fw_line(out, line, sizeof line, 2000);
     CHECK(strcmp(line, "error") == 0);

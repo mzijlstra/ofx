@@ -11,6 +11,15 @@ sh rm "$OFX_DIR/b.txt"
 wait-for 3000 farloading=0 n=2
 sleep 1500
 expect farrelists=0
+# Its child killed (or it couldn't watch): the timer takes over, so the folder still follows
+# (step 10 B1 review: it was neither watched nor listed again until left).
+# (by its own command line, the run's scratch path in it: never another process's)
+sh p=$(pgrep -f -- "^ofx-list --watch $OFX_DIR\$") && [ "$(echo "$p" | wc -l)" = 1 ] && kill -9 "$p"
+wait-for 3000 farwatch=0
+sh touch "$OFX_DIR/c.txt"
+wait-for 4000 farloading=0 n=3
+sh rm "$OFX_DIR/c.txt"
+wait-for 4000 farloading=0 n=2
 # Into sub: its own watch; a change there shows too.
 key home
 expect sel=sub
@@ -20,8 +29,7 @@ sh touch "$OFX_DIR/in.txt"
 wait-for 3000 farloading=0 n=1 sel=in.txt
 # The folder itself gone: the watch says so, and the window goes up, as for a local one.
 sh rm -rf "$OFX_DIR"
-wait-for 3000 farloading=0 n=1 farwatch=1
-expect statusbad=1
+wait-for 4000 farloading=0 statusbad=1 n=1 farwatch=1
 # Out of the far drive: no watch.
 key alt-up
 wait-for 3000 faron=0 farwatch=0

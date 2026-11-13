@@ -1055,7 +1055,7 @@ MUTANTS = [
     # on a far folder (the same cache answers access). Kept by principle, each one line.)
     ('gui/far.c', 'sizeof far_do_mem, &fdo.len, fdo.until);', 'sizeof far_do_mem, &fdo.len, now_ms() + 600000);', 'f16'),   # (retargeted, step 10 A)
     ('gui/far.c', '    if (!fdo.ended) {   // (no answer in time', '    if (0) {   // (no answer in time', 'f16'),   # (retargeted, step 10 A)
-    ('gui/far.c', '        far_hold(fdo.c.pidfd, fdo.dir);\n        pthread_mutex_unlock(&far.mu);', '        close(fdo.c.pidfd);\n        pthread_mutex_unlock(&far.mu);', 'net'),   # (retargeted, step 10 A)
+    ('gui/far.c', '        far_hold_as(fdo.c.pidfd, fdo.dir, true);\n        pthread_mutex_unlock(&far.mu);', '        close(fdo.c.pidfd);\n        pthread_mutex_unlock(&far.mu);', 'net'),   # (retargeted, step 10 B1 review)
     ('gui/far.c', '    far.dos++;\n', '', 'f16'),
     ('gui/far.c', '        else if (!r.ok) err_set(&err, "%.*s", STR_ARG(r.f[0]));\n', '', 'f16'),   # (retargeted, step 10 A)
     ('gui/actions.c', '    return strstr(err->msg, " isn\'t answering: ") != NULL || strstr(err->msg, " is slow: ") != NULL;', '    return false;', 'f16'),
@@ -1085,7 +1085,7 @@ MUTANTS = [
     # (step 3 review: one deadline a batch, the share not asked while a child of it is held, gvfs's
     # no trash, a paste's looks in two children)
     ('gui/far.c', '    if (far_stuck(dir)) return err_set(err, "%.*s isn\'t answering: not tried", STR_ARG(name)), false;', '', 'net'),
-    ('gui/far.c', '    for (int i = 0; i < far.nkilled && !stuck; i++) stuck = far_drive(mi, far.killed[i].dir, other, sizeof other, &gvfs) && strcmp(other, drive) == 0;', '', 'net'),
+    ('gui/far.c', '        stuck = now - far.killed[i].at >= FAR_STUCK_MS && far_drive(mi, far.killed[i].dir, other, sizeof other, &gvfs) && strcmp(other, drive) == 0;', '        stuck = false;', 'net'),   # (retargeted, step 10 B1 review)
     ('gui/far.c', '    fdo.until = until ? until : now_ms() + far_do_ms();', '    fdo.until = now_ms() + far_do_ms();', 'f16'),   # (retargeted, step 10 A)
     ('gui/actions.c', '    if (done > 0) err_set(why, "%.*s is slow: the rest weren\'t tried", STR_ARG(far_who(path)));', '', 'f16'),
     # (Justified, step 3 confirm: far_do's "is slow" before spawning past a batch's deadline. The
@@ -1297,8 +1297,13 @@ MUTANTS = [
     ('gui/panels.c', '        else props_chmod_perms = perms, props_far_opened = props_opened, props_chmod_gen = undo_gen;', '        props_chmod_perms = perms, props_far_opened = props_opened, props_chmod_gen = undo_gen;', 'f16'),   # (step 10A review)
     ('gui/actions.c', '    if (a->gen == undo_gen && path_put(was,', '    if (path_put(was,', 'f16'),   # (step 10A review)
     ('gui/main.c', '    app.far_relists++;\n    reload();', '    app.far_relists++;', 'f16'),   # (step 10 B1)
-    ('gui/folder.c', '            if (!fw.on) app.far_relist_due = now_ms() + far_relist_ms(), timer_at(wake_due());', '            if (0) app.far_relist_due = now_ms() + far_relist_ms(), timer_at(wake_due());', 'f16'),   # (step 10 B1)
-    ('gui/folder.c', '            if (!fw.on) app.far_relist_due = now_ms() + far_relist_ms(), timer_at(wake_due());', '            app.far_relist_due = now_ms() + far_relist_ms(), timer_at(wake_due());', 'f16'),   # (step 10 B1)
+    ('gui/folder.c', '            if (!fw.on) app.far_relist_due = now_ms() + far_relist_gap(far_relist_ms(), now_ms() - app.far_since), timer_at(wake_due());', '            if (0) app.far_relist_due = now_ms() + far_relist_gap(far_relist_ms(), now_ms() - app.far_since), timer_at(wake_due());', 'f16'),   # (retargeted, step 10 B1 review)
+    ('gui/folder.c', '            if (!fw.on) app.far_relist_due = now_ms() + far_relist_gap(far_relist_ms(), now_ms() - app.far_since), timer_at(wake_due());', '            app.far_relist_due = now_ms() + far_relist_gap(far_relist_ms(), now_ms() - app.far_since), timer_at(wake_due());', 'f16'),   # (retargeted, step 10 B1 review)
     ('gui/far.c', "            if (buf[i] == '\\n') atomic_fetch_add(&fw.said, 1), atomic_store(&watch.list_ready, true), wake_main();", "            if (buf[i] == '\\n') atomic_fetch_add(&fw.said, 1), wake_main();", 'f16'),   # (step 10 B1)
     ('gui/far.c', '    return getenv("OFX_TEST_FAR_INOTIFY") != NULL;   // (a test', '    return false;   // (a test', 'f16'),   # (step 10 B1)
+    ('gui/main.c', '    if (far_watch_lost() && app.far_on) app.far_relist_due', '    if (0 && app.far_on) app.far_relist_due', 'f16'),   # (step 10 B1 review)
+    ('gui/far.c', '    atomic_store(&fw.ended, gen), wake_main();   // (its child is gone', '    wake_main();   // (its child is gone', 'f16'),   # (step 10 B1 review)
+    ('gui/main.c', '    if (!window_focused()) return false;   // (none while in the background', '    if (0) return false;   // (none while in the background', 'f16'),   # (step 10 B1 review)
+    ('gui/main.c', '    return IsWindowFocused() && !script.unfocused;', '    return !script.unfocused;', 'f16'),   # (step 10 B1 review)
+    ('gui/far.c', 'far.killed[far.nkilled].at = silent ? 0 : now_ms();', 'far.killed[far.nkilled].at = now_ms();', 'net'),   # (step 10 B1 review)
 ]

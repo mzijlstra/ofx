@@ -54,3 +54,12 @@ static int far_watch_serve(FILE *in, FILE *out, const char *dir)
         if (fflush(out) != 0 || gone) return 0;
     }
 }
+
+// How long after a far listing came the folder is listed again, when no watch can tell (a network
+// share; plan.md step 10 B1, Michael 2026-11-13): the base gap, or ten times what that listing took
+// when that is longer, so a big folder over a slow link isn't listed again and again.
+static i64 far_relist_gap(i64 base_ms, i64 took_ms)
+{
+    i64 slow = took_ms > 0 ? took_ms * 10 : 0;
+    return slow > base_ms ? slow : base_ms;
+}

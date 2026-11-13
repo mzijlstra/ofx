@@ -1,5 +1,4 @@
 # tools/mutation/gui.py: each GUI mutant (its key) and the run.sh group that killed it, or survived
-005136a5d87d f16
 00c9cee2302c f10
 00f3596b035a f72
 014424bdf066 f9
@@ -40,7 +39,6 @@
 0cd08dceecd7 f16
 0cff2bd5b0b2 f16
 0d51d09df124 f16
-0d65924086a4 net
 0d6ff5bbda7b browse
 0dcd11ffc89f f73
 0dced9624b89 f9
@@ -241,7 +239,6 @@
 3a22a5c8e75a f9
 3a45c772753c f13
 3ac3172e8db3 f9
-3b52fa77d097 f16
 3b6449db8954 f12
 3bb5c0ed1863 f12g
 3bc9432bdbed f10
@@ -271,7 +268,6 @@
 42903e697d4f f11
 42af9a448d62 f63
 42c9d1e832a5 f12h
-42d6670ab5b4 net
 42e85ec63ff8 clip
 42eceebff403 clip
 43002bcdf242 f8
@@ -335,6 +331,7 @@
 52f7e94ec5bf f11
 5358834b78ab f72
 538bd36799bb f8
+53e78e67a04c net
 5407b9afd535 f75
 54677af6740a f8
 54741ab25baf f11
@@ -416,6 +413,7 @@
 695387b4a8b8 f63
 696f893038ec keys
 6985a048f4a0 f16
+698e840a28cf f16
 69c4e58e959d f8
 6a6bfdb0e1dc f9
 6aaf7078e0f0 dnd
@@ -462,7 +460,6 @@
 76b974e2fba1 f11
 774b5cf7caa6 f54
 77b2a6385481 f8
-77c591587e08 survived
 77ea5251c8e7 f11
 782bef3238af f8
 7833645aee5e f2
@@ -473,6 +470,7 @@
 7a3b61921894 net
 7a433e385512 f75
 7a8f13558dbe f8
+7b1a473e8e7f net
 7c721abc8543 f73
 7c83ff2372ff f12h
 7c9c3e2a8b7d f62
@@ -560,6 +558,7 @@
 900d8d00483a clip
 90445741595b f16
 904fb212a93f f13
+909bb47dca69 f16
 909ca896b3b2 f7
 90a05fc2441e f13
 90d7a330f2c8 f75
@@ -915,6 +914,7 @@ e887c54a478b f16
 e8a8c2e450be f8
 e8aebfc10c53 f12h
 e8b505f0a45c f13
+e8cc1772bc87 f16
 e8d9eec0a739 net
 e920851cadf4 f73
 e9db2edb1edc f53
@@ -980,6 +980,7 @@ fa63ae468b2b f16
 fa72361e1197 f13
 fad8ff4e545d f16
 fae9c15f6530 f8
+fb088a4e7305 net
 fb62c3c30598 f10
 fbec158e2777 f6
 fca858a8e5e1 f54

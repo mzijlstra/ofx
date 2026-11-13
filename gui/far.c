@@ -7,7 +7,7 @@
 // a dead share can't gather them (F16 step 1 review). Never wait() or waitpid(-1): under
 // SA_NOCLDWAIT they would wait for those too. Included by main.c, before counts.c.
 
-enum { FAR_KILLED_MAX = 16, FAR_READ = 65536 };
+enum { FAR_KILLED_MAX = 16, FAR_READ = 65536, FAR_STUCK_MS = 1000 };
 
 static u8 far_mem[MiB(16)];   // what the lister said, for one folder (touched only as it comes)
 
@@ -26,7 +26,7 @@ static struct {
     isize len;
     bool  eof, full;
     // Listers killed while still running, each with its folder (the thread drops each as it goes):
-    struct { int pidfd; char dir[PATH_MAX]; } killed[FAR_KILLED_MAX];
+    struct { int pidfd; i64 at; char dir[PATH_MAX]; } killed[FAR_KILLED_MAX];   // (at: when killed)
     int   nkilled;
     int   kills;          // killed in all (the state line's farkills=)
     int   asked;          // counts asked of listers (farasked=)
@@ -189,12 +189,22 @@ static void far_start_thread(void)
 
 // pidfd's child, killed, kept until it is gone and counted against dir (a lister's, or an action's
 // that didn't answer: one still in the kernel holds back a new lister for its folder). Takes pidfd.
+static void far_hold_as(int pidfd, const char *dir, bool silent);
+
+// (a child left as ofx moved on: it says the share isn't answering only if still there FAR_STUCK_MS
+// later)
 static void far_hold(int pidfd, const char *dir)
+{
+    far_hold_as(pidfd, dir, false);
+}
+
+// (silent: killed for not answering in its time, which says so at once)
+static void far_hold_as(int pidfd, const char *dir, bool silent)
 {
     syscall(SYS_pidfd_send_signal, pidfd, SIGKILL, NULL, 0);
     far.kills++;
     if (far.nkilled < FAR_KILLED_MAX) {
-        far.killed[far.nkilled].pidfd = pidfd;
+        far.killed[far.nkilled].pidfd = pidfd, far.killed[far.nkilled].at = silent ? 0 : now_ms();
         snprintf(far.killed[far.nkilled].dir, PATH_MAX, "%s", dir);
         far.nkilled++;
     } else {
@@ -287,7 +297,12 @@ static bool far_stuck(const char *path)
     if (!far_drive(mi, real, drive, sizeof drive, &gvfs)) return false;
     pthread_mutex_lock(&far.mu);
     bool stuck = false;
-    for (int i = 0; i < far.nkilled && !stuck; i++) stuck = far_drive(mi, far.killed[i].dir, other, sizeof other, &gvfs) && strcmp(other, drive) == 0;
+    // (one killed a moment ago, a lister left as a folder was entered, is gone at once on a share
+    // that answers: only one still there FAR_STUCK_MS after its kill says the share isn't
+    // answering; step 10 B1, as a relist's lister is often left so)
+    i64 now = now_ms();
+    for (int i = 0; i < far.nkilled && !stuck; i++)
+        stuck = now - far.killed[i].at >= FAR_STUCK_MS && far_drive(mi, far.killed[i].dir, other, sizeof other, &gvfs) && strcmp(other, drive) == 0;
     pthread_mutex_unlock(&far.mu);
     return stuck;
 }
@@ -389,7 +404,7 @@ static bool far_do_take(void)
     bool ok = false;
     if (!fdo.ended) {   // (no answer in time: killed, held until it is gone)
         pthread_mutex_lock(&far.mu);
-        far_hold(fdo.c.pidfd, fdo.dir);
+        far_hold_as(fdo.c.pidfd, fdo.dir, true);
         pthread_mutex_unlock(&far.mu);
         if (far.started) far_word();
         err_set(&err, "%.*s isn't answering: it may still happen there", STR_ARG(far_who(fdo.dir)));
@@ -419,20 +434,25 @@ static void far_do_quit(void)
 
 static struct {
     bool       on;
+    u32        gen;        // each watch's number (its reader's)
     Child      c;
     char       dir[PATH_MAX];
-    atomic_int said;   // its lines so far (the scripts' farwatched=)
+    atomic_int said;       // its lines so far (the scripts' farwatched=)
+    atomic_uint ended;     // the number of a watch whose child ended (died, couldn't watch, the folder gone)
 } fw;
 
 static void *far_watch_read(void *arg)
 {
-    int out = (int)(intptr_t)arg;
+    uintptr_t a = (uintptr_t)arg;
+    int out = (int)(a & 0xffffffffu);
+    u32 gen = (u32)(a >> 32);
     char buf[256];
     ssize_t n;
     while ((n = read(out, buf, sizeof buf)) > 0)
         for (ssize_t i = 0; i < n; i++)
             if (buf[i] == '\n') atomic_fetch_add(&fw.said, 1), atomic_store(&watch.list_ready, true), wake_main();
     close(out);
+    atomic_store(&fw.ended, gen), wake_main();   // (its child is gone: the main loop goes on without it)
     return NULL;
 }
 
@@ -464,13 +484,29 @@ static void far_watch_set(const char *exe, const char *dir)
     char *argv[] = { prog, "--watch", (char *)dir, NULL };
     if (!child_start(argv, true, false, &fw.c, &err)) return;
     pthread_t t;
-    if (pthread_create(&t, NULL, far_watch_read, (void *)(intptr_t)fw.c.out) != 0) {
+    fw.gen++;
+    if (pthread_create(&t, NULL, far_watch_read, (void *)((uintptr_t)fw.gen << 32 | (u32)fw.c.out)) != 0) {
         close(fw.c.out), close(fw.c.in), syscall(SYS_pidfd_send_signal, fw.c.pidfd, SIGKILL, NULL, 0), close(fw.c.pidfd);
         return;
     }
     pthread_detach(t);
     fw.on = true;
     snprintf(fw.dir, sizeof fw.dir, "%s", dir);
+}
+
+// Whether the far folder shown's watch ended on its own (its child died or couldn't watch: step 10
+// B1 review): then it is let go (held while still in the kernel), and the caller relists on the
+// timer instead. Main thread.
+static bool far_watch_lost(void)
+{
+    if (!fw.on || atomic_load(&fw.ended) != fw.gen) return false;
+    close(fw.c.in);
+    pthread_mutex_lock(&far.mu);
+    far_hold(fw.c.pidfd, fw.dir);
+    pthread_mutex_unlock(&far.mu);
+    if (far.started) far_word();
+    fw.on = false;
+    return true;
 }
 
 // What the lister said so far: [0, *len) of far_mem, stable once read; *eof once it ended.
