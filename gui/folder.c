@@ -181,6 +181,7 @@ static void view_watch(UiView v)
     char tinfo[PATH_MAX + 8] = "";
     if (v == UI_VIEW_TRASH && trash_home(tinfo, sizeof tinfo - 8)) strcat(tinfo, "/info");
     watch_dir(v == UI_VIEW_TRASH ? tinfo : v == UI_VIEW_SEARCH || v == UI_VIEW_NETWORK || app.far_on ? NULL : app.cwd);   // (a far folder: no watch, its add would look it up; F16)
+    far_watch_set(app.exe, app.far_on ? app.cwd : NULL);   // (a child's instead, where it can: plan.md step 10 B1; far_on is a folder view's only)
 }
 
 static void view_title(UiView v)
@@ -207,6 +208,15 @@ static void view_changed(void)
 // ---- a far folder (F16 step 2: gui/far.c) -------------------------------------------------------
 
 enum { FAR_ANSWER_MS = 3000 };   // no answer by then: the list says the drive isn't answering
+enum { FAR_RELIST_MS = 5000 };   // a far folder shown is listed again this long after its last listing came
+
+// FAR_RELIST_MS, or a test's own (OFX_TEST_FAR_RELIST_MS).
+static i64 far_relist_ms(void)
+{
+    static int ms = -1;
+    if (ms < 0) ms = env_int("OFX_TEST_FAR_RELIST_MS", FAR_RELIST_MS, 100, 600000);
+    return ms;
+}
 
 static bool go_to_in(const char *dir, Str select, isize fallback, GoHow how);
 static bool connect_start(Str text);   // (gui/connect.c: Browse Network's rows connect, F16 step 7e)
@@ -340,6 +350,7 @@ static bool far_poll(void)
             bool ok = go_to_in(app.cwd, select, moved ? app.ui.list.sel : app.far_fallback, (GoHow){ .stepping = true, .far_take = true });
             app.far_loading = false;
             if (!ok) return far_refused(refused), true;
+            if (!fw.on) app.far_relist_due = now_ms() + far_relist_ms(), timer_at(wake_due());   // (a share has no inotify: listed again, plan.md step 10 B1)
             if (app.far_slow) app.status[0] = 0;   // (its "isn't answering" said its last)
             app.far_note[0] = 0, app.far_slow = false;
             return true;

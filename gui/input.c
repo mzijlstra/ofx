@@ -489,7 +489,7 @@ static bool hover_at(float x, float y);
 static i64 wake_due(void)
 {
     i64 d[] = { ui_tip_due(&app.tip), app.search_due, rem.due, restore.due, app.spring_tab >= 0 ? app.spring_at + UI_SPRING_MS : 0, git.due,
-                app.far_loading && !app.far_slow ? app.far_since + FAR_ANSWER_MS : 0 };
+                app.far_loading && !app.far_slow ? app.far_since + FAR_ANSWER_MS : 0, app.far_on ? app.far_relist_due : 0 };
     return ui_due_min(d, COUNT(d));
 }
 

@@ -1,0 +1,28 @@
+# plan.md step 10 B1: a far folder watched by a child (ofx-list --watch: inotify there, never in
+# ofx), as a removable drive's will be (run.sh's f16x: OFX_TEST_FAR_INOTIFY takes the stand-in share
+# for one). tree/share holds sub/ and a.txt; tree is local.
+settle
+wait-for 3000 faron=1 farloading=0 n=2 farwatch=1
+# A change made from outside shows at once, without Ctrl+R; no timer relists a watched folder (run.sh's
+# relist knob is a second: none in a second and a half).
+sh touch "$OFX_DIR/b.txt"
+wait-for 3000 farloading=0 n=3
+sh rm "$OFX_DIR/b.txt"
+wait-for 3000 farloading=0 n=2
+sleep 1500
+expect farrelists=0
+# Into sub: its own watch; a change there shows too.
+key home
+expect sel=sub
+key enter
+wait-for 3000 farloading=0 n=0 farwatch=1
+sh touch "$OFX_DIR/in.txt"
+wait-for 3000 farloading=0 n=1 sel=in.txt
+# The folder itself gone: the watch says so, and the window goes up, as for a local one.
+sh rm -rf "$OFX_DIR"
+wait-for 3000 farloading=0 n=1 farwatch=1
+expect statusbad=1
+# Out of the far drive: no watch.
+key alt-up
+wait-for 3000 faron=0 farwatch=0
+quit

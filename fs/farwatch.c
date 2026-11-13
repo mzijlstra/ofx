@@ -1,0 +1,56 @@
+// ofx-list --watch <folder> (plan.md step 10 B1; Michael, 2026-11-13: a removable drive's watch is
+// inotify in a child): the folder shown on a far drive watched for ofx, which never adds a watch
+// there itself (the add looks the folder up, which a dying drive can hold for good). Writes "ready"
+// once watching, then "changed" a quarter second after the first change of a burst (one line a
+// burst, as ofx relists for it), "gone" when the folder itself went (and ends), "error" when it
+// can't watch. Ends when its input ends (ofx gone, or the folder left). Included by fs.c.
+
+#include <sys/inotify.h>
+
+enum { FAR_WATCH_SETTLE_MS = 250 };
+
+static const u32 FAR_WATCH_MASK = IN_CREATE | IN_DELETE | IN_MOVED_FROM | IN_MOVED_TO | IN_CLOSE_WRITE | IN_MODIFY | IN_ATTRIB |
+                                  IN_DELETE_SELF | IN_MOVE_SELF | IN_ONLYDIR;
+
+// The events waiting on fd read and let go: true when one says the folder itself went.
+static bool far_watch_drain(int fd)
+{
+    _Alignas(struct inotify_event) char buf[4096];
+    bool gone = false;
+    for (;;) {
+        ssize_t n = read(fd, buf, sizeof buf);
+        if (n <= 0) return gone;
+        for (char *p = buf; p < buf + n;) {
+            const struct inotify_event *e = (const struct inotify_event *)p;
+            gone |= (e->mask & (IN_DELETE_SELF | IN_MOVE_SELF | IN_IGNORED)) != 0;
+            p += sizeof *e + e->len;
+        }
+    }
+}
+
+static int far_watch_serve(FILE *in, FILE *out, const char *dir)
+{
+    int fd = inotify_init1(IN_CLOEXEC | IN_NONBLOCK);
+    if (fd < 0 || inotify_add_watch(fd, dir, FAR_WATCH_MASK) < 0) return fprintf(out, "error\n"), fflush(out), 1;
+    fprintf(out, "ready\n"), fflush(out);
+    struct pollfd p[2] = { { .fd = fd, .events = POLLIN }, { .fd = fileno(in), .events = POLLIN } };
+    for (;;) {
+        if (poll(p, 2, -1) < 0) {
+            if (errno == EINTR) continue;
+            return 1;
+        }
+        if (p[1].revents) {   // (ofx's end: its input closed, or anything said on it)
+            char c;
+            if (read(p[1].fd, &c, 1) <= 0) return 0;
+        }
+        if (!p[0].revents) continue;
+        bool gone = far_watch_drain(fd);
+        if (!gone) {   // (a burst taken whole: one line for it)
+            struct timespec t = { 0, FAR_WATCH_SETTLE_MS * 1000000L };
+            nanosleep(&t, NULL);
+            gone = far_watch_drain(fd);
+        }
+        fprintf(out, gone ? "gone\n" : "changed\n");
+        if (fflush(out) != 0 || gone) return 0;
+    }
+}

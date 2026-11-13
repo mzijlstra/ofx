@@ -1296,4 +1296,9 @@ MUTANTS = [
     ('gui/panels.c', '        else props_far_opened = props_opened;   // (only once it started', '        props_far_opened = props_opened;   // (only once it started', 'f16'),   # (step 10A review)
     ('gui/panels.c', '        else props_chmod_perms = perms, props_far_opened = props_opened, props_chmod_gen = undo_gen;', '        props_chmod_perms = perms, props_far_opened = props_opened, props_chmod_gen = undo_gen;', 'f16'),   # (step 10A review)
     ('gui/actions.c', '    if (a->gen == undo_gen && path_put(was,', '    if (path_put(was,', 'f16'),   # (step 10A review)
+    ('gui/main.c', '    app.far_relists++;\n    reload();', '    app.far_relists++;', 'f16'),   # (step 10 B1)
+    ('gui/folder.c', '            if (!fw.on) app.far_relist_due = now_ms() + far_relist_ms(), timer_at(wake_due());', '            if (0) app.far_relist_due = now_ms() + far_relist_ms(), timer_at(wake_due());', 'f16'),   # (step 10 B1)
+    ('gui/folder.c', '            if (!fw.on) app.far_relist_due = now_ms() + far_relist_ms(), timer_at(wake_due());', '            app.far_relist_due = now_ms() + far_relist_ms(), timer_at(wake_due());', 'f16'),   # (step 10 B1)
+    ('gui/far.c', "            if (buf[i] == '\\n') atomic_fetch_add(&fw.said, 1), atomic_store(&watch.list_ready, true), wake_main();", "            if (buf[i] == '\\n') atomic_fetch_add(&fw.said, 1), wake_main();", 'f16'),   # (step 10 B1)
+    ('gui/far.c', '    return getenv("OFX_TEST_FAR_INOTIFY") != NULL;   // (a test', '    return false;   // (a test', 'f16'),   # (step 10 B1)
 ]

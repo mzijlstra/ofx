@@ -3076,4 +3076,9 @@ MUTANTS += [
     ('fs/state.c', '    if (!sep || sep == uri || !h[0] ||', '    if (!sep || !h[0] ||'),   # (7e code-health B)
     ('fs/places.c', '        snprintf(u, sizeof u, "%.*s", STR_ARG(str_trim(uri)));   // (the line\'s own', "        // (the line's own"),   # (7e code-health B)
     ('ui/helpers.c', '[UI_ROWS_SHARES] = "share" };', '[UI_ROWS_SHARES] = "server" };'),   # (7e code-health C)
+    ('fs/farwatch.c', '            gone |= (e->mask & (IN_DELETE_SELF | IN_MOVE_SELF | IN_IGNORED)) != 0;\n', ''),   # (step 10 B1)
+    ('fs/farwatch.c', '            if (read(p[1].fd, &c, 1) <= 0) return 0;', '            if (read(p[1].fd, &c, 1) <= 0) return 1;'),   # (step 10 B1)
+    ('fs/farwatch.c', '            nanosleep(&t, NULL);\n            gone = far_watch_drain(fd);', '            gone = far_watch_drain(fd);'),   # (step 10 B1)
+    ('fs/farwatch.c', '    if (fd < 0 || inotify_add_watch(fd, dir, FAR_WATCH_MASK) < 0) return', '    if (fd < 0) return'),   # (step 10 B1)
+    ('fs/farwatch.c', '        if (fflush(out) != 0 || gone) return 0;', '        if (fflush(out) != 0) return 0;'),   # (step 10 B1)
 ]

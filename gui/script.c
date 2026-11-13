@@ -763,7 +763,7 @@ static void script_state(char *out, size_t cap)
     sw(out, cap, &len, "farheld=%d ", far.nkilled);
     sw(out, cap, &len, "farasked=%d ", far.asked);
     sw(out, cap, &len, "fardos=%d fardoing=%d ", far.dos, fdo.on);
-    sw(out, cap, &len, "gtypes=%d ", atomic_load(&gt.asks));   // (gio infos run for a type, off the main thread: plan.md step 10)   // (fardoing: an action on its way, plan.md step 10)
+    sw(out, cap, &len, "gtypes=%d farrelists=%d farwatch=%d farwatched=%d ", atomic_load(&gt.asks), app.far_relists, fw.on, atomic_load(&fw.said));   // (gio infos run for a type, off the main thread: plan.md step 10)   // (fardoing: an action on its way, plan.md step 10)
     bool word_bad;
     const char *word = app.have_list && !app.list.n ? list_word(&word_bad) : "";
     char listword[sizeof app.far_note];

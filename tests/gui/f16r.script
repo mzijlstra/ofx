@@ -4,6 +4,12 @@
 # slow below.
 settle
 wait-for 3000 faron=1 farloading=0 n=3 fardos=0
+# A share has no inotify: the folder shown is listed again on its own (plan.md step 10 B1; every
+# second here, run.sh's knob), so a file made there from outside shows without Ctrl+R.
+sh touch "$OFX_DIR/c.txt"
+wait-for 4000 farloading=0 n=4
+sh rm "$OFX_DIR/c.txt"
+wait-for 4000 farloading=0 n=3
 sh cp "$OFX_ROOT/fakes/ofx-list" "$OFX_ROOT/fakes/ofx-list.real" && printf '#!/bin/sh\n[ "$1" = --do ] && sleep 2\nexec "%s/fakes/ofx-list.real" "$@"\n' "$OFX_ROOT" > "$OFX_ROOT/fakes/slow" && chmod +x "$OFX_ROOT/fakes/slow" && mv "$OFX_ROOT/fakes/slow" "$OFX_ROOT/fakes/ofx-list"
 # A rename, and a second one refused meanwhile: the first one's is said and undone.
 key home

@@ -398,6 +398,8 @@ static struct {
     bool      far_slow;           // no answer within FAR_ANSWER_MS: said so
     bool      far_can_write;      // what the lister said
     i64       far_since;          // when it was asked
+    i64       far_relist_due;     // when it is listed again, as a share has no inotify (plan.md step 10 B1); 0 none
+    int       far_relists;        // relists made so (the scripts' farrelists=)
     isize     far_at;             // where the counts start in what it said
     isize     far_fallback;       // the row asked when its listing comes
     u32       far_cgen;           // the counts' generation (a new listing, a new order)
@@ -811,6 +813,25 @@ static void app_start(void)
     app.press.row = -1, app.panel_press.row = -1, app.edge_press.row = -1, app.spring_tab = -1;
 }
 
+// A far folder shown, its relist due (a share has no inotify, plan.md step 10 B1): listed again as
+// Ctrl+R does (the rows kept until the answer, the cursor kept), unless the user is in the middle
+// of something a new listing would disturb (an edit line, a menu, a panel or question, a drag, a
+// far action on its way): then tried again a relist later. True when it relisted.
+static bool far_relist_take(void)
+{
+    if (!app.far_on || !app.far_relist_due || now_ms() < app.far_relist_due) return false;
+    app.far_relist_due = 0;
+    bool busy = app.far_loading || app.ui.view != UI_VIEW_FOLDER || app.ui.focus == UI_FOCUS_EDIT || app.ui.menu_on || modal_kind() != UI_ON_NONE ||
+                files_over() || fdo.on;
+    if (busy) {
+        app.far_relist_due = now_ms() + far_relist_ms(), timer_at(wake_due());
+        return false;
+    }
+    app.far_relists++;
+    reload();
+    return true;
+}
+
 // Each frame: what the watches and the worker threads brought, taken. True when the window must
 // draw again.
 static bool poll_workers(void)
@@ -833,6 +854,7 @@ static bool poll_workers(void)
     if (app.have_list && count_take(app.count, app.list.n)) dirty = true;
     if (far_poll()) dirty = true;
     if (far_do_take()) dirty = true;   // (an action on a far drive ended: plan.md step 10)
+    if (far_relist_take()) dirty = true;
     u32 tg;
     char ty[128];
     if (gtype_take(&tg, ty, sizeof ty) && (ow_type_take(tg, ty) | props_type_take(tg, ty))) dirty = true;   // (a file's type from gio)

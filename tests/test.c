@@ -1937,7 +1937,7 @@ int main(void)
     if (fast) test_far_real();
     if (fast) test_hist_take();
     if (fast) test_search_far();
-    if (fast) test_far_do();
+    if (fast) test_far_do(), test_far_watch();
     if (fast) test_far_drive();
     if (fast) test_connect_uri(), test_str_find_str();
     if (fast) test_gio_ask();

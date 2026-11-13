@@ -586,6 +586,74 @@ static bool fd_run(int argc, char **argv)
 
 #define FD(...) fd_run((int)COUNT(((char *[]){ __VA_ARGS__ })), (char *[]){ __VA_ARGS__ })
 
+// ofx-list --watch (plan.md step 10 B1): a child watching dir, its input and output pipes.
+static pid_t fw_start(const char *dir, int *in, int *out)
+{
+    int a[2], b[2];
+    if (pipe(a) != 0 || pipe(b) != 0) return -1;
+    pid_t pid = fork();
+    if (pid == 0) {
+        close(a[1]), close(b[0]);
+        _exit(far_watch_serve(fdopen(a[0], "r"), fdopen(b[1], "w"), dir));
+    }
+    close(a[0]), close(b[1]);
+    *in = a[1], *out = b[0];
+    return pid;
+}
+
+// Its next line within ms into line ("" none).
+static void fw_line(int out, char *line, size_t cap, int ms)
+{
+    size_t n = 0;
+    line[0] = 0;
+    struct pollfd p = { .fd = out, .events = POLLIN };
+    while (n + 1 < cap && poll(&p, 1, ms) == 1) {
+        char c;
+        if (read(out, &c, 1) != 1 || c == '\n') break;
+        line[n++] = c, line[n] = 0;
+    }
+}
+
+// The watch child: ready, one "changed" a burst, "gone" when the folder goes, an end when its
+// input ends, "error" for a folder that isn't there.
+static void test_far_watch(void)
+{
+    char line[64];
+    int in, out, st;
+    const char *dir = at("fw");
+    mkdir(dir, 0755);
+    pid_t pid = fw_start(dir, &in, &out);
+    fw_line(out, line, sizeof line, 2000);
+    CHECK(strcmp(line, "ready") == 0);
+    put(at("fw/a"), "a"), put(at("fw/b"), "b"), put(at("fw/c"), "c");
+    fw_line(out, line, sizeof line, 2000);
+    CHECK(strcmp(line, "changed") == 0);
+    fw_line(out, line, sizeof line, 150);
+    CHECK(line[0] == 0);   // (the burst said once)
+    unlink(at("fw/a")), unlink(at("fw/b")), unlink(at("fw/c"));
+    fw_line(out, line, sizeof line, 2000);
+    CHECK(strcmp(line, "changed") == 0);
+    rmdir(dir);
+    fw_line(out, line, sizeof line, 2000);
+    CHECK(strcmp(line, "gone") == 0);
+    CHECK(waitpid(pid, &st, 0) == pid && WIFEXITED(st) && WEXITSTATUS(st) == 0);
+    close(in), close(out);
+    // Its input closed (ofx gone, the folder left): it ends.
+    mkdir(dir, 0755);
+    pid = fw_start(dir, &in, &out);
+    fw_line(out, line, sizeof line, 2000);
+    CHECK(strcmp(line, "ready") == 0);
+    close(in);
+    CHECK(waitpid(pid, &st, 0) == pid && WIFEXITED(st) && WEXITSTATUS(st) == 0);
+    close(out), rmdir(dir);
+    // A folder that isn't there: said, and over.
+    pid = fw_start(at("fw-none"), &in, &out);
+    fw_line(out, line, sizeof line, 2000);
+    CHECK(strcmp(line, "error") == 0);
+    CHECK(waitpid(pid, &st, 0) == pid && WIFEXITED(st) && WEXITSTATUS(st) == 1);
+    close(in), close(out);
+}
+
 static void test_far_do(void)
 {
     arena_reset(&ta);
@@ -1264,7 +1332,7 @@ static void test_browse_ui(void)
     int refused = 0;
     for (int k = 0; k < UA_KINDS; k++) {
         bool no = false;
-        for (int i = 0; i < COUNT(NO); i++) no |= NO[i] == k;
+        for (int i = 0; i < COUNT(NO); i++) no |= (int)NO[i] == k;
         CHECK(ui_view_allows(UI_VIEW_NETWORK, (UiActionKind)k) == !no);
         refused += !ui_view_allows(UI_VIEW_NETWORK, (UiActionKind)k);
     }

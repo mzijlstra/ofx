@@ -409,6 +409,70 @@ static void far_do_quit(void)
     if (fdo.on) syscall(SYS_pidfd_send_signal, fdo.c.pidfd, SIGKILL, NULL, 0);
 }
 
+// ---- a far folder's watch (plan.md step 10 B1; Michael, 2026-11-13) ----------------------------
+//
+// A removable drive's folder shown is watched by ofx-list --watch (fs/farwatch.c: inotify in the
+// child, as ofx adds no watch there itself); a thread reads its lines and asks for the folder listed
+// again, as the local watch does (watch.list_ready). A network share has no inotify: it is listed
+// again on a timer instead (far_relist_take). Leaving the folder kills its watch, held as a lister
+// is while it is still in the kernel.
+
+static struct {
+    bool       on;
+    Child      c;
+    char       dir[PATH_MAX];
+    atomic_int said;   // its lines so far (the scripts' farwatched=)
+} fw;
+
+static void *far_watch_read(void *arg)
+{
+    int out = (int)(intptr_t)arg;
+    char buf[256];
+    ssize_t n;
+    while ((n = read(out, buf, sizeof buf)) > 0)
+        for (ssize_t i = 0; i < n; i++)
+            if (buf[i] == '\n') atomic_fetch_add(&fw.said, 1), atomic_store(&watch.list_ready, true), wake_main();
+    close(out);
+    return NULL;
+}
+
+// Whether a far folder is watched by a child (inotify works there: a local drive's folder taken as
+// far; D's removable drives) rather than listed again on a timer (a network share).
+static bool far_watchable(const char *dir)
+{
+    (void)dir;
+    return getenv("OFX_TEST_FAR_INOTIFY") != NULL;   // (a test's: its stand-in share is a local folder)
+}
+
+// The far folder shown's watch: dir's (NULL: none), the last one's stopped; exe ofx's own binary
+// (its ofx-list beside it).
+static void far_watch_set(const char *exe, const char *dir)
+{
+    if (fw.on && dir && strcmp(dir, fw.dir) == 0) return;
+    if (fw.on) {
+        close(fw.c.in);
+        pthread_mutex_lock(&far.mu);
+        far_hold(fw.c.pidfd, fw.dir);
+        pthread_mutex_unlock(&far.mu);
+        if (far.started) far_word();
+        fw.on = false;
+    }
+    if (!dir || !far_watchable(dir)) return;
+    char prog[PATH_MAX];
+    Err err;
+    if (!far_prog(exe, path_base(str_from_c(dir)), prog, sizeof prog, &err)) return;
+    char *argv[] = { prog, "--watch", (char *)dir, NULL };
+    if (!child_start(argv, true, false, &fw.c, &err)) return;
+    pthread_t t;
+    if (pthread_create(&t, NULL, far_watch_read, (void *)(intptr_t)fw.c.out) != 0) {
+        close(fw.c.out), close(fw.c.in), syscall(SYS_pidfd_send_signal, fw.c.pidfd, SIGKILL, NULL, 0), close(fw.c.pidfd);
+        return;
+    }
+    pthread_detach(t);
+    fw.on = true;
+    snprintf(fw.dir, sizeof fw.dir, "%s", dir);
+}
+
 // What the lister said so far: [0, *len) of far_mem, stable once read; *eof once it ended.
 static void far_said(isize *len, bool *eof, bool *full)
 {
@@ -434,6 +498,7 @@ static bool far_count_send(u32 gen, isize idx, Str name)
 static void far_quit(void)
 {
     far_do_quit();
+    far_watch_set(NULL, NULL);
     far_drop();
     if (!far.started) return;
     pthread_mutex_lock(&far.mu);
