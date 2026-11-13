@@ -1379,6 +1379,14 @@ blocks each of these for up to gvfs's 90 s. On a thread it also holds ofx's exit
       drives (dm-crypt over USB or SD followed down its slaves) become far. A removable drive's
       watch is inotify in a child, its events passed on; a network share, which has no inotify,
       relists on a timer. Each part its own commits and reviewer-2 round.
+    - **A done 2026-11-13** (db55a84 + 6490438, reviewer-2 SHIP after a fix round): far actions
+      (rename, New Folder/File, trash, Make Link, a paste's checks, undo, Properties' stat and
+      permissions) start their `ofx-list --do` and return; a thread reads the answer, the main loop
+      runs the continuation, one at a time ("Wait: still renaming a.txt"). A file's type for Open
+      With and Properties: the name's at once, gio's from a thread (gtype.c). The review's HIGH: a
+      refused second action had already written its state, and the first one's end used it (Ctrl+Z
+      removed the user's own folder); now written only once started. A far action's undo loses to
+      one made meanwhile, as a job's does. f16r holds the cases. f16f's longest turn 3 s to 20 ms.
 11. **A look at the other Omarchy file browsers** (Michael, 2026-11-11): DHH's folio
     (github.com/omacom/folio, started 2026-11-10) and flea (github.com/thisisgm/flea). Read each
     (its README, its code, a build if it builds without touching the desktop) and write a short
