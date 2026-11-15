@@ -879,7 +879,9 @@ static bool poll_workers(void)
     git_poll();
     if (git_take()) dirty = true;
     if (branch_switched()) dirty = true;
+    i64 was_late = thumbs.late_due;
     if (thumbs_take()) dirty = true;
+    if (thumbs.late_due != was_late && thumbs.late_due) timer_at(wake_due());   // (a far drive paused: woken when it may be asked again, step 10 B3 review)
     if (dnd_poll()) dirty = true;
     if (drag_out_poll()) dirty = true;   // (F14: our drag out, back over the window or ended)
     if (drag_in_poll()) dirty = true;    // (F14: another program's files over the window, or dropped)

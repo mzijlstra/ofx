@@ -13,7 +13,9 @@
 // which the worker then reads: ofx never reads a far file. One such child a drive at a time (the
 // other worker takes another drive's, or a local one). One past its time is killed, and its drive
 // counts as not answering at once (far_stuck): no preview is made there until it is gone, and the
-// files it held are asked again then (TG_LATE).
+// files asked meanwhile are asked again then (TG_PAUSED). A file late twice is left until it changes
+// (its icon; nothing in fail/: another window tries again), so one slow file can't hold back its
+// drive's others (step 10 B3 review).
 
 enum { THUMB_WORKERS = 2, THUMB_QUEUE = 64, THUMB_DONE = 8, THUMB_PX_MAX = 512, THUMB_ENTRIES = 8192,
        THUMB_HELD_MAX = MiB(64), THUMB_WORK_MEM = MiB(192), THUMB_FAR_DECODE_MS = 5000 };   // (a far file read and decoded by its child: 10 MiB at most)
@@ -26,6 +28,7 @@ typedef struct {
     ThumbState state;
     Texture2D  tex;     // TS_SHOWN
     i64        drawn;   // the frame it was last drawn in
+    u8         lates;   // (a far file's) its children late so far: two, and it is left (step 10 B3 review)
 } ThumbEntry;
 
 typedef struct {
@@ -72,6 +75,7 @@ static struct {
     int        got[TG_LATE + 1];   // answers taken, by kind, for the tests
     int        drawn_now;   // previews drawn in this frame (the last one, between frames)
     int        resets, evicted;
+    i64        late_due;   // when a far drive paused for a late child may be asked again (wake_due's; 0 none)
     bool       off;        // ofx.conf's previews = off (F10): none made or read
     bool       exec_on;    // ofx.conf's preview-thumbnailers (F12)
     i64        src_max;    // ofx.conf's preview-max-size
@@ -159,7 +163,7 @@ static ThumbGot thumb_far(int w, const ThumbReq *r, ThumbAsk *q, Arena *a, Img *
     if (got == TG_CACHED || late) thumbs.far_now[w][0] = 0, pthread_cond_broadcast(&thumbs.cv);
     pthread_mutex_unlock(&thumbs.mu);
     if (got == TG_CACHED) return got;
-    if (late) return TG_LATE;
+    if (late) return TG_PAUSED;
     char kind[8], px[16], mtime[24], size[24], src_max[24];
     snprintf(kind, sizeof kind, "%d", (int)r->kind), snprintf(px, sizeof px, "%d", r->px);
     snprintf(mtime, sizeof mtime, "%lld", (long long)r->mtime), snprintf(size, sizeof size, "%lld", (long long)r->size);
@@ -275,6 +279,7 @@ static void thumbs_reset(void)
 static void thumbs_frame(void)
 {
     if (thumbs.full) thumbs_reset();
+    if (thumbs.late_due && now_ms() >= thumbs.late_due) thumbs.late_due = 0;
     thumbs.frame++;
     thumbs.drawn_now = 0;
     pthread_mutex_lock(&thumbs.mu);
@@ -307,7 +312,7 @@ static Texture2D *thumb_for(const char *path, i64 mtime, i64 size, Str mime, boo
     ThumbEntry *e = &thumbs.e[k];
     if (e->mtime != mtime && e->state != TS_ASKED) {   // changed: asked again, once
         if (e->state == TS_SHOWN) UnloadTexture(e->tex), thumbs.held -= (isize)e->tex.width * e->tex.height * 4;
-        e->state = TS_UNKNOWN, e->mtime = mtime;
+        e->state = TS_UNKNOWN, e->mtime = mtime, e->lates = 0;
     }
     // A dropped texture is asked again for a cell on screen only: a page ahead asked again would load
     // it, have it dropped, and ask again, a read every frame.
@@ -358,7 +363,8 @@ static bool thumbs_take(void)
         // Its mtime is the asked one: thumb_for leaves an asked entry's mtime alone, and asks
         // again after this answer when the file has changed meanwhile.
         if (e->state != TS_ASKED) continue;
-        e->state = d->got == TG_LATE ? TS_UNKNOWN : TS_NONE;   // (late: asked again once its drive answers)
+        if (d->got == TG_LATE) e->lates++, thumbs.late_due = now_ms() + FAR_STUCK_MS;   // (the window woken when its drive may be asked again)
+        e->state = d->got == TG_PAUSED || (d->got == TG_LATE && e->lates < 2) ? TS_UNKNOWN : TS_NONE;   // (asked again once its drive answers; late twice: left)
         if (d->w > 0) {
             Image img = { .data = d->px, .width = d->w, .height = d->h, .mipmaps = 1, .format = PIXELFORMAT_UNCOMPRESSED_R8G8B8A8 };
             e->tex = LoadTextureFromImage(img);

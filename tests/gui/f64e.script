@@ -19,5 +19,17 @@ wait-for 8000 thumbfarstops=1 thumblate=1
 expect previews=2 farslow=0
 sh cp "$OFX_ROOT/fakes/ofx-list.real" "$OFX_ROOT/fakes/real" && mv "$OFX_ROOT/fakes/real" "$OFX_ROOT/fakes/ofx-list"
 wait-for 10000 previews=3 thumbbusy=0
-expect thumbmade=3 thumblate=1 thumbfarmost=1
+# (not asked during the pause either: none paused)
+expect thumbmade=3 thumblate=1 thumbfarmost=1 thumbpaused=0
+# One slow file can't hold back its drive's others (step 10 B3 review: a fast file was never made):
+# big.png's child is always late (5 s), small.jpg's fast. big.png is tried twice, then left with its
+# icon (nothing in fail/); small.jpg is made, and no child is started for big.png after (frames on).
+sh cp "$OFX_DIR/wide.png" "$OFX_DIR/big.png" && cp "$OFX_DIR/photo.jpg" "$OFX_DIR/small.jpg"
+sh printf '#!/bin/sh\n[ "$1" = --thumb ] && case "$*" in *big*) sleep 5;; esac\nexec "%s/fakes/ofx-list.real" "$@"\n' "$OFX_ROOT" > "$OFX_ROOT/fakes/slow" && chmod +x "$OFX_ROOT/fakes/slow" && mv "$OFX_ROOT/fakes/slow" "$OFX_ROOT/fakes/ofx-list"
+key ctrl-r
+wait-for 3000 farloading=0 n=5
+wait-for 25000 previews=4 thumblate=3 thumbbusy=0
+sleep 6000
+expect previews=4 thumblate=3 thumbfarstops=3 thumbfar=7 thumbfarmost=1
+sh test "$(ls "$OFX_ROOT"/cache/thumbnails/fail/ofx 2>/dev/null | wc -l)" -eq 0
 quit

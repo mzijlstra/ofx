@@ -538,7 +538,8 @@ typedef enum {
     TG_FAILED,      // the file wouldn't decode: written to fail/ofx/
     TG_FAIL_KNOWN,  // fail/ofx/ says so already for this mtime
     TG_CHANGED,     // the file changed since the listing: its next listing asks again
-    TG_LATE,        // (a far file's, gui/thumbs.c) its ofx-list --thumb didn't answer in time: asked again once its drive answers
+    TG_PAUSED,      // (a far file's, gui/thumbs.c) its drive paused a moment (a child late there): asked again
+    TG_LATE,        // (a far file's) its ofx-list --thumb didn't answer in time: asked again once, then left (the last: got[] is sized by it)
 } ThumbGot;
 
 // The preview of q's file by its thumbnailer, side px at most, into t: run in a folder of its own

@@ -709,7 +709,7 @@ static void script_state(char *out, size_t cap)
     sw(out, cap, &len, "thumbknown=%d ", thumbs.got[TG_FAIL_KNOWN]);
     sw(out, cap, &len, "thumbnone=%d ", thumbs.got[TG_NONE]);
     sw(out, cap, &len, "thumbchanged=%d ", thumbs.got[TG_CHANGED]);
-    sw(out, cap, &len, "thumblate=%d thumbfar=%d thumbfarstops=%d thumbfarmost=%d ", thumbs.got[TG_LATE], atomic_load(&thumbs.far_runs), atomic_load(&thumbs.far_stops), thumbs.far_most);   // (a far file's child: step 10 B3)
+    sw(out, cap, &len, "thumblate=%d thumbpaused=%d thumbfar=%d thumbfarstops=%d thumbfarmost=%d ", thumbs.got[TG_LATE], thumbs.got[TG_PAUSED], atomic_load(&thumbs.far_runs), atomic_load(&thumbs.far_stops), thumbs.far_most);   // (a far file's child: step 10 B3)
     sw(out, cap, &len, "thumbheld=%td ", thumbs.held);
     sw(out, cap, &len, "thumbdropped=%d ", thumbs.evicted);
     sw(out, cap, &len, "thumbresets=%d ", thumbs.resets);

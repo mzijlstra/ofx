@@ -485,13 +485,14 @@ static bool hover_at(float x, float y);
 
 // When the timer wakes the loop: a tooltip due, the search field's text to search for (F9), a
 // state write waiting (a folder's view, remember.c; this window's tabs, restore.c; F11), a git
-// status ask put off (git.c's once a second, F12), or a drag's tab to open (F13 step 4).
+// status ask put off (git.c's once a second, F12), a drag's tab to open (F13 step 4), or a far drive
+// paused for a late preview child asked again (step 10 B3 review).
 static bool window_focused(void);
 
 static i64 wake_due(void)
 {
     i64 d[] = { ui_tip_due(&app.tip), app.search_due, rem.due, restore.due, app.spring_tab >= 0 ? app.spring_at + UI_SPRING_MS : 0, git.due,
-                app.far_loading && !app.far_slow ? app.far_since + FAR_ANSWER_MS : 0, app.far_on && window_focused() ? app.far_relist_due : 0 };   // (unfocused: a past due would fire every timer at once, step 10 B1 confirm)
+                app.far_loading && !app.far_slow ? app.far_since + FAR_ANSWER_MS : 0, app.far_on && window_focused() ? app.far_relist_due : 0, thumbs.late_due };   // (unfocused: a past due would fire every timer at once, step 10 B1 confirm)
     return ui_due_min(d, COUNT(d));
 }
 
