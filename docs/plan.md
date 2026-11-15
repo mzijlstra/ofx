@@ -1424,6 +1424,15 @@ blocks each of these for up to gvfs's 90 s. On a thread it also holds ofx's exit
         for ofx's own decode) is killed and held silent, as a git child past its deadline: its
         drive counts as not answering (`far_stuck`), so no more previews start there until it is
         gone; that file shows its icon, nothing written to fail/, so it is tried again later.
+    - **B3 done 2026-11-15** (0ff8264, e6bdfe1, and the confirm's LOWs; reviewer-2 SHIP after one
+      MEDIUM): a far file's preview is made by `ofx-list --thumb` (fs/farthumb.c) into the cache and
+      read back; ofx makes no syscall on a far path for it (reviewer-2, strace). One child a drive
+      (taken as the request is picked). A child past its time is killed, its drive paused a second
+      (TG_PAUSED for what is asked meanwhile, the window woken after), and its file asked again; a
+      file late twice is left until it changes (Michael's pick), so one slow file can't starve its
+      drive's others (the review's MEDIUM: a fast file was never made). git's far child loop is now
+      far_child_run, shared. Found on the way: the drive first taken after the cache read let two
+      children run on one drive.
 11. **A look at the other Omarchy file browsers** (Michael, 2026-11-11): DHH's folio
     (github.com/omacom/folio, started 2026-11-10) and flea (github.com/thisisgm/flea). Read each
     (its README, its code, a build if it builds without touching the desktop) and write a short
