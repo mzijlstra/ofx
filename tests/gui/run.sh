@@ -6,7 +6,7 @@
 # printed whole, in order, once all are done; clip, keys and dnd share one (each starts a sway,
 # which takes the first free wayland-N).
 # The groups (one or more scripts on one tree): browse big gone watchgap f2 f3 f4 f5 f52 f53 f54
-# f6 (f6, f6b) usb f62 (f62, f62b, f62c) f63 (f63, f63b, f63c, f63d) f64 (f64, f64b, f64c, f64d, f64e) f7 (f7, f7b) f72 (f72, f72m) f73 (f73, f73b, f73c, f73d) f74 f75 (f75, f75b, f75c) f15 (f15, f15b) f16 (f16, f16b, f16c, f16d, f16e, f16f, f16g, f16h, f16q, f16r, f16s, f16v, f16w, f16x, f16y) net (net, netq, netc, netu, nets, netf, netn: the last only with the NFS test server) f8 (f8, f8b, f8c, f8d, f8e) f9 (f9, f9b) f10 (f10, f10b, f10c, f10d) f11 (f11, f11b, f11c, f11d, f11e, f11f, f11g, f11h, f11i, f11j, f11k, f11l, f11m, f11n, f11o, f11p, f11q, f11r, f11s, f11t) f12 (f12, f12b) f12g f12h f12i f13 (f13, f13b, f13c, f13d, f13e, f13f, f13g, f13h) clip (clip, copypath) keys dnd (dnd, dndb, dndc, dndd, dnde, dndf, dndg, dndh, dndi, dndj, dndk) (the three in sway) hang guard3 guard harness (harness, harnessb, harnessc, harnessd, harnesse, harnessf, harnessg). Named ones only, or all of them; a group
+# f6 (f6, f6b) usb f62 (f62, f62b, f62c) f63 (f63, f63b, f63c, f63d) f64 (f64, f64b, f64c, f64d, f64e) f7 (f7, f7b) f72 (f72, f72m) f73 (f73, f73b, f73c, f73d) f74 f75 (f75, f75b, f75c) f15 (f15, f15b) f16 (f16, f16b, f16c, f16d, f16e, f16f, f16g, f16h, f16q, f16r, f16s, f16v, f16w, f16x, f16y, f16z) net (net, netq, netc, netu, nets, netf, netn: the last only with the NFS test server) f8 (f8, f8b, f8c, f8d, f8e) f9 (f9, f9b) f10 (f10, f10b, f10c, f10d) f11 (f11, f11b, f11c, f11d, f11e, f11f, f11g, f11h, f11i, f11j, f11k, f11l, f11m, f11n, f11o, f11p, f11q, f11r, f11s, f11t) f12 (f12, f12b) f12g f12h f12i f13 (f13, f13b, f13c, f13d, f13e, f13f, f13g, f13h) clip (clip, copypath) keys dnd (dnd, dndb, dndc, dndd, dnde, dndf, dndg, dndh, dndi, dndj, dndk) (the three in sway) hang guard3 guard harness (harness, harnessb, harnessc, harnessd, harnesse, harnessf, harnessg). Named ones only, or all of them; a group
 # that fails says "== <script>: FAILED" or "<group>: FAILED" (tools/mutation/gui.py reads it).
 set -u
 par=1
@@ -508,6 +508,32 @@ fresh f16y; mkdir -p "$T/tree/share/sub/deep"; printf 'a\n' > "$T/tree/share/a.t
 ln "$T/tree/share/sub/x.txt" "$T/tree/share/sub/x2"; printf 'hi\n' > "$T/tree/share/sub/deep/y.txt"
 printf '1 0 0:1 / / rw - ext4 /dev/x rw\n2 1 0:2 / %s rw,nosuid,nodev - fuse.sshfs sshfs rw\n' "$T/tree/share" > "$T/mountinfo"
 rs f16y OFX_TEST_MOUNTINFO="$T/mountinfo" -- "$T/tree/share"
+# f16z (plan.md step 10 B4b): a search started in a far folder, by ofx-list --search. tree/share (far
+# by the mount list): a.txt, sub/foo.md, sub/b.c, node_modules/foo.js.
+fresh f16z; mkdir -p "$T/tree/share/sub" "$T/tree/share/node_modules"; printf 'one\nfoo here\n' > "$T/tree/share/a.txt"
+printf 'x\n' > "$T/tree/share/sub/foo.md"; printf 'foo\n' > "$T/tree/share/sub/b.c"; printf 'foo\n' > "$T/tree/share/node_modules/foo.js"
+printf '1 0 0:1 / / rw - ext4 /dev/x rw\n2 1 0:2 / %s rw,nosuid,nodev - fuse.sshfs sshfs rw\n' "$T/tree/share" > "$T/mountinfo"
+# Stand-ins for --search, each else the real one beside it (the script swaps them in): slow (a K
+# every 3 s, 12 s, then a match "slow"), quiet (a match "first", then silence), bad (a match, then
+# what isn't a message), many (SEARCH_MAX matches, more than ofx's 1 MiB buffer at once). Each K as
+# ofx's skip list asks ($# - 5 names).
+for f in slow quiet bad many; do
+    { cat <<'FAKE'
+#!/bin/sh
+if [ "$1" = --search ]; then
+n=$(($# - 5)); k="K $n"; i=0; while [ $i -lt $n ]; do k="$k 0"; i=$((i + 1)); done
+FAKE
+      case $f in
+      slow) printf '%s\n' 'for i in 1 2 3 4; do sleep 3; echo "$k 0 0 0 0 0 1 0 0 0 0 0 0"; done' \
+                          'printf "R 0 0 4 1 33188 0 0 4 0 0 0 0 0 0 0 0 0\nslow"; echo "$k 0 0 0 0 0 1 0 0 0 0 0 0"; echo D; exit 0' ;;
+      quiet) printf '%s\n' 'printf "R 0 0 5 1 33188 0 0 5 0 0 0 0 0 0 0 0 0\nfirst"; echo "$k 0 0 0 0 0 1 0 0 0 0 0 0"; exec sleep 30' ;;
+      bad) printf '%s\n' 'printf "R 0 0 3 1 33188 0 0 3 0 0 0 0 0 0 0 0 0\nbad"; echo junk; echo "$k 0 0 0 0 0 1 0 0 0 0 0 0"; echo D; exit 0' ;;
+      many) printf '%s\n' 'awk -v k="$k 0 0 0 0 0 1 0 0 0 0 0 1" '"'"'BEGIN { d = sprintf("%0100d", 0); for (i = 0; i < 10000; i++) printf "R 100 0 1 1 33188 0 0 1 0 0 0 0 0 0 0 0 0\n%sx", d; print k; print "D" }'"'"'; exit 0' ;;
+      esac
+      printf '%s\n' fi 'exec "$(dirname "$0")/ofx-list.real" "$@"'; } > "$T/fake-$f"
+    chmod +x "$T/fake-$f"
+done
+rs f16z OFX_TEST_MOUNTINFO="$T/mountinfo" -- "$T/tree/share"
 # f16h (step 5): the sidebar's Network section on a stand-in gvfs FUSE folder: <T>/gvfs in the mount
 # list as gvfsd-fuse's, holding a share's folder named as gvfs names one (sub/ and a.txt in it) and
 # folders that aren't (junk, "My Notes:x=1", a:b); <T>/other, an ext4 mount holding a folder named as

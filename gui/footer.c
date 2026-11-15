@@ -269,9 +269,18 @@ static void search_status(char *buf, size_t cap)
     // Inside files (step 3): how many files it read, as well.
     bool inside = app.ui.search_inside && app.ui.inside.len;
     char *read = inside ? arena_sprintf(&frame, " in %lld file%s", (long long)app.search_s.files, app.search_s.files == 1 ? "" : "s") : "";
-    if (!inside && !app.ui.search.len)
+    // A far folder's search (plan.md step 10 B4b): its child didn't start, or went quiet (what it
+    // found before is shown).
+    const char *late = "";
+    if (app.search_s.late) {   // (the drive's name looked up only then: no lookup a frame on a local search)
+        char drive[PATH_MAX];
+        Str who = far_who(far_drive_of(app.search_root, drive, sizeof drive) ? drive : app.search_root);
+        late = arena_sprintf(&frame, ", stopped: %.*s isn't answering", STR_ARG(who));
+    }
+    if (app.search_s.none && app.search_done) snprintf(buf, cap, "Not searched: ofx-list didn't start");
+    else if (!inside && !app.ui.search.len)
         snprintf(buf, cap, app.ui.search_inside ? "Text to look for inside files; the name field narrows which (*.ts)" : "A name, or part of one; * and ? as wildcards (*.ts)");
     else if (!app.search_done) snprintf(buf, cap, "Searching\xE2\x80\xA6 %td found%s%s%s", app.list.n, read, sep, skipped);
     else if (app.search_s.full) snprintf(buf, cap, "%td found, the most a search shows%s%s%s", app.list.n, read, sep, skipped);
-    else snprintf(buf, cap, "%td found%s%s%s", app.list.n, read, sep, skipped);
+    else snprintf(buf, cap, "%td found%s%s%s%s", app.list.n, read, late, sep, skipped);
 }

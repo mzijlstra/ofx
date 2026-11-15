@@ -936,6 +936,171 @@ static void test_far_du(void)
     CHECK(FDU(mi, "rel") == 2 && fdu_buf.len == 0 && fdu_run(mi, 0, NULL) == 2 && FDU(mi, d, "rel") == 2);
 }
 
+// ofx-list --search (plan.md step 10 B4b): a search in a far folder walked in the child, its
+// messages read back as ofx reads them; the call's flags; the parser's bounds.
+static UiMatcher fse_m, fse_im;
+static char      fse_buf[SEARCH_BUF];
+static bool fse_match(void *ctx, Str name)
+{
+    (void)ctx;
+    return ui_search_match(&fse_m, name);
+}
+static bool fse_line(void *ctx, Str line, isize *from, isize *to)
+{
+    (void)ctx;
+    return ui_match_span(&fse_im, line, from, to);
+}
+static int fse_ticks;
+static void fse_tick(void *ctx, const SearchSkips *s)
+{
+    (void)ctx, (void)s;
+    fse_ticks++;
+}
+static bool fse_found_none(void *ctx, Str dir, Str name, int fd, const SearchHit *hit)
+{
+    (void)ctx, (void)dir, (void)name, (void)fd, (void)hit;
+    return true;
+}
+static Str fse_out;
+static int fse_run(int argc, char **argv)
+{
+    FarSearchAsk q;
+    if (!far_search_args(argc, argv, &q)) return 2;
+    ui_matcher_set(&fse_m, q.text, (UiMatchOpts){ q.cased, q.word, q.regex });
+    ui_matcher_set(&fse_im, q.inside, (UiMatchOpts){ q.icased, q.iword, q.iregex });
+    static char *mem;
+    static size_t len;
+    free(mem), mem = NULL, len = 0;
+    FILE *f = open_memstream(&mem, &len);
+    if (!f) return -1;
+    static u8 amem[KiB(64)];
+    Arena a;
+    arena_init(&a, "far search test", amem, sizeof amem);
+    int rc = far_search_serve(f, &q, fse_match, q.inside.len ? fse_line : NULL, NULL, fse_buf, &a);
+    fclose(f);
+    fse_out = (Str){ arena_cstr(&ta, (Str){ mem, (isize)len }), (isize)len };
+    return rc;
+}
+#define FSE(...) fse_run((int)COUNT(((char *[]){ __VA_ARGS__ })), (char *[]){ __VA_ARGS__ })
+
+// fse_out read as ofx reads it (skips: the list's length): the matches' "dir/name" joined by ' ' in
+// order into names, the first hit into *hit, the last K into *s; true when it ended with D, all read.
+static int fse_ks;   // (the K lines fse_read saw)
+static bool fse_read(int skips, char *names, size_t cap, SearchHit *hit, SearchSkips *s)
+{
+    isize at = 0;
+    fse_ks = 0;
+    FarSearchMsg m;
+    bool ended = false, got = false;
+    names[0] = 0;
+    for (int r; (r = far_search_next(fse_out, &at, skips, &m)) != 0;) {
+        if (r < 0 || ended) return false;
+        if (m.type == 'D') ended = true;
+        else if (m.type == 'K') *s = m.s, fse_ks++;
+        else {
+            if (!m.e.far) return false;
+            size_t n = strlen(names);
+            snprintf(names + n, cap - n, "%s%.*s%s%.*s", n ? " " : "", STR_ARG(m.e.dir), m.e.dir.len ? "/" : "", STR_ARG(m.e.name));
+            if (m.has_hit && !got) *hit = m.hit, got = true;
+        }
+    }
+    return ended && at == fse_out.len;
+}
+
+static void test_far_search(void)
+{
+    arena_reset(&ta);
+    FarSearchAsk q;
+    // The call: its flags, each once; a skip list; the root absolute.
+    CHECK(far_search_args(5, (char *[]){ "/r", "hcwrCWR", "a", "b", "node_modules" }, &q) && q.hidden && q.cased && q.word && q.regex && q.icased && q.iword && q.iregex);
+    CHECK(q.skips.n == 1 && strcmp(q.skips.name[0], "node_modules") == 0 && str_eq(q.text, S("a")) && str_eq(q.inside, S("b")));
+    CHECK(far_search_args(4, (char *[]){ "/r", "-", "a", "" }, &q) && !q.hidden && !q.cased && !q.iregex && q.inside.len == 0 && q.skips.n == 0);
+    CHECK(far_search_args(4, (char *[]){ "/r", "W", "a", "" }, &q) && q.iword && !q.word);
+    CHECK(!far_search_args(4, (char *[]){ "r", "-", "a", "" }, &q) && !far_search_args(4, (char *[]){ "/r", "", "a", "" }, &q));
+    CHECK(!far_search_args(4, (char *[]){ "/r", "hh", "a", "" }, &q) && !far_search_args(4, (char *[]){ "/r", "x", "a", "" }, &q));
+    CHECK(!far_search_args(3, (char *[]){ "/r", "-", "a" }, &q) && !far_search_args(5, (char *[]){ "/r", "-", "a", "", "" }, &q));
+    // A tree: a.txt (two lines say foo), sub/b.c, sub/deep/foo.md, .hid/foo, node_modules/foo.js, a
+    // link to sub, bin (a NUL first).
+    mkdirs(at("fse/r/sub/deep")), mkdirs(at("fse/r/.hid")), mkdirs(at("fse/r/node_modules"));
+    put(at("fse/r/a.txt"), "one\n\tfoo two\nfoo\n"), put(at("fse/r/sub/b.c"), "int x;\n"), put(at("fse/r/sub/deep/foo.md"), "# foo\n");
+    put(at("fse/r/.hid/foo"), "foo\n"), put(at("fse/r/node_modules/foo.js"), "foo\n");
+    put_bytes(at("fse/r/bin"), "foo\0", 4);
+    CHECK(symlink("sub", at("fse/r/lsub")) == 0);
+    char r[PATH_MAX], names[1024];
+    snprintf(r, sizeof r, "%s", at("fse/r"));
+    SearchHit hit = { 0 };
+    SearchSkips s = { 0 };
+    // By name: foo below, not hidden ones nor the skipped folder's.
+    CHECK(FSE(r, "-", "foo", "", "node_modules") == 0 && fse_read(1, names, sizeof names, &hit, &s));
+    CHECK(fse_ks == 1);   // (quick: one K, at its end)
+    CHECK(strcmp(names, "sub/deep/foo.md") == 0 && s.hidden == 1 && s.skip[0] == 1 && s.links == 1 && s.folders == 3 && !s.full);
+    // Hidden too, no skip list: four.
+    CHECK(FSE(r, "h", "foo", "") == 0 && fse_read(0, names, sizeof names, &hit, &s) && s.hidden == 0 && s.folders == 5);   // (r, sub, deep, .hid, node_modules; not the link)
+    CHECK(strstr(names, ".hid/foo") && strstr(names, "node_modules/foo.js") && strstr(names, ".hid") && strstr(names, "sub/deep/foo.md"));
+    // Inside files: a.txt's second line, one more; bin binary.
+    CHECK(FSE(r, "-", "*", "foo") == 0 && fse_read(0, names, sizeof names, &hit, &s));
+    CHECK(strstr(names, "a.txt") && strstr(names, "sub/deep/foo.md") && strstr(names, "node_modules/foo.js") && !strstr(names, "bin") && s.binary == 1);
+    CHECK(s.files == 4 && hit.line == 2 && hit.col == 2 && hit.more == 1 && str_eq(hit.text, S("foo two")) && hit.at == 0 && hit.len == 3 && !hit.cut);
+    // Its options reach the child: case as typed finds nothing in "Foo".
+    CHECK(FSE(r, "c", "FOO", "") == 0 && fse_read(0, names, sizeof names, &hit, &s) && names[0] == 0);
+    // A root gone: none read, said.
+    char gone[PATH_MAX];
+    snprintf(gone, sizeof gone, "%s", at("fse/none"));
+    CHECK(FSE(gone, "-", "a", "") == 0 && fse_read(0, names, sizeof names, &hit, &s) && names[0] == 0 && s.unread == 1);
+    // The parser's bounds: an R's numbers and bytes, a K's count, the rest.
+    SearchHit h;
+    isize pos = 0;
+    FarSearchMsg m;
+    Str ok = S("R 3 0 5 -7 33188 1 2 1 0 1 4 2 0 1 2 0 4\nsubxwxyz");
+    CHECK(far_search_next(ok, &pos, 0, &m) == 1 && m.type == 'R' && str_eq(m.e.dir, S("sub")) && str_eq(m.e.name, S("x")) && m.e.mtime == -7 && m.e.far);
+    CHECK(m.has_hit && str_eq(m.hit.text, S("wxyz")) && m.hit.at == 1 && m.hit.len == 2 && m.hit.line == 4 && pos == ok.len);
+    pos = 0;
+    CHECK(far_search_next((Str){ ok.p, ok.len - 1 }, &pos, 0, &m) == 0 && pos == 0);   // (its bytes not all come)
+    pos = 0;   // (a link: its target between the name and the hit's text)
+    Str ln = S("R 0 0 0 1 41471 1 2 1 2 1 1 1 0 0 1 0 2\nxTGab");
+    CHECK(far_search_next(ln, &pos, 0, &m) == 1 && str_eq(m.e.target, S("TG")) && str_eq(m.hit.text, S("ab")) && pos == ln.len);
+    (void)h;
+    static const char *const BAD[] = {
+        "R 3 0 5 1 1 1 1 0 0 0 0 0 0 0 0 0 0\nsub",            // no name
+        "R 0 0 5 1 1 1 1 1 0 2 0 0 0 0 0 0 0\nx",              // hit neither 0 nor 1
+        "R 0 0 5 1 1 1 1 1 0 0 1 0 0 0 0 0 0\nx",              // no hit, a line
+        "R 0 0 5 1 1 1 1 1 0 1 0 1 0 0 0 0 0\nx",              // a hit at line 0
+        "R 0 0 5 1 1 1 1 1 0 1 1 1 0 2 3 0 4\nxabcd",          // its match past its text
+        "R 0 0 5 1 1 1 1 1 0 1 1 1 0 0 0 2 1\nxa",             // cut neither 0 nor 1
+        "R 0 99 5 1 1 1 1 1 0 0 0 0 0 0 0 0 0\nx",             // no kind
+        "R 0 0 -5 1 1 1 1 1 0 0 0 0 0 0 0 0 0\nx",             // a size below 0
+        "R 0 0 5 1 1 1 1 1 0 0 0 0 0 0 0 0\nx",                // a number short
+        "R 0 0 5 1 1 1 1 1 0 0 0 0 0 0 0 0 0\n/",              // a name with a slash
+        "R -1 0 5 1 1 1 1 1 0 0 0 0 0 0 0 0 0\nx",             // a folder's length below 0
+        "R 0 0 5 1 1 1 1 0 0 0 0 0 0 0 0 0 0\n",               // an empty name
+        "K 1 0 0 0 0 0 0 0 0 0 0 0 0\n",                       // a skip list it wasn't given
+        "K 0 0 0 0 0 0 0 0 0 0 0 0 2\n",                       // full neither 0 nor 1
+        "K 0 0 0 0 0 0 0 0 0 0 0 0\n",                         // a number short
+        "D \n", "X\n", "\n",
+    };
+    for (int i = 0; i < COUNT(BAD); i++) {
+        pos = 0;
+        CHECK(far_search_next(str_from_c(BAD[i]), &pos, 0, &m) == -1);
+    }
+    static char longline[FAR_LINE_MAX + 8];
+    memset(longline, '9', sizeof longline - 1), longline[0] = 'K', longline[1] = ' ', pos = 0;
+    CHECK(far_search_next((Str){ longline, FAR_LINE_MAX }, &pos, 0, &m) == -1);
+    // every = 1 (the child's): a tick for each piece of a file read too, so a big file on a slow
+    // drive still says it got somewhere. 200 KB in pieces of at most SEARCH_BUF: four reads or more.
+    static char big[200 * 1000];
+    memset(big, 'a', sizeof big);
+    mkdirs(at("fse/big")), put_bytes(at("fse/big/f.txt"), big, sizeof big);
+    ui_matcher_set(&fse_m, S("f.txt"), (UiMatchOpts){ 0 }), ui_matcher_set(&fse_im, S("zzz"), (UiMatchOpts){ 0 });
+    static SearchWalk w;
+    SearchSkipList none = { 0 };
+    w = (SearchWalk){ .skips = &none, .match = fse_match, .line = fse_line, .buf = fse_buf, .found = fse_found_none, .tick = fse_tick, .every = 1 };
+    fse_ticks = 0;
+    CHECK(search_walk(&w, at("fse/big")) && w.s.files == 1 && fse_ticks >= 1 + 4);
+    w.every = 0, fse_ticks = 0;
+    CHECK(search_walk(&w, at("fse/big")) && fse_ticks == 1);   // (the end's only)
+    ui_matcher_set(&fse_m, STR_EMPTY, (UiMatchOpts){ 0 }), ui_matcher_set(&fse_im, STR_EMPTY, (UiMatchOpts){ 0 });
+}
+
 static void test_far_do(void)
 {
     arena_reset(&ta);

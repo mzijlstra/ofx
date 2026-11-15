@@ -8,10 +8,13 @@
 // ofx-list --thumb <kind> <px> <mtime> <size> <src_max> <root> <path> [<exec>]: a far file's preview
 // made into the cache (step 10 B3, fs/farthumb.c).
 // ofx-list --du <root>...: the deep count of paths there (step 10 B4a, fs/fardu.c).
+// ofx-list --search <root> <flags> <text> <inside> [<skip>...]: a search started in a far folder
+// (step 10 B4b, fs/farsearch.c).
 // ofx-list --shares: the shares gvfs has mounted, as gvfs's FUSE folders show them (step 5,
 // fs/connect.c's gvfs_shares): ofx never reads those folders itself.
 #include "../base/base.c"
 #include "../fs/fs.c"
+#include "../ui/ui.c"   // (--search: the name's and the lines' matching, as ofx's; raylib-free)
 
 #include <stdio.h>
 #include <string.h>
@@ -21,6 +24,20 @@ static char git_out[GIT_OUT_MAX];   // (--git status: git's output; touched only
 static GitBranches git_br;          // (--git branches)
 static DuInode du_inodes[DU_INODES];   // (--du: the linked files seen, as the walk thread's)
 static char du_pts[KiB(64)];           // (--du: the mount points under the roots)
+static char search_buf[SEARCH_BUF];    // (--search: a file read inside)
+static UiMatcher search_m, search_im;  // (--search: the name's, the lines')
+
+static bool search_match(void *ctx, Str name)
+{
+    (void)ctx;
+    return ui_search_match(&search_m, name);
+}
+
+static bool search_line(void *ctx, Str line, isize *from, isize *to)
+{
+    (void)ctx;
+    return ui_match_span(&search_im, line, from, to);
+}
 static _Alignas(4096) u8 thumb_mem[MiB(192)];   // (--thumb: a decode's, as ofx's preview workers'; touched only as used)
 
 int main(int argc, char **argv)
@@ -42,6 +59,15 @@ int main(int argc, char **argv)
     }
     const char *mi = getenv("OFX_TEST_MOUNTINFO");   // (the tests' mount list, as ofx's)
     if (!mi || !mi[0]) mi = "/proc/self/mountinfo";
+    if (argc >= 2 && strcmp(argv[1], "--search") == 0) {
+        FarSearchAsk q;
+        if (!far_search_args(argc - 2, argv + 2, &q)) return fprintf(stderr, "usage: ofx-list --search /root flags text inside [skip...]\n"), 2;
+        ui_matcher_set(&search_m, q.text, (UiMatchOpts){ q.cased, q.word, q.regex });
+        ui_matcher_set(&search_im, q.inside, (UiMatchOpts){ q.icased, q.iword, q.iregex });
+        Arena a;
+        arena_init(&a, "ofx-list --search", mem, sizeof mem);
+        return far_search_serve(stdout, &q, search_match, q.inside.len ? search_line : NULL, NULL, search_buf, &a);
+    }
     if (argc >= 2 && strcmp(argv[1], "--du") == 0) return far_du_serve(stdout, argc - 2, argv + 2, mi, du_inodes, du_pts, sizeof du_pts);
     if (argc == 2 && strcmp(argv[1], "--shares") == 0) {
         Arena a;

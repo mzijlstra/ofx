@@ -44,7 +44,7 @@ build/ofx-probe: tools/probe.c $(wildcard base/*.c base/*.h fs/*.c ui/*.c) Makef
 # build/release/ (two rules for the six: the F16 code-health review): ofx-clean (F6.5), ofx-list (a
 # far folder's reader, F16: ofx starts it beside itself, never reading a share in its own process),
 # ofx-fm1 (FileManager1 on the session bus, 2026-10-26: sd-bus, from libsystemd).
-HELPER_DEPS = $(wildcard base/*.c base/*.h fs/*.c) Makefile
+HELPER_DEPS = $(wildcard base/*.c base/*.h fs/*.c ui/*.c) Makefile   # (ui/: ofx-list --search's matching, step 10 B4b)
 HELPER_LIBS_fm1 = -lsystemd
 
 build/ofx-%: tools/%.c $(HELPER_DEPS) | build

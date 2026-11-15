@@ -259,7 +259,8 @@ static bool far_prog(const char *exe, Str name, char *prog, size_t cap, Err *err
 // ended: FCE_ANSWERED, FCE_NONE (it didn't start: no ofx-list), FCE_STOPPED, or FCE_LATE (past its
 // deadline). quiet > 0 (the deep count, step 10 B4a): no deadline for the whole, but quiet ms without
 // output from it (FAR_CHILD_SLACK_MS more for its start) is late; stop then also takes its output so
-// far (buf, *len: it may consume lines, moving the rest down), else buf only fills.
+// far (buf, *len: it may consume lines, moving the rest down), else buf only fills; buf full is then
+// handed to stop too, not taken as the end.
 typedef enum { FC_GO, FC_STOP, FC_QUIT } FarChildStop;
 typedef enum { FCE_ANSWERED, FCE_NONE, FCE_STOPPED, FCE_LATE } FarChildEnd;
 enum { FAR_CHILD_SLACK_MS = 2000, FAR_CHILD_SLICE_MS = 100, FAR_CHILD_ARGS = 520 };   // (--du: up to WALK_ROOTS_MAX roots)
@@ -286,6 +287,12 @@ static FarChildEnd far_child_run(const char *exe, const char *path, const char *
         i64 slice = now_ms() + FAR_CHILD_SLICE_MS;
         isize had = *len;
         if (child_read(&c, buf, (size_t)cap, len, slice < until ? slice : until)) {
+            if (quiet > 0 && *len >= cap) {   // (not its end: buf full, taken by stop and read on; step 10 B4b)
+                until = now_ms() + quiet;
+                why = stop(arg, buf, len);
+                if (why != FC_GO) break;
+                if (*len < cap) continue;   // (else one message bigger than buf: taken as its end)
+            }
             ended = true;
             break;
         }

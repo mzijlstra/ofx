@@ -3,7 +3,9 @@
 // which the old walk sees at its next entry and stops. Its matches go into search_res, their names,
 // folders and link targets into search_arena; the main thread copies out the ones published
 // (search_copy), under the lock, which the walk takes only to publish more or to start again. Like
-// walk.c's, the thread is never joined at quit if it is stuck. Included by main.c.
+// walk.c's, the thread is never joined at quit if it is stuck. A search started in a far folder is
+// walked by a child, `ofx-list --search` (fs/farsearch.c, plan.md step 10 B4b), whose matches the
+// thread reads into the same places; ofx reads nothing there. Included by main.c.
 
 enum { SEARCH_PUBLISH_MS = 100 };   // the list grows at most this often while the walk runs
 
@@ -36,6 +38,8 @@ static struct {
     isize           n;
     SearchSkips     s;
     bool            done, fresh;   // fresh: published since search_take
+    const char     *exe;      // this ofx (ofx-list beside it)
+    atomic_int      far_runs, far_stops;   // far searches' children started; killed (stopped or quiet)
 } search = { .mu = PTHREAD_MUTEX_INITIALIZER, .cv = PTHREAD_COND_INITIALIZER };
 
 static Entry search_res[SEARCH_MAX];
@@ -116,6 +120,84 @@ static void search_tick_cb(void *ctx, const SearchSkips *s)
     if (now_ms() - search_pub_at >= SEARCH_PUBLISH_MS) search_publish(ctx, false);
 }
 
+// ---- a search in a far folder (plan.md step 10 B4b): ofx-list --search -----------------------
+
+static Str search_str(Arena *a, Str s, bool *ok);
+
+static char search_far_buf[MiB(1)];   // its output not yet taken (a match's line and bytes fit many times)
+static bool search_far_end, search_far_bad;
+static char search_text_mine[UI_FIND_MAX + 1], search_inside_mine[UI_FIND_MAX + 1];   // (the thread's copies, NUL-ended)
+
+// A far search's output (the search thread's): its complete messages taken, the matches into
+// search_res as search_found_cb puts a walk's, what it left out into w->s, published every
+// SEARCH_PUBLISH_MS; the rest moved down. A wrong message: nothing after it read (its D neither).
+static void search_far_took(SearchWalk *w, char *buf, isize *len)
+{
+    isize at = 0;
+    FarSearchMsg m;
+    int r;
+    while (!search_far_bad && (r = far_search_next((Str){ buf, *len }, &at, search_skips_mine.n, &m)) != 0) {
+        if (r < 0) {
+            search_far_bad = true;
+            break;
+        }
+        if (m.type == 'D') search_far_end = true;
+        else if (m.type == 'K') w->s = m.s;
+        else if (search_wrote < SEARCH_MAX) {
+            bool ok = true;
+            if (search_wrote == 0 || !str_eq(m.e.dir, search_dir_last)) {
+                char *p = arena_try_push(&search_arena, m.e.dir.len + 1, 1);
+                if (p) memcpy(p, m.e.dir.p, (size_t)m.e.dir.len), p[m.e.dir.len] = 0, search_dir_last = (Str){ p, m.e.dir.len };
+                ok = p != NULL;
+            }
+            Entry e = m.e;
+            e.dir = search_dir_last, e.name = search_str(&search_arena, m.e.name, &ok), e.target = search_str(&search_arena, m.e.target, &ok);
+            if (ok && m.has_hit) ok = (e.hit = search_hit_copy(&search_arena, &m.hit)) != NULL;
+            if (ok) search_res[search_wrote++] = e;
+            else w->s.full = true;   // (no room: as the walk's own, it shows what it has)
+        }
+    }
+    if (search_far_bad) at = *len;
+    memmove(buf, buf + at, (size_t)(*len - at)), *len -= at;
+    if (now_ms() - search_pub_at >= SEARCH_PUBLISH_MS) search_publish(w, false);
+}
+
+static FarChildStop search_far_stop(const void *arg, char *buf, isize *len)
+{
+    SearchWalk *w = (SearchWalk *)arg;
+    search_far_took(w, buf, len);
+    pthread_mutex_lock(&search.mu);
+    FarChildStop why = search.quit ? FC_QUIT : atomic_load(&search.gen) != w->mine ? FC_STOP : FC_GO;
+    pthread_mutex_unlock(&search.mu);
+    return why;
+}
+
+// The search of root (on a far drive) by ofx-list --search, with the thread's query; what it found
+// published as it comes, and at its end (late: its child went quiet; none: it didn't start).
+static void search_far_run(SearchWalk *w, const char *root, UiMatchOpts o, UiMatchOpts io, bool hidden)
+{
+    char flags[8], *f = flags;
+    if (hidden) *f++ = 'h';
+    if (o.cased) *f++ = 'c';
+    if (o.word) *f++ = 'w';
+    if (o.regex) *f++ = 'r';
+    if (io.cased) *f++ = 'C';
+    if (io.word) *f++ = 'W';
+    if (io.regex) *f++ = 'R';
+    if (f == flags) *f++ = '-';
+    *f = 0;
+    const char *args[6 + CONF_SKIP_MAX] = { "--search", root, flags, search_text_mine, search_inside_mine };
+    for (int i = 0; i < search_skips_mine.n; i++) args[5 + i] = search_skips_mine.name[i];
+    isize len = 0;
+    search_far_end = search_far_bad = false;
+    FarChildEnd end = far_child_run(search.exe, root, args, search_far_buf, sizeof search_far_buf, &len, 0, FAR_DU_QUIET_MS, search_far_stop, w,
+                                    false, &search.far_runs, &search.far_stops);
+    if (end == FCE_STOPPED) return;
+    search_far_took(w, search_far_buf, &len);   // (what came with its end)
+    w->s.late = end == FCE_LATE, w->s.none = end == FCE_NONE;
+    if (end == FCE_ANSWERED && !search_far_end) w->s.unread++;   // (a child that died, or a wrong message: some of it not searched)
+}
+
 static void *search_loop(void *arg)
 {
     (void)arg;
@@ -128,6 +210,9 @@ static void *search_loop(void *arg)
         Str text = { search.text, search.text_len }, inside = { search.inside, search.inside_len };
         ui_matcher_set(&search_m, text, search.opts);
         ui_matcher_set(&search_im, inside, search.inside_opts);
+        UiMatchOpts o = search.opts, io = search.inside_opts;
+        snprintf(search_text_mine, sizeof search_text_mine, "%.*s", STR_ARG(text));
+        snprintf(search_inside_mine, sizeof search_inside_mine, "%.*s", STR_ARG(inside));
         bool hidden = search.hidden;
         search_skips_mine = search.skips;
         search.asked = false;
@@ -141,7 +226,10 @@ static void *search_loop(void *arg)
         if (inside.len) w.line = search_line_cb, w.buf = search_buf;
         w.mounts = mounts_parse(&search_arena, read_file(&search_arena, mountinfo_path()));   // (F16 step 3: far drives never entered)
         w.ctx = &w;
-        search_walk(&w, search_root);
+        char real[PATH_MAX];
+        bool on_far = false;
+        if (w.mounts.n && far_real(&w.mounts, search_root, real, sizeof real, &on_far) && on_far) search_far_run(&w, search_root, o, io, hidden);
+        else search_walk(&w, search_root);
         search_publish(&w, true);   // (stopped: another generation, nothing published)
         pthread_mutex_lock(&search.mu);
     }
@@ -151,8 +239,9 @@ static void *search_loop(void *arg)
     return NULL;
 }
 
-static void search_start(void)
+static void search_start(const char *exe)
 {
+    search.exe = exe;
     arena_init(&search_arena, "search", search_mem, sizeof search_mem);
     arena_init(&search_edits, "search edits", search_edit_mem, sizeof search_edit_mem);
     (void)ui_utf8_locale();   // made here, before the thread's matcher shares it

@@ -539,7 +539,7 @@ MUTANTS = [
     ('gui/main.c', '    if (app.ui.view == UI_VIEW_SEARCH && search_take()) search_relist(), dirty = true;', '', 'f9'),
     ('gui/main.c', '    if (app.search_due && now_ms() >= app.search_due) app.search_due = 0, search_retype(), dirty = true;', '    if (app.search_due) app.search_due = 0, search_retype(), dirty = true;', 'f9'),
     ('gui/frame.c', '        if (app.ui.view == UI_VIEW_SEARCH) layout_search_bar();', '', 'f9'),
-    ('gui/footer.c', '    else snprintf(buf, cap, "%td found%s%s%s", app.list.n, read, sep, skipped);', '    else snprintf(buf, cap, "%td found", app.list.n);', 'f9'),
+    ('gui/footer.c', '    else snprintf(buf, cap, "%td found%s%s%s%s", app.list.n, read, late, sep, skipped);', '    else snprintf(buf, cap, "%td found", app.list.n);', 'f9'),   # (retargeted, step 10 B4b)
     ('gui/folder.c', '    if (app.ui.view == UI_VIEW_SEARCH) {   // the folder searched (F9)\n        go_to(app.search_root, STR_EMPTY, 0);\n        return;\n    }', '', 'f9'),
     (G, '        if (app.ui.search_edited) app.ui.search_edited = false, app.search_due = now_ms() + SEARCH_TYPE_MS, timer_at(wake_due());', '        if (app.ui.search_edited) app.ui.search_edited = false, app.search_due = now_ms() + SEARCH_TYPE_MS;', 'f9'),
     ('gui/search.c', '    if (search_wrote == SEARCH_MAX) return false;', '', 'f9'),
@@ -1348,4 +1348,17 @@ MUTANTS = [
     ('gui/panels.c', '    app.ui.prop_count = props.far_dir;\n', '', 'f16'),   # (step 10 B4a: Count offered)
     ('gui/panels.c', 'props.walking = true, app.ui.prop_count = false;', 'props.walking = true;', 'f16'),   # (step 10 B4a)
     ('gui/panels.c', '    if (!props.local && !props.done && !props.walking) return "not counted on a network drive";', '    if (!props.local && !props.done) return "not counted on a network drive";', 'f16'),   # (step 10 B4a: counting shown)
+    # plan.md step 10 B4b: a search in a far folder, by ofx-list --search.
+    ('gui/search.c', '        if (w.mounts.n && far_real(&w.mounts, search_root, real, sizeof real, &on_far) && on_far) search_far_run(', '        if (false) search_far_run(', 'f16'),   # (step 10 B4b: else not searched)
+    ('gui/search.c', "        else if (m.type == 'K') w->s = m.s;", "        else if (m.type == 'K') {}", 'f16'),   # (step 10 B4b: what it left out)
+    ('gui/search.c', '            if (search_wrote == 0 || !str_eq(m.e.dir, search_dir_last)) {', '            if (search_wrote == 0) {', 'f16'),   # (step 10 B4b: each match its folder)
+    ('gui/search.c', '    if (now_ms() - search_pub_at >= SEARCH_PUBLISH_MS) search_publish(w, false);\n}', '}', 'f16'),   # (step 10 B4b: shown as they come)
+    ('gui/search.c', '    FarChildStop why = search.quit ? FC_QUIT : atomic_load(&search.gen) != w->mine ? FC_STOP : FC_GO;', '    FarChildStop why = search.quit ? FC_QUIT : FC_GO;', 'f16'),   # (step 10 B4b: left, its child killed)
+    ('gui/search.c', '    w->s.late = end == FCE_LATE, w->s.none = end == FCE_NONE;', '    w->s.none = end == FCE_NONE;', 'f16'),   # (step 10 B4b)
+    ('gui/search.c', '    w->s.late = end == FCE_LATE, w->s.none = end == FCE_NONE;', '    w->s.late = end == FCE_LATE;', 'f16'),   # (step 10 B4b)
+    ('gui/search.c', '    if (end == FCE_ANSWERED && !search_far_end) w->s.unread++;', '', 'f16'),   # (step 10 B4b: a wrong message said)
+    ('gui/far.c', '            if (quiet > 0 && *len >= cap) {', '            if (false) {', 'f16'),   # (step 10 B4b: a full buffer isn't the end)
+    ('gui/far.c', '                if (*len < cap) continue;', '                if (false) continue;', 'f16'),   # (step 10 B4b)
+    ('gui/footer.c', '    if (app.search_s.none && app.search_done) snprintf(buf, cap, "Not searched: ofx-list didn\'t start");\n    else if', '    if', 'f16'),   # (step 10 B4b)
+    ('gui/footer.c', '    else snprintf(buf, cap, "%td found%s%s%s%s", app.list.n, read, late, sep, skipped);', '    else snprintf(buf, cap, "%td found%s%s%s", app.list.n, read, sep, skipped);', 'f16'),   # (step 10 B4b: stopped, said)
 ]

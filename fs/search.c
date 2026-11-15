@@ -99,6 +99,9 @@ typedef struct {
     i64  file_links;           // links to files
     i64  unread_files;         // files that couldn't be opened or read
     bool full;                 // SEARCH_MAX matches: it stopped there
+    // A search in a far folder (plan.md step 10 B4b, ofx-list --search; ofx's side sets these): its
+    // child went quiet (killed, its drive held: what came before is shown), or didn't start.
+    bool late, none;
 } SearchSkips;
 
 typedef struct {
@@ -117,6 +120,8 @@ typedef struct {
     bool             (*found)(void *ctx, Str dir, Str name, int fd, const SearchHit *hit);
     void             (*tick)(void *ctx, const SearchSkips *s);   // every SEARCH_TICK entries
     void              *ctx;
+    isize              every;  // entries between ticks (0: SEARCH_TICK); 1 (ofx-list --search, its own clock
+                               // deciding): every entry and every piece of a file read too
     dev_t              dev;    // the drive it started on
     // The mount list (F16 step 3; empty: none): a far drive's mount point and a link into one are
     // never looked at (a dead share would hold the walk's thread, and with it ofx's exit). root:
@@ -213,6 +218,7 @@ static SearchRead search_read(SearchWalk *w, int dfd, const char *name, SearchHi
             break;
         }
         have += k, end = k == 0;
+        if (w->every == 1 && w->tick) w->tick(w->ctx, &w->s);   // (a big file on a slow drive: it got somewhere)
         if (!head) {   // binary or not, from the first SEARCH_HEAD bytes (or all, when fewer)
             if (have < SEARCH_HEAD && !end) continue;
             if (memchr(buf, 0, (size_t)(have < SEARCH_HEAD ? have : SEARCH_HEAD))) {
@@ -308,7 +314,7 @@ static bool search_dir(SearchWalk *w, int fd, int depth)
             go = false;
             break;
         }
-        if (++w->seen % SEARCH_TICK == 0 && w->tick) w->tick(w->ctx, &w->s);
+        if (++w->seen % (w->every > 0 ? w->every : SEARCH_TICK) == 0 && w->tick) w->tick(w->ctx, &w->s);
         if (nm[0] == '.' && !w->hidden) {
             w->s.hidden++;
             continue;

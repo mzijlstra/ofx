@@ -26,6 +26,7 @@
 #include "undo.c"
 #include "fardo.c"   // (after undo.c: ofx-list --do runs ops, trash and undo; F16 step 3b)
 #include "fardu.c"   // (ofx-list --du: a far folder's deep count, plan.md step 10 B4a; after props.c and farlist.c)
+#include "farsearch.c"   // (ofx-list --search: a search in a far folder, step 10 B4b; after search.c and fardu.c)
 #include "farwatch.c"   // (ofx-list --watch: a far folder's inotify, plan.md step 10 B1)
 #include "jobq.c"
 #include "state.c"

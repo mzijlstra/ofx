@@ -774,7 +774,7 @@ static void app_start(void)
     count_start();
     far_start_thread();
     walk_start(app.exe);
-    search_start();
+    search_start(app.exe);
     thumbs_start(&scratch, app.exe);
     git_start();
     space_start();

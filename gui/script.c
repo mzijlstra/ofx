@@ -843,6 +843,10 @@ static void script_state(char *out, size_t cap)
     sw(out, cap, &len, "searchkeys=%d ", app.ui.focus == UI_FOCUS_SEARCH);
     sw(out, cap, &len, "searchtext=%s ", searchtext);
     sw(out, cap, &len, "searchdone=%d ", app.search_done);
+    sw(out, cap, &len, "searchfar=%d ", atomic_load(&search.far_runs));   // (step 10 B4b: ofx-list --search children)
+    sw(out, cap, &len, "searchfarstops=%d ", atomic_load(&search.far_stops));
+    sw(out, cap, &len, "searchlate=%d ", app.search_s.late);
+    sw(out, cap, &len, "searchnone=%d ", app.search_s.none);
     sw(out, cap, &len, "searchfull=%d ", app.search_s.full);
     sw(out, cap, &len, "searchdue=%d ", app.search_due != 0);
     sw(out, cap, &len, "searchbad=%d ", app.search_m.bad);

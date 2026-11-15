@@ -159,9 +159,11 @@ shared state. Every test runs against fakes and scratch folders. Keep it that wa
   decodes the file, or runs its thumbnailer, and writes the preview to `$XDG_CACHE_HOME/thumbnails`
   (the scratch cache in a test), from which ofx reads it back. Properties' deep count of a far
   folder runs only on its Count, in `ofx-list --du` (step 10 B4a, fs/fardu.c), its sums read by the
-  walk thread; 5 s with nothing from it and it is killed, its drive held. A path reaching a far
-  drive through local links is judged by `far_real` (fs/list.c), which never looks past the far
-  mount.
+  walk thread; 5 s with nothing from it and it is killed, its drive held. A search started in a far
+  folder is walked by `ofx-list --search` (step 10 B4b, fs/farsearch.c; it links ui/ for the
+  matching), its matches read by the search thread, under the same 5 s rule; a search from a local
+  folder still never enters a far drive. A path reaching a far drive through local links is
+  judged by `far_real` (fs/list.c), which never looks past the far mount.
   run-script copies the `ofx-list` beside the binary among the fakes (the guard runs no other). The
   `f16` group stands a scratch folder in for a share through its mount list; `net` uses a real one.
 - **Connect to Server** (F16 step 4) runs `gio mount <address>` and `gio info <address>`, which on

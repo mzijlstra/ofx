@@ -1,0 +1,80 @@
+# plan.md step 10 B4b: a search started in a far folder, walked by ofx-list --search, a child
+# (searchfar= counts them): ofx reads nothing there (Michael's pick, 2026-11-15). run.sh's f16z:
+# tree/share (far by the mount list) holds a.txt ("one", "foo here"), sub/foo.md, sub/b.c ("foo"),
+# node_modules/foo.js (the default skip list's).
+settle
+wait-for 4000 faron=1 farloading=0 n=3
+key ctrl-shift-f
+wait-for 2000 search=1
+type foo
+wait-for 5000 searchdue=0 searchdone=1 n=1 searchlate=0 searchnone=0
+expect sel=foo.md seldir=sub searchfar=1 searchinfo=1_found_·_skipped_1_node_modules
+# Inside files: an empty name, every file read, in the child; the hit as a local search's.
+key backspace
+key backspace
+key backspace
+key alt-i
+type foo
+wait-for 5000 searchdue=0 searchdone=1 n=2 searchlate=0
+expect searchinfo=2_found_in_3_files_·_skipped_1_node_modules
+expect sel=a.txt seldir=- hit=2:1+0 hitmatch=foo
+key enter
+key down
+expect sel=b.c seldir=sub hit=1:1+0 insidekeys=0
+# Out of the inside field, back to a search by name: a drive slow but answering (a line every 3 s, 12
+# s) is searched to its end (quiet counts from its last line: 5 s, and 2 s for its start).
+key alt-i
+key ctrl-shift-f
+wait-for 2000 inside=0 searchkeys=1
+sh cp "$OFX_ROOT/fakes/ofx-list" "$OFX_ROOT/fakes/ofx-list.real" && cp "$OFX_ROOT/fake-slow" "$OFX_ROOT/fakes/ofx-list"
+type s
+wait-for 5000 searchdue=0 searchdone=0
+wait-for 20000 searchdone=1 n=1 searchlate=0 searchfarstops=0
+expect sel=slow searchinfo=1_found
+# A drive that goes quiet: killed after 5 s (and the start's 2), its drive held; what came stays,
+# said in the line.
+sh cp "$OFX_ROOT/fake-quiet" "$OFX_ROOT/fakes/ofx-list"
+type t
+wait-for 3000 searchdue=0 n=1 searchdone=0
+expect sel=first searchinfo=Searching…_1_found
+wait-for 12000 searchdone=1 searchlate=1 n=1 searchfarstops=1
+expect searchinfo=1_found,_stopped:_share_isn't_answering
+# Leaving a far search under way kills its child.
+type u
+wait-for 3000 searchdue=0 searchdone=0 n=1
+key alt-up
+wait-for 3000 search=0
+sleep 500
+key down
+wait-for 3000 searchfarstops=2
+# A message that isn't one: what came before it, and the rest not searched (said).
+sh cp "$OFX_ROOT/fake-bad" "$OFX_ROOT/fakes/ofx-list"
+key ctrl-shift-f
+wait-for 2000 search=1
+type b
+wait-for 5000 searchdue=0 searchdone=1 n=1 searchlate=0
+expect sel=bad searchinfo=1_found_·_skipped_1_unreadable_folder
+# More than ofx's buffer at once (1.4 MB): taken as it comes, not as the child's end; full.
+sh cp "$OFX_ROOT/fake-many" "$OFX_ROOT/fakes/ofx-list"
+type m
+wait-for 10000 searchdue=0 searchdone=1 n=10000 searchlate=0
+expect searchinfo=10000_found,_the_most_a_search_shows
+# No ofx-list to run: said so, not "nothing found".
+sh chmod -x "$OFX_ROOT/fakes/ofx-list"
+type c
+wait-for 5000 searchdue=0 searchdone=1 searchnone=1 n=0
+expect searchinfo=Not_searched:_ofx-list_didn't_start
+sh cp "$OFX_ROOT/fakes/ofx-list.real" "$OFX_ROOT/fakes/real" && mv "$OFX_ROOT/fakes/real" "$OFX_ROOT/fakes/ofx-list"
+type d
+wait-for 5000 searchdue=0 searchdone=1 searchnone=0 n=0
+expect searchinfo=0_found_·_skipped_1_node_modules
+key alt-up
+wait-for 3000 search=0 faron=1
+# A search from a local folder still skips the share (F16 step 3): no child.
+key alt-up
+wait-for 4000 faron=0
+key ctrl-shift-f
+wait-for 2000 search=1
+type foo
+wait-for 5000 searchdue=0 searchdone=1 n=0
+expect searchinfo=0_found_·_skipped_1_network_folder searchfar=8
