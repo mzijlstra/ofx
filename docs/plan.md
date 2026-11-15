@@ -1395,7 +1395,7 @@ blocks each of these for up to gvfs's 90 s. On a thread it also holds ofx's exit
       removable drives (`far_watchable`); a watch that ends hands over to the timer. Found on the
       way: a lister left by a relist made the next action "not tried"; a child left as ofx moved on
       now counts against its share only after 1 s (FAR_STUCK_MS), a silent one at once.
-    - **B2 done 2026-11-15** (acd4e44 + the review's fix; reviewer-2 SHIP after one MEDIUM): a far
+    - **B2 done 2026-11-15** (acd4e44, afde168, 95ce9a1; reviewer-2 SHIP after one MEDIUM): a far
       folder's git status, branch menu and switch run in `ofx-list --git` (fs/fargit.c), never in
       ofx; a far watch with `--git` reports its repository's index and HEAD. The status's gap is
       max(1 s, 10 x its last time). A folder whose child says "no repository" isn't asked again
