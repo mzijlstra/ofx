@@ -1405,6 +1405,25 @@ blocks each of these for up to gvfs's 90 s. On a thread it also holds ofx's exit
       once, as an action's. Known, accepted: a `git init` made from outside in a far folder taken
       as no repository shows only when the folder is entered again (its watch child found no git
       folder at its start, so no `git` line comes).
+    - **B's other parts** (named 2026-11-15; Michael: they belong here): **B3** previews on far
+      folders; **B4** the deep count (Properties' size of a far folder: `props.local` keeps the
+      walk off it today) and the search walk (it never enters a far drive, F16 step 3). Each its
+      own commits and reviewer-2 round, as B1 and B2.
+    - **B3 today:** on a far folder ofx still shows a preview the cache holds fresh (the cache is
+      local), but makes none: `make` is false off `here_local`, so neither its own decoders nor a
+      thumbnailer reads a far file.
+    - **B3, Michael's picks (2026-11-15):** all three as proposed:
+      - **The cache is the channel.** A preview to make on a far folder runs `ofx-list --thumb`, a
+        child that does what `thumb_get` does for a local file: reads the file (at most
+        preview-max-size), decodes it or runs its thumbnailer, and writes the PNG (or fail/ofx/) to
+        the cache, as Nemo would. The worker then reads the cache as for any cached preview. No
+        pixels down a pipe; ofx never reads the far file.
+      - **One far preview at a time a drive**, the other worker free for local ones; a child per
+        preview (a fork and exec, about a millisecond, against reads over a network).
+      - **A child that doesn't answer** in its time (THUMB_RUN_MS for a thumbnailer, a few seconds
+        for ofx's own decode) is killed and held silent, as a git child past its deadline: its
+        drive counts as not answering (`far_stuck`), so no more previews start there until it is
+        gone; that file shows its icon, nothing written to fail/, so it is tried again later.
 11. **A look at the other Omarchy file browsers** (Michael, 2026-11-11): DHH's folio
     (github.com/omacom/folio, started 2026-11-10) and flea (github.com/thisisgm/flea). Read each
     (its README, its code, a build if it builds without touching the desktop) and write a short
