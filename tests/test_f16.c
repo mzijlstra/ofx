@@ -861,6 +861,81 @@ static void test_far_thumb(void)
     CHECK(FT("6", "48", mt, sz, src, cache, p) == 2 && FT(kind, "48", mt, sz, "-1", cache, p) == 2);
 }
 
+// ofx-list --du (plan.md step 10 B4a): a far folder's deep count in the child, its lines as ofx reads
+// them; a mount point below counted, not entered; a wrong call refused; the parser's bounds.
+static DuInode fdu_inodes[DU_INODES];
+static char    fdu_pts[KiB(4)];
+static Str     fdu_buf;
+static int fdu_run(const char *mi, int argc, char **argv)
+{
+    static char *mem;
+    static size_t len;
+    free(mem), mem = NULL, len = 0;
+    FILE *f = open_memstream(&mem, &len);
+    if (!f) return -1;
+    int rc = far_du_serve(f, argc, argv, mi, fdu_inodes, fdu_pts, sizeof fdu_pts);
+    fclose(f);
+    fdu_buf = (Str){ arena_cstr(&ta, (Str){ mem, (isize)len }), (isize)len };
+    return rc;
+}
+#define FDU(mi, ...) fdu_run(mi, (int)COUNT(((char *[]){ __VA_ARGS__ })), (char *[]){ __VA_ARGS__ })
+
+// fdu_buf read as ofx reads it: the last sums into *s; the lines into *lines; true when it ended with
+// "D" and nothing wrong.
+static bool fdu_read(DuSum *s, int *lines)
+{
+    isize pos = 0;
+    bool end = false, ended = false;
+    *lines = 0;
+    for (int r; (r = far_du_next(fdu_buf, &pos, s, &end)) != 0; (*lines)++) {
+        if (r < 0 || ended) return false;
+        ended = end;
+    }
+    return ended && pos == fdu_buf.len;
+}
+
+static void test_far_du(void)
+{
+    arena_reset(&ta);
+    DuSum s;
+    bool end;
+    isize pos = 0;
+    Str two = S("S 1 2 3 0 4 5 6 1\nD\n");
+    CHECK(far_du_next(two, &pos, &s, &end) == 1 && !end && s.files == 1 && s.dirs == 2 && s.bytes == 3 && !s.cut && s.linked_names == 4);
+    CHECK(s.linked_files == 5 && s.once_bytes == 6 && s.once_over && pos == 18);
+    CHECK(far_du_next(two, &pos, &s, &end) == 1 && end && pos == two.len && far_du_next(two, &pos, &s, &end) == 0);
+    pos = 0;
+    CHECK(far_du_next(S("S 1 2 3 0 4 5 6 0"), &pos, &s, &end) == 0 && pos == 0);   // (not all come yet)
+    static char longline[FAR_LINE_MAX + 8];
+    memset(longline, '9', sizeof longline - 1), longline[0] = 'S', longline[1] = ' ';
+    CHECK(far_du_next((Str){ longline, FAR_LINE_MAX }, &pos, &s, &end) == -1);   // (no line that long: not one)
+    static const char *const BAD[] = { "S 1 2 3 2 4 5 6 0\n", "S 1 2 3 0 4 5 6 2\n", "S 1 2 3 0 4 5 6\n", "S 1 2 3 0 4 5 6 0 7\n",
+                                       "S -1 2 3 0 4 5 6 0\n", "S 1 2 x 0 4 5 6 0\n", "D \n", "X\n", "\n", "S1 2 3 0 4 5 6 0\n", "T 1 2 3 0 4 5 6 0\n" };
+    for (int i = 0; i < COUNT(BAD); i++) {
+        pos = 0;
+        CHECK(far_du_next(str_from_c(BAD[i]), &pos, &s, &end) == -1);
+    }
+    // d/: a (10 bytes) and its hard link a2, sub/ (b, 20 bytes); m/ a mount point by the list, its
+    // file never looked at.
+    mkdirs(at("fdu/d/sub")), mkdirs(at("fdu/d/m"));
+    put(at("fdu/d/a"), "0123456789"), put(at("fdu/d/sub/b"), "01234567890123456789"), put(at("fdu/d/m/z"), "0123456");
+    CHECK(link(at("fdu/d/a"), at("fdu/d/a2")) == 0);
+    char mi[PATH_MAX], d[PATH_MAX], gone[PATH_MAX], text[2 * PATH_MAX];
+    snprintf(mi, sizeof mi, "%s", at("fdu/mountinfo")), snprintf(d, sizeof d, "%s", at("fdu/d")), snprintf(gone, sizeof gone, "%s", at("fdu/none"));
+    snprintf(text, sizeof text, "1 0 0:1 / / rw - ext4 /dev/x rw\n2 1 0:2 / %s rw - nfs4 h:/e rw\n", at("fdu/d/m"));
+    put(mi, text);
+    int lines;
+    // Quick: one line of sums (none came before FAR_DU_TICK_MS), then the end.
+    CHECK(FDU(mi, d) == 0 && fdu_read(&s, &lines) && lines == 2);
+    CHECK(s.dirs == 3 && s.files == 3 && s.bytes == 40 && !s.cut && s.linked_names == 2 && s.linked_files == 1 && s.once_bytes == 30);
+    // A root gone: the rest counted, cut.
+    CHECK(FDU(mi, gone, d) == 0 && fdu_read(&s, &lines) && s.cut && s.files == 3);
+    // Without a mount list: the mount point's file too.
+    CHECK(FDU(at("fdu/no-mountinfo"), d) == 0 && fdu_read(&s, &lines) && s.files == 4 && s.bytes == 47);
+    // Wrong calls: no root, a relative one.
+    CHECK(FDU(mi, "rel") == 2 && fdu_buf.len == 0 && fdu_run(mi, 0, NULL) == 2 && FDU(mi, d, "rel") == 2);
+}
+
 static void test_far_do(void)
 {
     arena_reset(&ta);
@@ -1535,7 +1610,7 @@ static void test_browse_ui(void)
     // folder); the rest move about. A kind added later must be put on one side or the other.
     static const UiActionKind NO[] = { UA_COPY, UA_CUT, UA_PASTE, UA_TRASH, UA_DELETE, UA_RENAME, UA_NEWFOLDER, UA_NEWFILE, UA_DUPLICATE,
                                        UA_MAKE_LINK, UA_FOLLOW, UA_TERMINAL, UA_NEW_WINDOW, UA_SEARCH, UA_CONTAINING, UA_OPEN_LINE, UA_OPEN_WITH,
-                                       UA_LAUNCH, UA_PROPS, UA_CHMOD, UA_ADD_BOOKMARK, UA_RESTORE, UA_EMPTY_TRASH, UA_BRANCH };
+                                       UA_LAUNCH, UA_PROPS, UA_CHMOD, UA_PROPS_COUNT, UA_ADD_BOOKMARK, UA_RESTORE, UA_EMPTY_TRASH, UA_BRANCH };
     int refused = 0;
     for (int k = 0; k < UA_KINDS; k++) {
         bool no = false;

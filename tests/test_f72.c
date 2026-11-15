@@ -33,6 +33,9 @@ static void test_du_walk(void)
     ticks = 0;
     CHECK(du_walk(&w, one, 1, &s));
     CHECK(s.dirs == 3 && s.files == 4 && s.bytes == 10 + 20 + 1 + 3 && !s.cut && ticks == 1);   // d, sub, deeper; a, b, la, lsub
+    w.every = 1, ticks = 0;   // (ofx-list --du's: a tick each entry, its own clock deciding; step 10 B4a)
+    CHECK(du_walk(&w, one, 1, &s) && ticks == 6 + 1);   // (a, sub, b, deeper, la, lsub; and the end's)
+    w.every = 0;
     const char *both[] = { d, f };
     CHECK(du_walk(&w, both, 2, &s) && s.dirs == 3 && s.files == 5 && s.bytes == 39);
     // A mount point below the root (by the mount list): counted as a folder, never looked at (a
@@ -242,6 +245,11 @@ static void test_props_keys(void)
     CHECK(a.kind == UA_CHMOD);
     u.prop_can = false;
     CHECK(props_keys(&u, 2, UK_ENTER, 0x100 + ' ').kind == UA_NONE && u.panel == UI_PANEL_PROPS);
+    // c counts a far folder when gui/ offers it (plan.md step 10 B4a), C too; else nothing.
+    CHECK(props_keys(&u, 1, 0x100 + 'c').kind == UA_NONE && u.panel == UI_PANEL_PROPS);
+    u.prop_count = true;
+    CHECK(props_keys(&u, 1, 0x100 + 'c').kind == UA_PROPS_COUNT && props_keys(&u, 1, 0x100 + 'C').kind == UA_PROPS_COUNT && u.panel == UI_PANEL_PROPS);
+    u.prop_count = false;
     // Every other key is the panel's: no terminal, no trash, no menu, no find.
     CHECK(props_keys(&u, 6, 0x100 + 't', UK_DELETE, UK_F10, UK_FIND, UK_TAB_NEW, UK_TERMINAL).kind == UA_NONE && u.panel == UI_PANEL_PROPS && !u.menu_on && !u.finding);
     // Esc closes it; so does Ctrl+I again.
@@ -291,6 +299,12 @@ static void test_props_keys(void)
     CHECK(ui_handle(&u, names, &in).kind == UA_NONE && u.prop_at == 2);
     in.prop_box = 9;
     CHECK(ui_handle(&u, names, &in).kind == UA_NONE && u.prop_at == 2);
+    // Its Count button (step 10 B4a): only when offered; the panel stays.
+    in = ui_input_none(), in.modal = UI_MODAL_COUNT;
+    CHECK(ui_handle(&u, names, &in).kind == UA_NONE && u.panel == UI_PANEL_PROPS);
+    u.prop_count = true;
+    CHECK(ui_handle(&u, names, &in).kind == UA_PROPS_COUNT && u.panel == UI_PANEL_PROPS);
+    u.prop_count = false;
     in = ui_input_none(), in.modal = UI_MODAL_OK;
     CHECK(ui_handle(&u, names, &in).kind == UA_NONE && u.panel != UI_PANEL_PROPS);
     in = ui_input_none(), in.prop_box = 1;   // the panel down: a box means nothing

@@ -976,7 +976,7 @@ MUTANTS += [
     (P, "    if (!spawn_capture(NULL, argv, buf, sizeof buf, timeout_ms, &late, &err) || late) return false;", "    if (!spawn_capture(NULL, argv, buf, sizeof buf, timeout_ms, &late, &err)) return false;"),
     (P, "    if (!at) return false;\n    at += strlen(key);", "    at += strlen(key);"),
     (P, "    if (n == 0 || n >= cap) return false;", "    if (n == 0) return false;"),
-    (PR, "        if (++w->seen % DU_TICK == 0 && w->tick) w->tick(w->ctx, s);", ""),
+    (PR, "        if (++w->seen % (w->every > 0 ? w->every : DU_TICK) == 0 && w->tick) w->tick(w->ctx, s);", ""),   # (retargeted, step 10 B4a)
     (PR, "        if (du_stopped(w)) {\n            go = false;\n            break;\n        }", ""),
     (PR, "        if (du_stopped(w)) return false;\n        struct stat st;", "        struct stat st;"),
     (PR, "        if (lstat(roots[i], &st) != 0) {\n            s->cut = true;", "        if (lstat(roots[i], &st) != 0) {"),
@@ -3114,4 +3114,18 @@ MUTANTS += [
     ('fs/farthumb.c', " || argv[5][0] != '/'", ""),
     ('fs/farthumb.c', " || argv[6][0] != '/') return 2;", ") return 2;"),
     ('fs/farthumb.c', ".make = true, .px", ".make = false, .px"),
+    # plan.md step 10 B4a: ofx-list --du.
+    ('fs/fardu.c', "if (line.len == 1 && line.p[0] == 'D') *end = true;", "if (line.p[0] == 'D') *end = true;"),
+    ('fs/fardu.c', "line.p[0] != 'S' || ", ""),
+    ('fs/fardu.c', " || v[3] > 1", ""),
+    ('fs/fardu.c', " || v[7] > 1", ""),
+    ('fs/fardu.c', "if (nl == b.len) return nl - st >= FAR_LINE_MAX ? -1 : 0;", "if (nl == b.len) return 0;"),
+    ('fs/fardu.c', "    *at = nl + 1;\n    return 1;", "    *at = nl;\n    return 1;"),
+    ('fs/fardu.c', "    if (now - d->said < FAR_DU_TICK_MS) return;\n", ""),
+    ('fs/fardu.c', "    if (argc < 1) return 2;\n", ""),
+    ('fs/fardu.c', "        if (argv[i][0] != '/') return 2;", "        if (false) return 2;"),
+    ('fs/fardu.c', "    far_du_say(o, &s);\n    fprintf(o, \"D\\n\");", "    fprintf(o, \"D\\n\");"),
+    ('fs/fardu.c', ".mounts = mounts_read(&mia, &mta, mi)", ".mounts = (Mounts){ 0 }"),
+    ('fs/fardu.c', ".inodes = inodes, ", ""),
+    ('fs/props.c', "if (++w->seen % (w->every > 0 ? w->every : DU_TICK) == 0", "if (++w->seen % DU_TICK == 0"),
 ]

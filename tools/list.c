@@ -7,6 +7,7 @@
 // ofx-list --git <status|branches|switch> <folder> [<branch>]: git there (step 10 B2, fs/fargit.c).
 // ofx-list --thumb <kind> <px> <mtime> <size> <src_max> <root> <path> [<exec>]: a far file's preview
 // made into the cache (step 10 B3, fs/farthumb.c).
+// ofx-list --du <root>...: the deep count of paths there (step 10 B4a, fs/fardu.c).
 // ofx-list --shares: the shares gvfs has mounted, as gvfs's FUSE folders show them (step 5,
 // fs/connect.c's gvfs_shares): ofx never reads those folders itself.
 #include "../base/base.c"
@@ -18,6 +19,8 @@
 static u8 mem[MiB(1)];   // one entry's name and link target at a time
 static char git_out[GIT_OUT_MAX];   // (--git status: git's output; touched only as it comes)
 static GitBranches git_br;          // (--git branches)
+static DuInode du_inodes[DU_INODES];   // (--du: the linked files seen, as the walk thread's)
+static char du_pts[KiB(64)];           // (--du: the mount points under the roots)
 static _Alignas(4096) u8 thumb_mem[MiB(192)];   // (--thumb: a decode's, as ofx's preview workers'; touched only as used)
 
 int main(int argc, char **argv)
@@ -37,11 +40,13 @@ int main(int argc, char **argv)
         arena_init(&a, "ofx-list --thumb", thumb_mem, sizeof thumb_mem);
         return far_thumb_serve(stdout, argc - 2, argv + 2, &a);
     }
+    const char *mi = getenv("OFX_TEST_MOUNTINFO");   // (the tests' mount list, as ofx's)
+    if (!mi || !mi[0]) mi = "/proc/self/mountinfo";
+    if (argc >= 2 && strcmp(argv[1], "--du") == 0) return far_du_serve(stdout, argc - 2, argv + 2, mi, du_inodes, du_pts, sizeof du_pts);
     if (argc == 2 && strcmp(argv[1], "--shares") == 0) {
         Arena a;
         arena_init(&a, "ofx-list", mem, sizeof mem);
-        const char *mi = getenv("OFX_TEST_MOUNTINFO");   // (the tests' mount list, as ofx's)
-        return gvfs_shares(stdout, &a, read_file(&a, mi && mi[0] ? mi : "/proc/self/mountinfo")) ? 0 : 1;
+        return gvfs_shares(stdout, &a, read_file(&a, mi)) ? 0 : 1;
     }
     bool hidden = argc == 3 && strcmp(argv[2], "--hidden") == 0;
     if (argc < 2 || argc > 3 || (argc == 3 && !hidden) || argv[1][0] != '/') return fprintf(stderr, "usage: ofx-list /folder [--hidden]\n"), 2;

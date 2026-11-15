@@ -257,13 +257,15 @@ static bool far_prog(const char *exe, Str name, char *prog, size_t cap, Err *err
 // deadline at once, as an action's; stopped, with far_hold's grace. keep: one stopped at ofx's quit is
 // let run (a git switch, as an in-process one is: BoxJob.outlive). *started, *stops counted. How it
 // ended: FCE_ANSWERED, FCE_NONE (it didn't start: no ofx-list), FCE_STOPPED, or FCE_LATE (past its
-// deadline).
+// deadline). quiet > 0 (the deep count, step 10 B4a): no deadline for the whole, but quiet ms without
+// output from it (FAR_CHILD_SLACK_MS more for its start) is late; stop then also takes its output so
+// far (buf, *len: it may consume lines, moving the rest down), else buf only fills.
 typedef enum { FC_GO, FC_STOP, FC_QUIT } FarChildStop;
 typedef enum { FCE_ANSWERED, FCE_NONE, FCE_STOPPED, FCE_LATE } FarChildEnd;
-enum { FAR_CHILD_SLACK_MS = 2000, FAR_CHILD_SLICE_MS = 100, FAR_CHILD_ARGS = 10 };
+enum { FAR_CHILD_SLACK_MS = 2000, FAR_CHILD_SLICE_MS = 100, FAR_CHILD_ARGS = 520 };   // (--du: up to WALK_ROOTS_MAX roots)
 
-static FarChildEnd far_child_run(const char *exe, const char *path, const char *const *args, char *buf, isize cap, isize *len, int ms,
-                          FarChildStop (*stop)(const void *), const void *arg, bool keep, atomic_int *started, atomic_int *stops)
+static FarChildEnd far_child_run(const char *exe, const char *path, const char *const *args, char *buf, isize cap, isize *len, int ms, int quiet,
+                          FarChildStop (*stop)(const void *, char *, isize *), const void *arg, bool keep, atomic_int *started, atomic_int *stops)
 {
     char prog[PATH_MAX];
     Err err;
@@ -277,16 +279,18 @@ static FarChildEnd far_child_run(const char *exe, const char *path, const char *
     Child c;
     if (!child_start(argv, false, false, &c, &err)) return FCE_NONE;
     atomic_fetch_add(started, 1);
-    i64 until = now_ms() + ms + FAR_CHILD_SLACK_MS;
+    i64 until = now_ms() + (quiet > 0 ? quiet : ms) + FAR_CHILD_SLACK_MS;
     bool ended = false;
     FarChildStop why = FC_GO;
     for (;;) {
         i64 slice = now_ms() + FAR_CHILD_SLICE_MS;
+        isize had = *len;
         if (child_read(&c, buf, (size_t)cap, len, slice < until ? slice : until)) {
             ended = true;
             break;
         }
-        why = stop(arg);
+        if (quiet > 0 && *len > had) until = now_ms() + quiet;   // (it got somewhere: quiet counts from here)
+        why = stop(arg, buf, len);
         if (why != FC_GO || now_ms() >= until) break;
     }
     close(c.out);

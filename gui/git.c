@@ -64,8 +64,9 @@ static struct {
 // switch).
 typedef struct { const u32 *gen; u32 want; } GitFarAsk;
 
-static FarChildStop git_far_stop(const void *arg)
+static FarChildStop git_far_stop(const void *arg, char *buf, isize *len)
 {
+    (void)buf, (void)len;
     const GitFarAsk *k = arg;
     pthread_mutex_lock(&git.mu);
     FarChildStop why = git.quit ? FC_QUIT : k->gen && *k->gen != k->want ? FC_STOP : FC_GO;
@@ -81,7 +82,7 @@ static bool git_far_run(const char *op, const char *dir, const char *name, char 
 {
     const char *args[] = { "--git", op, dir, name, NULL };
     GitFarAsk k = { gen, want };
-    return far_child_run(app.exe, dir, args, buf, cap, len, ms, git_far_stop, &k, !gen, &git.far_runs[op[0] == 's' ? (op[1] == 't' ? 0 : 2) : 1], &git.far_stops) == FCE_ANSWERED;
+    return far_child_run(app.exe, dir, args, buf, cap, len, ms, 0, git_far_stop, &k, !gen, &git.far_runs[op[0] == 's' ? (op[1] == 't' ? 0 : 2) : 1], &git.far_stops) == FCE_ANSWERED;
 }
 
 // The branches asked for, run with git.mu held as it is taken (and held again as it returns): none

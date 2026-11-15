@@ -237,6 +237,7 @@ typedef enum {
                     // asks first (quit_asking), its jobs running or waiting
     UA_PROPS,       // the Properties panel opened (Ui.props): gui/ reads what it shows (F7.2)
     UA_CHMOD,       // index: the grid's place (0..8) whose permission bit flips
+    UA_PROPS_COUNT, // Properties' Count: the deep count of a far drive's folder started (plan.md step 10 B4a)
     UA_OPEN_WITH,   // the Open With panel opened (Ui.ow): gui/ lists the apps (F7.3)
     UA_LAUNCH,      // index: the app (its place in gui/'s list) to open the files with; all: made the
                     // type's default first (F7.3.1)
@@ -294,7 +295,7 @@ enum { UI_ANS_SKIP = 1, UI_ANS_REPLACE = 2, UI_ANS_KEEP = 3, UI_ANS_CANCEL = 4 }
 // The modal panels' buttons (F5.1): the delete question's, then the clash question's (the answers
 // above, and the "same for the rest" box). The cancel, quit, Empty Trash, Bring back (F11) and
 // Clear Previews (F12) questions use YES and NO, the queue-full note OK; the panels' Close is NO, Open With's Open YES.
-enum { UI_MODAL_YES = 1, UI_MODAL_NO, UI_MODAL_SKIP, UI_MODAL_REPLACE, UI_MODAL_KEEP, UI_MODAL_CANCEL, UI_MODAL_ALL, UI_MODAL_OK, UI_MODAL_GUEST };
+enum { UI_MODAL_YES = 1, UI_MODAL_NO, UI_MODAL_SKIP, UI_MODAL_REPLACE, UI_MODAL_KEEP, UI_MODAL_CANCEL, UI_MODAL_ALL, UI_MODAL_OK, UI_MODAL_GUEST, UI_MODAL_COUNT };
 // Connect's question's fields (F16 step 4), in their order.
 enum { UI_LOGIN_USER, UI_LOGIN_DOMAIN, UI_LOGIN_PASS, UI_LOGIN_FIELDS };
 
@@ -895,9 +896,10 @@ typedef struct {
     UiList keys_list;
     UiMatcher keys_m;
     // The Properties panel (F7.2, UI_PANEL_PROPS): its grid's place with the focus (0..8: owner
-    // read, write, execute, then group's, others'), and whether gui/ lets its permissions change.
+    // read, write, execute, then group's, others'), whether gui/ lets its permissions change, and
+    // whether its Count may start (a far drive's folder not yet counted: plan.md step 10 B4a).
     int    prop_at;
-    bool   prop_can;
+    bool   prop_can, prop_count;
     // Open With (F7.3, UI_PANEL_OW): its picker; the toggles; the apps the filter shows (their places
     // in gui/'s list).
     UiPick ow;
@@ -962,7 +964,7 @@ static bool ui_view_allows(UiView v, UiActionKind k)
         switch (k) {
         case UA_COPY: case UA_CUT: case UA_PASTE: case UA_TRASH: case UA_DELETE: case UA_RENAME: case UA_NEWFOLDER: case UA_NEWFILE:
         case UA_DUPLICATE: case UA_MAKE_LINK: case UA_FOLLOW: case UA_TERMINAL: case UA_NEW_WINDOW: case UA_SEARCH: case UA_CONTAINING:
-        case UA_OPEN_LINE: case UA_OPEN_WITH: case UA_LAUNCH: case UA_PROPS: case UA_CHMOD: case UA_ADD_BOOKMARK: case UA_RESTORE:
+        case UA_OPEN_LINE: case UA_OPEN_WITH: case UA_LAUNCH: case UA_PROPS: case UA_CHMOD: case UA_PROPS_COUNT: case UA_ADD_BOOKMARK: case UA_RESTORE:
         case UA_EMPTY_TRASH: case UA_BRANCH: case UA_KINDS: return false;
         // (what moves about, the tabs, the window, the sidebar, the menus' own, the jobs, the login)
         case UA_NONE: case UA_OPEN: case UA_PARENT: case UA_HOMEDIR: case UA_BACK: case UA_FORWARD: case UA_HIDDEN: case UA_SORT:

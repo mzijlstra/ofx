@@ -15,12 +15,13 @@ static UiAction ui_props_open(Ui *u, int which)
 
 // A key while the Properties panel is up; it takes every key (a panel). Arrows and h, j, k, l move
 // the focus in the 3 by 3 grid (stopping at its edges), Space or Enter flips that permission when
-// gui/ allows it, Esc or Ctrl+I closes the panel.
+// gui/ allows it, c counts a far folder when gui/ offers it (its Count), Esc or Ctrl+I closes the panel.
 static UiAction ui_props_event(Ui *u, UiEvent e)
 {
     e = ui_vi_key(e);
     if (e.key == UK_NONE && e.ch == ' ') e.key = UK_ENTER;
     if (e.cmd == UK_PROPERTIES) return ui_panel_close(u, UI_PANEL_PROPS), UI_NONE;
+    if (e.key == UK_NONE && (e.ch == 'c' || e.ch == 'C')) return u->prop_count ? (UiAction){ UA_PROPS_COUNT, 0, false } : UI_NONE;
     int row = u->prop_at / 3, col = u->prop_at % 3;
     switch (ui_unshift(e.key)) {
     case UK_LEFT: if (col > 0) u->prop_at--; break;

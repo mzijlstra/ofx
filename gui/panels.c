@@ -23,7 +23,7 @@ static JobRec *job_by_id(int id)
 static const char *const MODAL_IDS[] = {
     [UI_MODAL_YES] = "modal-yes",       [UI_MODAL_NO] = "modal-no",         [UI_MODAL_SKIP] = "modal-skip", [UI_MODAL_REPLACE] = "modal-replace",
     [UI_MODAL_KEEP] = "modal-keep",     [UI_MODAL_CANCEL] = "modal-cancel", [UI_MODAL_ALL] = "modal-all",   [UI_MODAL_OK] = "modal-ok",
-    [UI_MODAL_GUEST] = "modal-guest",
+    [UI_MODAL_GUEST] = "modal-guest",   [UI_MODAL_COUNT] = "modal-count",
 };
 
 // A panel's box, w wide, its rows gap apart: floating over the window's centre, the theme's light
@@ -207,6 +207,8 @@ typedef struct {
     u32         type_gen;                    // gio's answer asked for it (gtype_ask's number; 0 none)
     DuSum       sum;
     bool        done;
+    bool        late;       // a far count stopped: its drive went quiet (FAR_DU_QUIET_MS), sum what came
+    bool        far_dir;    // on a far drive with a folder among them: counted only on Count (step 10 B4a)
 } Props;
 
 static Props props;
@@ -347,23 +349,44 @@ static void props_open(const char *path)
     else ui_tilde(props.where, sizeof props.where, n == 1 ? d : here_dir(), getenv("HOME"));
     snprintf(props.drive, sizeof props.drive, "%s", props_drive(props_path[0]));
     if (n == 1) props_read();
-    // Counted all the way down, but not on a network drive (its reads can hang, F6.4): the folder
-    // shown's drive for its entries, the path's own for a folder asked by its menu (a sidebar share
-    // or a bookmark into one, with a local folder shown, walked the share: the F16 code-health
-    // review).
+    // Counted all the way down at once on a local drive; on a network drive (its reads can hang,
+    // F6.4) only on Count, by ofx-list --du (plan.md step 10 B4a: Michael's pick). The folder shown's
+    // drive for its entries, the path's own for a folder asked by its menu (a sidebar share or a
+    // bookmark into one, with a local folder shown, walked the share: the F16 code-health review).
     props.local = here ? !far_dir(props_path[0]) : app.here_local;
     // On a network drive, whether a folder is among them: by the listing's kinds, never looked at
     // (F16 step 3b). A path asked (a folder's menu) or the folder shown, empty, is one.
     bool any_dir = !props.local && (here || app.list.n == 0);
     for (isize j = 0; !props.local && j < app.list.n; j++)
         if (app.ui.marked ? app.ui.mark[j] : j == app.ui.list.sel) any_dir |= kind_is_dir(app.list.e[j].kind);
-    props.walking = props.local;
+    props.walking = props.local, props.late = false, props.far_dir = !props.local && any_dir;
+    app.ui.prop_count = props.far_dir;
     if (props.local) walk_ask(props_path, n);
     else if (!any_dir) {   // files on a network drive: the listing's sizes
         for (isize i = 0; i < app.list.n; i++)
             if (app.ui.marked ? app.ui.mark[i] : i == app.ui.list.sel) props.sum.files++, props.sum.bytes += app.list.e[i].size;
         props.done = true;
     }
+}
+
+// The far drive the panel's paths are on, by its name (a share's label, else its mount point's).
+static Str props_far_who(void)
+{
+    char drive[PATH_MAX];
+    return far_who(far_drive_of(props_path[0], drive, sizeof drive) ? drive : props_path[0]);
+}
+
+// Count (UA_PROPS_COUNT): a far drive's folder counted by ofx-list --du, the sums growing as on a
+// local drive; refused while its drive isn't answering.
+static void props_count(void)
+{
+    if (!props.far_dir || (props.walking && !props.done) || props.n < 1) return;
+    if (far_stuck(props_path[0])) {
+        set_status(true, "%.*s isn't answering: not counted", STR_ARG(props_far_who()));
+        return;
+    }
+    props.sum = (DuSum){ 0 }, props.done = props.late = false, props.walking = true, app.ui.prop_count = false;
+    walk_ask_on(props_path, props.n, true);
 }
 
 static mode_t props_chmod_perms;   // what a far change asked for (props_chmod_far_then)
@@ -437,10 +460,13 @@ static const char *props_counts(bool less_root)
     ui_size(sz, sizeof sz, props.sum.bytes);
     props_digits(b, sizeof b, props.sum.bytes);
     i64 dirs = props.sum.dirs - (less_root && props.sum.dirs > 0);
-    if (!props.local && !props.done) return "not counted on a network drive";
+    if (!props.local && !props.done && !props.walking) return "not counted on a network drive";
+    const char *more = !props.done ? " \xE2\x80\xA6 counting"
+                     : props.late  ? arena_sprintf(&frame, ", stopped: %.*s isn't answering", STR_ARG(props_far_who()))
+                                   : "";
     return arena_sprintf(&frame, "%lld %s, %lld %s, %s (%s bytes)%s%s", (long long)dirs, dirs == 1 ? "folder" : "folders",
-                         (long long)props.sum.files, props.sum.files == 1 ? "file" : "files", sz, b,
-                         props.done ? "" : " \xE2\x80\xA6 counting", props.sum.cut || props.cut ? " (some unreadable)" : "");
+                         (long long)props.sum.files, props.sum.files == 1 ? "file" : "files", sz, b, more,
+                         (props.sum.cut || props.cut) && !props.late ? " (some unreadable)" : "");
 }
 
 // The hard links among the sums, when there are any (Michael, 2026-10-26): "5 names of 2 files;
@@ -546,7 +572,8 @@ static void layout_props_panel(void)
             }
         }
         CLAY_AUTO_ID({ .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIT(0) }, .padding = { 0, 0, 10, 0 },
-                                   .childAlignment = { .x = CLAY_ALIGN_X_RIGHT } } }) {
+                                   .childAlignment = { .x = CLAY_ALIGN_X_RIGHT }, .childGap = 10 } }) {
+            if (app.ui.prop_count) modal_button(UI_MODAL_COUNT, "Count", false, false);
             modal_button(UI_MODAL_OK, "Close", true, false);
         }
     }

@@ -262,6 +262,7 @@ static bool ui_handle_pointer(Ui *u, UiNames names, const UiInput *in, UiOnTop o
         u->prop_at = in->prop_box;
         return *out = u->prop_can ? (UiAction){ UA_CHMOD, in->prop_box, false } : UI_NONE, true;
     }
+    if (on == UI_ON_PROPS && in->modal == UI_MODAL_COUNT) return *out = u->prop_count ? (UiAction){ UA_PROPS_COUNT, 0, false } : UI_NONE, true;
     if (on == UI_ON_PROPS && in->modal == UI_MODAL_OK) return ui_panel_close(u, UI_PANEL_PROPS), *out = UI_NONE, true;
     if (!prompt && in->job_x >= 0 && in->job_x < in->job_n) {
         u->cancel_asking = true, u->cancel_id = in->job_id[in->job_x];

@@ -144,8 +144,9 @@ static int thumb_pick(int w)
 }
 
 // A far child's stop: ofx's quit, or a reset since its ask (arg: the ask's gen).
-static FarChildStop thumb_far_stop(const void *arg)
+static FarChildStop thumb_far_stop(const void *arg, char *buf, isize *len)
 {
+    (void)buf, (void)len;
     pthread_mutex_lock(&thumbs.mu);
     FarChildStop why = thumbs.quit ? FC_QUIT : thumbs.gen != *(const u32 *)arg ? FC_STOP : FC_GO;
     pthread_mutex_unlock(&thumbs.mu);
@@ -172,7 +173,7 @@ static ThumbGot thumb_far(int w, const ThumbReq *r, ThumbAsk *q, Arena *a, Img *
     char buf[8];
     isize len;
     int ms = r->kind == TK_EXEC ? thumb_run_ms : thumb_run_ms < THUMB_FAR_DECODE_MS ? thumb_run_ms : THUMB_FAR_DECODE_MS;
-    FarChildEnd end = far_child_run(thumbs.exe, r->path, args, buf, sizeof buf, &len, ms, thumb_far_stop, &r->gen, false, &thumbs.far_runs, &thumbs.far_stops);
+    FarChildEnd end = far_child_run(thumbs.exe, r->path, args, buf, sizeof buf, &len, ms, 0, thumb_far_stop, &r->gen, false, &thumbs.far_runs, &thumbs.far_stops);
     pthread_mutex_lock(&thumbs.mu);
     thumbs.far_now[w][0] = 0;
     if (end == FCE_LATE) snprintf(thumbs.far_late, sizeof thumbs.far_late, "%s", r->drive), thumbs.far_late_at = now_ms();

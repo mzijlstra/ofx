@@ -803,6 +803,7 @@ static void close_others(bool quit);
 static void props_open(const char *path);
 static void folder_do(UiMenuItem it);
 static void props_chmod(int k);
+static void props_count(void);
 
 // Whether any of the undo's paths is on a far drive: then all of it is done by ofx-list (F16 step 3b).
 static bool undo_far(void)
@@ -1426,6 +1427,7 @@ static void act(UiAction a)
     case UA_CLOSE_ALL: close_others(a.all); break;
     case UA_PROPS: props_open(a.index == UI_PROPS_HERE ? app.cwd : a.index == UI_PROPS_CTX ? app.ctx_path : NULL); break;   // (F8)
     case UA_CHMOD: props_chmod((int)a.index); break;
+    case UA_PROPS_COUNT: props_count(); break;
     case UA_OPEN_WITH: ow_open(); break;
     case UA_LAUNCH: ow_launch(a.index, a.all); break;
     case UA_PASTE: {   // all: into the folder entry index (F8)

@@ -540,6 +540,8 @@ static void script_state(char *out, size_t cap)
     int footerin = fd.found && fd.boundingBox.y + fd.boundingBox.height <= (float)GetScreenHeight() + 0.5f;
     char propname[NAME_MAX + 1];   // the Properties panel's name, spaces as '_'
     state_word(propname, sizeof propname, str_from_c(props.name));
+    char propsaid[512];   // its Contents line as drawn (spaces '_'; "-" with the panel closed)
+    state_word(propsaid, sizeof propsaid, str_from_c(app.ui.panel == UI_PANEL_PROPS ? props_counts(props.n == 1) : "-"));
     char proptypename[128];   // its type in words, spaces as '_'
     state_word(proptypename, sizeof proptypename, str_from_c(props.type_name));
     // Open With (F7.3): its field's text (spaces '_'), the app under the cursor (its desktop id),
@@ -797,7 +799,12 @@ static void script_state(char *out, size_t cap)
     sw(out, cap, &len, "propdirs=%lld ", (long long)props.sum.dirs);
     sw(out, cap, &len, "propbytes=%lld ", (long long)props.sum.bytes);
     sw(out, cap, &len, "propdone=%d ", props.done);
-    sw(out, cap, &len, "propwalk=%d ", props.walking);   // (the walk thread asked: never on a far drive)
+    sw(out, cap, &len, "propwalk=%d ", props.walking);   // (the walk thread asked: on a far drive only on Count, step 10 B4a)
+    sw(out, cap, &len, "propcount=%d ", app.ui.prop_count);
+    sw(out, cap, &len, "propsaid=%s ", propsaid);
+    sw(out, cap, &len, "proplate=%d ", props.late);
+    sw(out, cap, &len, "propfar=%d ", atomic_load(&walk.far_runs));
+    sw(out, cap, &len, "propfarstops=%d ", atomic_load(&walk.far_stops));
     sw(out, cap, &len, "propcut=%d ", props.sum.cut || props.cut);
     sw(out, cap, &len, "proplinks=%lld,%lld,%lld,%d ", (long long)props.sum.linked_names, (long long)props.sum.linked_files, (long long)props.sum.once_bytes, props.sum.once_over);
     sw(out, cap, &len, "propnlink=%llu ", props.have ? (unsigned long long)props.st.st_nlink : 0ull);

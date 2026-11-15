@@ -30,6 +30,7 @@ typedef struct {
     u32                mine;
     void             (*tick)(void *ctx, const DuSum *s);   // the sums so far, every DU_TICK entries
     void              *ctx;
+    isize              every;  // entries between ticks (0: DU_TICK; ofx-list --du's 1, its own clock deciding)
     DuInode           *inodes; // DU_INODES slots, cleared by du_walk; NULL: links aren't told apart
     dev_t              dev;    // the drive the walk started on: it doesn't go onto others
     isize              seen;
@@ -117,7 +118,7 @@ static bool du_dir(DuWalk *w, int fd, DuSum *s, int depth)
         } else {
             du_file(w, &st, s);
         }
-        if (++w->seen % DU_TICK == 0 && w->tick) w->tick(w->ctx, s);
+        if (++w->seen % (w->every > 0 ? w->every : DU_TICK) == 0 && w->tick) w->tick(w->ctx, s);
     }
     closedir(d);
     return go;
@@ -143,8 +144,8 @@ static bool du_walk(DuWalk *w, const char *const *roots, isize n, DuSum *s)
         s->dirs++;
         w->dev = st.st_dev;
         // The root by its real path, as the mount list names folders (a root reached through a
-        // local link, ~/proj to /srv/proj, missed /srv/proj/nas: the step A review). It is local:
-        // Properties walks no far path.
+        // local link, ~/proj to /srv/proj, missed /srv/proj/nas: the step A review). In ofx it is
+        // local (a far one is walked by ofx-list --du, plan.md step 10 B4a).
         if (!realpath(roots[i], w->path)) snprintf(w->path, sizeof w->path, "%s", roots[i]);
         w->pts_len = 0;
         for (isize j = 0; w->pts && j < w->mounts.n; j++) {
