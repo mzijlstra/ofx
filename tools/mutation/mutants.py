@@ -976,7 +976,7 @@ MUTANTS += [
     (P, "    if (!spawn_capture(NULL, argv, buf, sizeof buf, timeout_ms, &late, &err) || late) return false;", "    if (!spawn_capture(NULL, argv, buf, sizeof buf, timeout_ms, &late, &err)) return false;"),
     (P, "    if (!at) return false;\n    at += strlen(key);", "    at += strlen(key);"),
     (P, "    if (n == 0 || n >= cap) return false;", "    if (n == 0) return false;"),
-    (PR, "        if (++w->seen % (w->every > 0 ? w->every : DU_TICK) == 0 && w->tick) w->tick(w->ctx, s);", ""),   # (retargeted, step 10 B4a)
+    (PR, "        if (++w->seen % (w->every > 0 ? w->every : DU_TICK) == 0 && w->tick) w->tick(w->ctx, s);\n", ""),   # (retargeted, step 10 B4a)
     (PR, "        if (du_stopped(w)) {\n            go = false;\n            break;\n        }", ""),
     (PR, "        if (du_stopped(w)) return false;\n        struct stat st;", "        struct stat st;"),
     (PR, "        if (lstat(roots[i], &st) != 0) {\n            s->cut = true;", "        if (lstat(roots[i], &st) != 0) {"),

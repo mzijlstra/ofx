@@ -97,6 +97,9 @@ static bool du_dir(DuWalk *w, int fd, DuSum *s, int depth)
             go = false;
             break;
         }
+        // (every entry, before any of its continues: a run of stats that fail slowly still ticks, and
+        // ofx-list --du still writes; the step 10 B4a review)
+        if (++w->seen % (w->every > 0 ? w->every : DU_TICK) == 0 && w->tick) w->tick(w->ctx, s);
         if (w->pts_len && du_mount_point(w, e->d_name)) {   // another drive mounted here: counted, not looked at
             s->dirs++;
             continue;
@@ -118,7 +121,6 @@ static bool du_dir(DuWalk *w, int fd, DuSum *s, int depth)
         } else {
             du_file(w, &st, s);
         }
-        if (++w->seen % (w->every > 0 ? w->every : DU_TICK) == 0 && w->tick) w->tick(w->ctx, s);
     }
     closedir(d);
     return go;

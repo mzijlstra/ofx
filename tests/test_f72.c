@@ -52,6 +52,9 @@ static void test_du_walk(void)
     char mroot[PATH_MAX];
     snprintf(mroot, sizeof mroot, "%s", m[0]), m[0] = mroot;
     CHECK(du_walk(&w, m, 1, &s) && s.dirs == 3 && s.files == 0 && !s.cut);   // m, x, y; not z
+    w.every = 1, ticks = 0;   // (the mount point ticks too: every entry does, step 10 B4a review)
+    CHECK(du_walk(&w, m, 1, &s) && ticks == 2 + 1);
+    w.every = 0;
     CHECK(w.pts_len == (isize)strlen(at("f72du/m/x/y")) + 1 && strcmp(w.pts, at("f72du/m/x/y")) == 0);   // (d/sub isn't below m)
     // Reached through a local link (the step A review: ~/proj to /srv/proj): the root by its real
     // path, as the mount list names it.
@@ -71,6 +74,10 @@ static void test_du_walk(void)
     CHECK(du_walk(&w, gone, 2, &s) && s.cut && s.files == 1 && s.bytes == 5);
     CHECK(chmod(at("f72du/d/sub"), 0) == 0);
     CHECK(du_walk(&w, one, 1, &s) && s.cut && s.dirs == 2 && s.files == 3);
+    CHECK(chmod(at("f72du/d/sub"), 0444) == 0);   // (listed, but its entries' stats fail: each still ticks)
+    w.every = 1, ticks = 0;
+    CHECK(du_walk(&w, one, 1, &s) && s.cut && ticks == 6 + 1);
+    w.every = 0;
     CHECK(chmod(at("f72du/d/sub"), 0755) == 0);
     // Stopped: another generation wanted.
     gen = 8;

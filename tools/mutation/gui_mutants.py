@@ -218,7 +218,7 @@ MUTANTS = [
     # walk_tick's sums (the final ones are the same; progress can't be timed in a script); `n > 0`
     # in walk_ask (an empty walk ends at once).
     ('gui/panels.c', '    app.ui.prop_count = props.far_dir;\n    if (props.local) walk_ask(props_path, n);', '    app.ui.prop_count = props.far_dir;\n    if (false) {}', 'f72'),   # (retargeted, step 10 B4a)
-    (G, '    if (props.walking && walk_take_late(&props.sum, &props.done, &props.late)) dirty = true, app.ui.prop_count |= props.late;', '', 'f72'),   # (retargeted, step 10 B4a)
+    (G, '    if (props.walking && walk_take_late(&props.sum, &props.done, &props.late, &props.none)) dirty = true, app.ui.prop_count |= props.late || props.none;', '', 'f72'),   # (retargeted, step 10 B4a)
     ('gui/panels.c', '    mode_t old, perms = (props.st.st_mode & 0777) ^ perm_bit(k);', '    mode_t old, perms = (props.st.st_mode & 0777) | perm_bit(k);', 'f72'),
     ('gui/panels.c', '    if (gen == undo_gen) undo_start(UNDO_CHMOD), undo_add(&undo, NULL, props_path[0], was);\n', '', 'f72'),   # (retargeted, step 10A review)
     ('gui/panels.c', '    snprintf(was, sizeof was, "%o %llu %llu", (unsigned)old,', '    snprintf(was, sizeof was, "%u %llu %llu", (unsigned)old,', 'f72'),
@@ -1341,8 +1341,10 @@ MUTANTS = [
     ('gui/walk.c', '    if (got) walk_tick((void *)(uintptr_t)gen, &s);', '', 'f16'),   # (step 10 B4a: the sums as they come)
     ('gui/walk.c', '    FarChildStop why = walk.quit ? FC_QUIT : atomic_load(&walk.gen) != gen ? FC_STOP : FC_GO;', '    FarChildStop why = walk.quit ? FC_QUIT : FC_GO;', 'f16'),   # (step 10 B4a: the panel closed kills it)
     ('gui/walk.c', '        if (end != FCE_ANSWERED || !walk_far_end) walk.sum.cut = true;', '        if (end != FCE_ANSWERED) walk.sum.cut = true;', 'f16'),   # (step 10 B4a: died without its D, or a wrong line)
-    ('gui/walk.c', ' walk.late = end == FCE_LATE;', ' walk.late = false;', 'f16'),   # (step 10 B4a)
-    ('gui/main.c', ' dirty = true, app.ui.prop_count |= props.late;', ' dirty = true;', 'f16'),   # (step 10 B4a: Count again once stopped)
+    ('gui/walk.c', ' walk.late = end == FCE_LATE,', ' walk.late = false,', 'f16'),   # (step 10 B4a)
+    ('gui/walk.c', ' walk.none = end == FCE_NONE;', ' walk.none = false;', 'f16'),   # (step 10 B4a review: no ofx-list said so)
+    ('gui/main.c', 'app.ui.prop_count |= props.late || props.none;', 'app.ui.prop_count |= props.late;', 'f16'),   # (step 10 B4a review)
+    ('gui/main.c', ' dirty = true, app.ui.prop_count |= props.late || props.none;', ' dirty = true;', 'f16'),   # (step 10 B4a: Count again once stopped)
     ('gui/panels.c', '    app.ui.prop_count = props.far_dir;\n', '', 'f16'),   # (step 10 B4a: Count offered)
     ('gui/panels.c', 'props.walking = true, app.ui.prop_count = false;', 'props.walking = true;', 'f16'),   # (step 10 B4a)
     ('gui/panels.c', '    if (!props.local && !props.done && !props.walking) return "not counted on a network drive";', '    if (!props.local && !props.done) return "not counted on a network drive";', 'f16'),   # (step 10 B4a: counting shown)

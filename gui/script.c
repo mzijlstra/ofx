@@ -803,6 +803,7 @@ static void script_state(char *out, size_t cap)
     sw(out, cap, &len, "propcount=%d ", app.ui.prop_count);
     sw(out, cap, &len, "propsaid=%s ", propsaid);
     sw(out, cap, &len, "proplate=%d ", props.late);
+    sw(out, cap, &len, "propnone=%d ", props.none);
     sw(out, cap, &len, "propfar=%d ", atomic_load(&walk.far_runs));
     sw(out, cap, &len, "propfarstops=%d ", atomic_load(&walk.far_stops));
     sw(out, cap, &len, "propcut=%d ", props.sum.cut || props.cut);

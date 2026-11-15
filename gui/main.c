@@ -872,7 +872,7 @@ static bool poll_workers(void)
     if (eject_take()) dirty = true;
     if (connect_take()) dirty = true;
     if (atomic_exchange(&gvfsw.held_moved, false)) dirty = true;   // (a share lister held or let go: F16 step 5)
-    if (props.walking && walk_take_late(&props.sum, &props.done, &props.late)) dirty = true, app.ui.prop_count |= props.late;   // (stopped: Count again)
+    if (props.walking && walk_take_late(&props.sum, &props.done, &props.late, &props.none)) dirty = true, app.ui.prop_count |= props.late || props.none;   // (stopped, or not started: Count again)
     if (props.walking && app.ui.panel != UI_PANEL_PROPS) walk_ask(NULL, 0), props.walking = false;   // the panel closed: the count stops
     if (clear_poll()) dirty = true;
     if (atomic_exchange(&watch.git_ready, false) && app.ui.view == UI_VIEW_FOLDER) git_ask_soon();   // (its index or HEAD changed: F12)

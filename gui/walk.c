@@ -22,6 +22,7 @@ static struct {
     u32             sum_gen;
     bool            done, fresh;   // the walk for sum_gen ended; sums came since walk_take
     bool            late;     // a far walk's child went quiet FAR_DU_QUIET_MS: killed, its drive held (sum: so far)
+    bool            none;     // a far walk's child didn't start (no ofx-list): nothing counted
     const char     *exe;      // this ofx (ofx-list beside it)
     atomic_int      far_runs, far_stops;   // far children started; killed (stopped or quiet)
 } walk = { .mu = PTHREAD_MUTEX_INITIALIZER, .cv = PTHREAD_COND_INITIALIZER };
@@ -89,8 +90,8 @@ static bool walk_far(u32 gen, const char *const *roots, isize n)
     walk_far_took(gen, walk_far_buf, &len);   // (what came with its end)
     pthread_mutex_lock(&walk.mu);
     if (gen == atomic_load(&walk.gen)) {
-        if (end != FCE_ANSWERED || !walk_far_end) walk.sum.cut = true;   // (no ofx-list, a child that died, a wrong line: nothing after it read, its D neither)
-        walk.sum_gen = gen, walk.done = walk.fresh = true, walk.late = end == FCE_LATE;
+        if (end != FCE_ANSWERED || !walk_far_end) walk.sum.cut = true;   // (a child that died, a wrong line: nothing after it read, its D neither)
+        walk.sum_gen = gen, walk.done = walk.fresh = true, walk.late = end == FCE_LATE, walk.none = end == FCE_NONE;
     }
     pthread_mutex_unlock(&walk.mu);
     return true;
@@ -146,7 +147,7 @@ static void walk_ask_on(char *const *roots, isize n, bool on_far)
 {
     pthread_mutex_lock(&walk.mu);
     atomic_fetch_add(&walk.gen, 1);
-    walk.sum = (DuSum){ 0 }, walk.done = walk.late = false, walk.fresh = true, walk.far = on_far;
+    walk.sum = (DuSum){ 0 }, walk.done = walk.late = walk.none = false, walk.fresh = true, walk.far = on_far;
     walk.nreq = n < WALK_ROOTS_MAX ? n : WALK_ROOTS_MAX;
     for (isize i = 0; i < walk.nreq; i++) snprintf(walk.req[i], sizeof walk.req[i], "%s", roots[i]);
     walk.asked = n > 0 && walk.started;
@@ -159,14 +160,15 @@ static void walk_ask(char *const *roots, isize n)
     walk_ask_on(roots, n, false);
 }
 
-// The sums so far and whether the walk ended; true when they changed since the last take. *late (may
-// be NULL): a far walk's child went quiet, the sums are what came before.
-static bool walk_take_late(DuSum *s, bool *done, bool *late)
+// The sums so far and whether the walk ended; true when they changed since the last take. *late and
+// *none (NULL, or both given): a far walk's child went quiet, the sums are what came before; it didn't
+// start.
+static bool walk_take_late(DuSum *s, bool *done, bool *late, bool *none)
 {
     pthread_mutex_lock(&walk.mu);
     bool came = walk.fresh;
     *s = walk.sum, *done = walk.done && walk.sum_gen == atomic_load(&walk.gen);
-    if (late) *late = *done && walk.late;
+    if (late) *late = *done && walk.late, *none = *done && walk.none;
     walk.fresh = false;
     pthread_mutex_unlock(&walk.mu);
     return came;
@@ -174,7 +176,7 @@ static bool walk_take_late(DuSum *s, bool *done, bool *late)
 
 static bool walk_take(DuSum *s, bool *done)
 {
-    return walk_take_late(s, done, NULL);
+    return walk_take_late(s, done, NULL, NULL);
 }
 
 // At quit, as count_quit and count_join: told to stop, joined by until, else left to the

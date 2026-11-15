@@ -208,6 +208,7 @@ typedef struct {
     DuSum       sum;
     bool        done;
     bool        late;       // a far count stopped: its drive went quiet (FAR_DU_QUIET_MS), sum what came
+    bool        none;       // a far count that didn't start (no ofx-list)
     bool        far_dir;    // on a far drive with a folder among them: counted only on Count (step 10 B4a)
 } Props;
 
@@ -359,7 +360,7 @@ static void props_open(const char *path)
     bool any_dir = !props.local && (here || app.list.n == 0);
     for (isize j = 0; !props.local && j < app.list.n; j++)
         if (app.ui.marked ? app.ui.mark[j] : j == app.ui.list.sel) any_dir |= kind_is_dir(app.list.e[j].kind);
-    props.walking = props.local, props.late = false, props.far_dir = !props.local && any_dir;
+    props.walking = props.local, props.late = props.none = false, props.far_dir = !props.local && any_dir;
     app.ui.prop_count = props.far_dir;
     if (props.local) walk_ask(props_path, n);
     else if (!any_dir) {   // files on a network drive: the listing's sizes
@@ -385,7 +386,7 @@ static void props_count(void)
         set_status(true, "%.*s isn't answering: not counted", STR_ARG(props_far_who()));
         return;
     }
-    props.sum = (DuSum){ 0 }, props.done = props.late = false, props.walking = true, app.ui.prop_count = false;
+    props.sum = (DuSum){ 0 }, props.done = props.late = props.none = false, props.walking = true, app.ui.prop_count = false;
     walk_ask_on(props_path, props.n, true);
 }
 
@@ -461,6 +462,7 @@ static const char *props_counts(bool less_root)
     props_digits(b, sizeof b, props.sum.bytes);
     i64 dirs = props.sum.dirs - (less_root && props.sum.dirs > 0);
     if (!props.local && !props.done && !props.walking) return "not counted on a network drive";
+    if (props.none) return "not counted: ofx-list didn't start";   // (the step 10 B4a review: not a count of zero)
     const char *more = !props.done ? " \xE2\x80\xA6 counting"
                      : props.late  ? arena_sprintf(&frame, ", stopped: %.*s isn't answering", STR_ARG(props_far_who()))
                                    : "";

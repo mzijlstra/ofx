@@ -64,6 +64,16 @@ char c
 wait-for 5000 propdone=1 propfiles=3 propcut=1 proplate=0 propfar=7
 key esc
 sh cp "$OFX_ROOT/fakes/ofx-list.real" "$OFX_ROOT/fakes/real" && mv "$OFX_ROOT/fakes/real" "$OFX_ROOT/fakes/ofx-list"
+# No ofx-list to run (the step 10 B4a review): said so, not a count of zero, and Count offered again.
+sh chmod -x "$OFX_ROOT/fakes/ofx-list"
+key ctrl-i
+wait-for 2000 props=1 propcount=1
+char c
+wait-for 3000 propdone=1 propnone=1 propcount=1 propfar=7 propsaid=not_counted:_ofx-list_didn't_start
+sh chmod +x "$OFX_ROOT/fakes/ofx-list"
+char c
+wait-for 5000 propdone=1 propnone=0 propfar=8 propfiles=3 propcut=0
+key esc
 # A local folder's Properties: walked at once, no child.
 key ctrl-l
 key ctrl-a
@@ -71,5 +81,5 @@ type ../..
 key enter
 wait-for 4000 faron=0
 key ctrl-i
-wait-for 5000 props=1 propwalk=1 propdone=1 propcount=0 propfar=7
+wait-for 5000 props=1 propwalk=1 propdone=1 propcount=0 propfar=8
 key esc
