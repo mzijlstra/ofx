@@ -1433,6 +1433,17 @@ blocks each of these for up to gvfs's 90 s. On a thread it also holds ofx's exit
       drive's others (the review's MEDIUM: a fast file was never made). git's far child loop is now
       far_child_run, shared. Found on the way: the drive first taken after the cache read let two
       children run on one drive.
+    - **B4, Michael's picks (2026-11-15):** split, **B4a** the deep count then **B4b** the search,
+      each its own commits and reviewer-2 round.
+      - **The count on a click:** Properties on a far folder still says "not counted on a network
+        drive", with a Count button (and `c`); only then `ofx-list --du` walks it, the sums growing
+        as on a local drive. Closing the panel kills the child.
+      - **5 s silent, stopped:** the child reports at least every 100 ms while it gets anywhere; 5 s
+        with nothing from it and it is killed and its drive held (`far_stuck`), as git's and the
+        previews' children past their time. What was counted stays, "stopped: <share> isn't
+        answering". A share slow but answering is counted however long it takes.
+      - **The search walks a far folder only when started there**, through a child; a search from
+        a local folder still skips the far mounts and links below it ("skipped 1 network folder").
 11. **A look at the other Omarchy file browsers** (Michael, 2026-11-11): DHH's folio
     (github.com/omacom/folio, started 2026-11-10) and flea (github.com/thisisgm/flea). Read each
     (its README, its code, a build if it builds without touching the desktop) and write a short
