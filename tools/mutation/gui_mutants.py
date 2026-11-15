@@ -1327,7 +1327,8 @@ MUTANTS = [
     ('gui/thumbs.c', "e->state = d->got == TG_PAUSED || (d->got == TG_LATE && e->lates < 2) ? TS_UNKNOWN : TS_NONE;", "e->state = TS_NONE;", 'f64'),   # (step 10 B3: a late one asked again)
     ('gui/thumbs.c', "(d->got == TG_LATE && e->lates < 2)", "(d->got == TG_LATE && e->lates < 99)", 'f64'),   # (step 10 B3 review: late twice, then left)
     ('gui/thumbs.c', "e->state = d->got == TG_PAUSED || (d->got", "e->state = (d->got", 'f64'),   # (step 10 B3 review: one paused is asked again)
-    ('gui/thumbs.c', "    if (late) return TG_PAUSED;", "    if (late) return TG_LATE;", 'f64'),   # (step 10 B3 review: paused isn't late, or a slow file starves its drive)
+    ('gui/thumbs.c', "    if (late) return TG_PAUSED;", "    if (late) return TG_LATE;", 'f64'),
+    ('gui/thumbs.c', "e->mtime = mtime, e->lates = 0;", "e->mtime = mtime;", 'f64'),   # (step 10 B3 confirm: a changed file tried twice again)
     ('gui/thumbs.c', '    if (got == TG_CACHED) return got;\n    if (late) return TG_PAUSED;', '    if (late) return TG_PAUSED;', 'f64'),   # (step 10 B3: the cache first, no child)
     ('gui/thumbs.c', '    return thumb_get(a, q, out) == TG_CACHED ? got : TG_NONE;', '    return got;', 'f64'),   # (step 10 B3: read back)
     ('gui/thumbs.c', '            snprintf(thumbs.far_now[w], PATH_MAX, "%s", r.drive);\n', '', 'f64'),   # (step 10 B3: the drive taken as picked)

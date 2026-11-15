@@ -32,4 +32,10 @@ wait-for 25000 previews=4 thumblate=3 thumbbusy=0
 sleep 6000
 expect previews=4 thumblate=3 thumbfarstops=3 thumbfar=7 thumbfarmost=1
 sh test "$(ls "$OFX_ROOT"/cache/thumbnails/fail/ofx 2>/dev/null | wc -l)" -eq 0
+# big.png changed: tried twice again (its count of lates starts over), then left again.
+sh touch -d @1800000000 "$OFX_DIR/big.png"
+key ctrl-r
+wait-for 25000 thumbfarstops=5 thumbbusy=0
+sleep 6000
+expect thumbfarstops=5 thumbfar=9 previews=4
 quit

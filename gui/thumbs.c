@@ -279,7 +279,6 @@ static void thumbs_reset(void)
 static void thumbs_frame(void)
 {
     if (thumbs.full) thumbs_reset();
-    if (thumbs.late_due && now_ms() >= thumbs.late_due) thumbs.late_due = 0;
     thumbs.frame++;
     thumbs.drawn_now = 0;
     pthread_mutex_lock(&thumbs.mu);
