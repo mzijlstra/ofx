@@ -181,7 +181,7 @@ static void view_watch(UiView v)
     char tinfo[PATH_MAX + 8] = "";
     if (v == UI_VIEW_TRASH && trash_home(tinfo, sizeof tinfo - 8)) strcat(tinfo, "/info");
     watch_dir(v == UI_VIEW_TRASH ? tinfo : v == UI_VIEW_SEARCH || v == UI_VIEW_NETWORK || app.far_on ? NULL : app.cwd);   // (a far folder: no watch, its add would look it up; F16)
-    far_watch_set(app.exe, app.far_on ? app.cwd : NULL);   // (a child's instead, where it can: plan.md step 10 B1; far_on is a folder view's only)
+    far_watch_set(app.exe, app.far_on ? app.cwd : NULL, app.conf.git_status);   // (a child's instead, where it can: plan.md step 10 B1; far_on is a folder view's only)
 }
 
 static void view_title(UiView v)

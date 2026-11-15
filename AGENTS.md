@@ -57,7 +57,9 @@ shared state. Every test runs against fakes and scratch folders. Keep it that wa
 - **git status** (F12 step 5): in a folder inside a repository, ofx runs `git --no-optional-locks -c
   core.fsmonitor=false status --porcelain=v2 -z --ignored --branch -- .` there (and `git
   for-each-ref` for the branch menu), in bubblewrap (fs/sandbox.c): the repository, its git config
-  files and `/usr` read only. The menu reads HEAD's reflog itself, read only.
+  files and `/usr` read only. The menu reads HEAD's reflog itself, read only. In a far folder all of
+  it (the look for `.git`, HEAD, the reflog, git itself, a switch) runs in `ofx-list --git`, a child
+  (fs/fargit.c, plan.md step 10 B2), never in ofx.
   **Picking a branch writes:** `git switch <branch>`, with the repository writable and its hooks
   run. With the guard on, ofx switches only a repository inside `OFX_GUI_ROOT` with a test's own git
   (a wrapper among the fakes), on scratch repositories made with `GIT_CONFIG_GLOBAL=/dev/null`, HOME
@@ -151,8 +153,10 @@ shared state. Every test runs against fakes and scratch folders. Keep it that wa
   A far folder shown has no inotify watch in ofx (the add looks the folder up): a network share is
   listed again every 5 s (`OFX_TEST_FAR_RELIST_MS` shortens it); a folder where inotify works (a
   removable drive's, once plan.md step 10 D makes those far; `OFX_TEST_FAR_INOTIFY` takes a test's
-  stand-in share for one) is watched by `ofx-list --watch` (fs/farwatch.c), a child. A path reaching a far drive
-  through local links is judged by `far_real` (fs/list.c), which never looks past the far mount.
+  stand-in share for one) is watched by `ofx-list --watch` (fs/farwatch.c), a child; with `--git`
+  its repository's index and HEAD too. Its git status comes from `ofx-list --git` (step 10 B2). A
+  path reaching a far drive through local links is judged by `far_real` (fs/list.c), which never
+  looks past the far mount.
   run-script copies the `ofx-list` beside the binary among the fakes (the guard runs no other). The
   `f16` group stands a scratch folder in for a share through its mount list; `net` uses a real one.
 - **Connect to Server** (F16 step 4) runs `gio mount <address>` and `gio info <address>`, which on

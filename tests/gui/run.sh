@@ -432,15 +432,17 @@ ln -s ../share "$T/tree/local/nas"; ln -s ../share/x.txt "$T/tree/local/doc"   #
 ln -s "../share/Not a directory" "$T/tree/local/ghost"; mkdir -p "$T/tree/local/mnt"   # (a link to nothing there, by a telling name; a far mount point)
 printf '1 0 0:1 / / rw - ext4 /dev/x rw\n2 1 0:2 / %s rw,nosuid,nodev - fuse.gvfsd-fuse gvfsd-fuse rw\n3 1 0:3 / %s rw - nfs4 h:/x rw\n' "$T/tree/share" "$T/tree/local/mnt" > "$T/mountinfo"
 rs f16 OFX_TEST_MOUNTINFO="$T/mountinfo" -- "$T/tree"
-# f16b: git on a far folder. f16b/tree/repo (local) and f16b/tree/share2 (far by the mount list), each
-# a scratch repository with a changed file; git's wrapper among the fakes, as f12g's.
-fresh f16b; mkdir -p "$T/tree/repo" "$T/tree/share2" "$T/fakes"
+# f16b: git on a far folder (plan.md step 10 B2: through ofx-list --git). f16b/tree/repo (local) and
+# f16b/tree/share2 (far by the mount list), each a scratch repository with a changed file and a
+# branch other; tree/plain (far too) in no repository, holding x.txt; git's wrapper among the fakes,
+# as f12g's. The far folders watched by a child (OFX_TEST_FAR_INOTIFY), with their git folder.
+fresh f16b; mkdir -p "$T/tree/repo" "$T/tree/share2" "$T/tree/plain" "$T/fakes"; : > "$T/tree/plain/x.txt"
 git_fake "$T"
 for r in repo share2; do
-    ( cd "$T/tree/$r" && git_env "$T" && git init -q -b main . && printf 'a\n' > a.txt && git add -A && git commit -qm one && printf 'b\n' >> a.txt ) || failed f16b
+    ( cd "$T/tree/$r" && git_env "$T" && git init -q -b main . && printf 'a\n' > a.txt && git add -A && git commit -qm one && git branch other && printf 'b\n' >> a.txt ) || failed f16b
 done
-printf '1 0 0:1 / / rw - ext4 /dev/x rw\n2 1 0:2 / %s rw,nosuid,nodev - fuse.gvfsd-fuse gvfsd-fuse rw\n' "$T/tree/share2" > "$T/mountinfo"
-rs f16b OFX_TEST_MOUNTINFO="$T/mountinfo" OFX_TEST_GIT_GAP_MS=10000 -- "$T/tree/repo"
+printf '1 0 0:1 / / rw - ext4 /dev/x rw\n2 1 0:2 / %s rw,nosuid,nodev - fuse.gvfsd-fuse gvfsd-fuse rw\n3 1 0:3 / %s rw,nosuid,nodev - fuse.sshfs sshfs rw\n' "$T/tree/share2" "$T/tree/plain" > "$T/mountinfo"
+rs f16b OFX_TEST_MOUNTINFO="$T/mountinfo" OFX_TEST_GIT_GAP_MS=4000 OFX_TEST_FAR_INOTIFY=1 -- "$T/tree/repo"
 # f16c: a far link in a folder reached through a local link (step 2b review): tree/proj is a link to
 # real/proj, whose nas is ../../share, right only from the real path; share (far) holds f.txt.
 fresh f16c; mkdir -p "$T/tree/real/proj" "$T/tree/share"; : > "$T/tree/share/f.txt"

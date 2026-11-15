@@ -2,7 +2,9 @@
 // ofx, which never reads one itself (F16 step 2; fs/farlist.c says why, and what it writes). Its
 // entries, then the item counts ofx asks for on its input, until that ends. No window: fs/ only.
 // ofx-list --do <action> <args>: one action there (step 3b, fs/fardo.c).
-// ofx-list --watch <folder>: the folder watched for ofx (plan.md step 10 B1, fs/farwatch.c).
+// ofx-list --watch <folder> [--git]: the folder watched for ofx (plan.md step 10 B1, fs/farwatch.c);
+// --git, its repository's index and HEAD too (step 10 B2).
+// ofx-list --git <status|branches|switch> <folder> [<branch>]: git there (step 10 B2, fs/fargit.c).
 // ofx-list --shares: the shares gvfs has mounted, as gvfs's FUSE folders show them (step 5,
 // fs/connect.c's gvfs_shares): ofx never reads those folders itself.
 #include "../base/base.c"
@@ -12,13 +14,21 @@
 #include <string.h>
 
 static u8 mem[MiB(1)];   // one entry's name and link target at a time
+static char git_out[GIT_OUT_MAX];   // (--git status: git's output; touched only as it comes)
+static GitBranches git_br;          // (--git branches)
 
 int main(int argc, char **argv)
 {
     ops_guard(getenv("OFX_GUI_ROOT"));   // (a test's: --do writes only inside its folder, as ofx; the cleanup's step A)
     if (getenv("OFX_TEST_CROSS")) job_test_cross = true;   // (a test's moves as across drives, as ofx's: an undo's job)
     if (argc >= 2 && strcmp(argv[1], "--do") == 0) return far_do_serve(stdout, argc - 2, argv + 2);
-    if (argc == 3 && strcmp(argv[1], "--watch") == 0) return far_watch_serve(stdin, stdout, argv[2]);
+    if ((argc == 3 || (argc == 4 && strcmp(argv[3], "--git") == 0)) && strcmp(argv[1], "--watch") == 0) {
+        char top[PATH_MAX], gitdir[PATH_MAX];   // (--git: the repository's git folder too, step 10 B2)
+        bool git = argc == 4 && git_top(argv[2], top, sizeof top);
+        if (git) git_gitdir(top, gitdir, sizeof gitdir);
+        return far_watch_serve(stdin, stdout, argv[2], git ? gitdir : NULL);
+    }
+    if (argc >= 2 && strcmp(argv[1], "--git") == 0) return far_git_serve(stdout, argc - 2, argv + 2, git_out, sizeof git_out, &git_br);
     if (argc == 2 && strcmp(argv[1], "--shares") == 0) {
         Arena a;
         arena_init(&a, "ofx-list", mem, sizeof mem);

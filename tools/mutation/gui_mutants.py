@@ -423,12 +423,12 @@ MUTANTS = [
     (G, '    if (pthread_timedjoin_np(t, NULL, until) != 0) pthread_detach(t);', '    pthread_join(t, NULL);', 'hang'),   # (join_by: every worker's stop)
     # ---- git status per file (F12 step 5)
     ('gui/git.c', '    return g->repo && strcmp(g->dir, app.cwd) == 0 ? g : NULL;', '    return g->repo ? g : NULL;', 'f12g'),
-    ('gui/git.c', '    watch_git(git.slot[s].repo ? git.slot[s].gitdir : NULL);\n', '', 'f12g'),
+    ('gui/git.c', '    watch_git(g->repo && !g->far ? g->gitdir : NULL);\n', '', 'f12g'),
     ('gui/git.c', '    if (g->ignored) return GS_IGNORED;\n', '', 'f12g'),
     ('gui/folder.c', '    else git_ask_soon();\n', '', 'f12g'),
-    ('gui/git.c', '    if (none || now - git.last >= git_gap_ms) git_ask(app.cwd);', '    if (true) git_ask(app.cwd);', 'f12g'),
+    ('gui/git.c', '    if (none || now - git.last >= gap) git_ask(app.cwd);', '    if (true) git_ask(app.cwd);', 'f12g'),
     ('gui/git.c', '    if (git.due && now_ms() >= git.due) git_ask(app.cwd), timer_at(wake_due());', '    if (false) git_ask(app.cwd);', 'f12g'),
-    ('gui/git.c', '    bool none = !git_may(app.cwd) || !git_top(app.cwd, top, sizeof top);', '    bool none = !git_may(app.cwd);', 'f62'),   # (retargeted, step G)
+    ('gui/git.c', ' : !git_top(app.cwd, top, sizeof top));', ' : false);', 'f62'),   # (retargeted, step G)
     # F12 step 5b: the branch button and its menu
     ('gui/frame.c', '    u->branch_on = branch_label() != NULL;', '    u->branch_on = false;', 'f12h'),
     ('gui/frame.c', '    u->br_n = git.br.n < UI_MENU_BRANCHES ? git.br.n : UI_MENU_BRANCHES, u->br_here = git.br.cur, u->br_note = git.br.n == 0;', '    u->br_n = git.br.n < UI_MENU_BRANCHES ? git.br.n : UI_MENU_BRANCHES, u->br_here = 0, u->br_note = git.br.n == 0;', 'f12h'),
@@ -455,9 +455,9 @@ MUTANTS = [
     ('gui/watch.c', '    if (wd > 0 && !watch_fixed(wd) && !watch_is_trash(wd) && wd != atomic_load(&watch.dir_wd)) inotify_rm_watch(watch.fd, wd);', '    if (wd > 0 && !watch_fixed(wd) && wd != atomic_load(&watch.dir_wd)) inotify_rm_watch(watch.fd, wd);', 'f6'),
     ('gui/watch.c', '    if (wd > 0 && !watch_fixed(wd) && !watch_is_trash(wd) && wd != atomic_load(&watch.dir_wd)) inotify_rm_watch(watch.fd, wd);', '    if (wd > 0 && !watch_fixed(wd) && !watch_is_trash(wd)) inotify_rm_watch(watch.fd, wd);', 'f6'),
     # F12 code-health step 3: the .git watch off the folder view, a switch's own folder
-    ('gui/git.c', '    return dir && app.conf.git_status && !far_dir(dir);', '    return dir && !far_dir(dir);', 'f12g'),   # (retargeted, step G)
+    ('gui/git.c', '    return dir && app.conf.git_status && !(far_dir', '    return dir && !(far_dir', 'f12g'),   # (retargeted, step G)
     ('gui/git.c', '    if (!asked) watch_git(NULL);', '    (void)asked;', 'f12g'),
-    ('gui/actions.c', '    if (app.ui.view == UI_VIEW_FOLDER && strcmp(app.cwd, asked) == 0) reload();', '    if (false) reload();', 'f12h'),
+    ('gui/actions.c', '    if (app.ui.view == UI_VIEW_FOLDER && strcmp(app.cwd, asked) == 0) {   // (gone', '    if (false) {   // (gone', 'f12h'),   # (retargeted, step 10 B2)
     ('gui/main.c', '    if (atomic_exchange(&watch.git_ready, false) && app.ui.view == UI_VIEW_FOLDER) git_ask_soon();', '    if (false) git_ask_soon();', 'f12g'),
     ('gui/actions.c', '    case UA_READ_ONLY: set_status(true,', '    case UA_READ_ONLY: set_status(false,', 'f7'),
     # F12 step 5c: switching from the menu
@@ -988,7 +988,6 @@ MUTANTS = [
     ('gui/folder.c', '    if (on_far && !how.far_take && same && app.far_on && app.have_list) {', '    if (0) {', 'net'),   # (retargeted, step D)
     ('gui/folder.c', '    if (app.far_on && !on_far) far_drop(), app.far_loading', '    if (0) far_drop(), app.far_loading', 'f16'),
     ('gui/folder.c', '        if (!on_far) atomic_store(&watch.list_ready, true), glfwPostEmptyEvent();', '        atomic_store(&watch.list_ready, true), glfwPostEmptyEvent();', 'f16'),
-    ('gui/git.c', '    return dir && app.conf.git_status && !far_dir(dir);', '    return dir && app.conf.git_status;', 'f16'),   # (retargeted, step G)
     # (dropped, step G: git's two far checks are one rule now (git_may): #795)
     ('gui/space.c', "    if (cwd[0] == '/' && mounts_local(mi, cwd)) snprintf", "    if (cwd[0] == '/') snprintf", 'f16'),   # (retargeted, step C)
     ('gui/actions.c', '    if (far_dir(path)) {\n        if (!go_to_then(path, STR_EMPTY, 0, FAR_THEN_SELECT)) return;', '    if (0) {\n        if (!go_to_then(path, STR_EMPTY, 0, FAR_THEN_SELECT)) return;', 'net'),   # (retargeted, step D)
@@ -1299,11 +1298,24 @@ MUTANTS = [
     ('gui/main.c', '    app.far_relists++;\n    reload();', '    app.far_relists++;', 'f16'),   # (step 10 B1)
     ('gui/folder.c', '            if (!fw.on) app.far_relist_due = now_ms() + far_relist_gap(far_relist_ms(), now_ms() - app.far_since), timer_at(wake_due());', '            if (0) app.far_relist_due = now_ms() + far_relist_gap(far_relist_ms(), now_ms() - app.far_since), timer_at(wake_due());', 'f16'),   # (retargeted, step 10 B1 review)
     ('gui/folder.c', '            if (!fw.on) app.far_relist_due = now_ms() + far_relist_gap(far_relist_ms(), now_ms() - app.far_since), timer_at(wake_due());', '            app.far_relist_due = now_ms() + far_relist_gap(far_relist_ms(), now_ms() - app.far_since), timer_at(wake_due());', 'f16'),   # (retargeted, step 10 B1 review)
-    ('gui/far.c', "            if (buf[i] == '\\n') atomic_fetch_add(&fw.said, 1), atomic_store(&watch.list_ready, true), wake_main();", "            if (buf[i] == '\\n') atomic_fetch_add(&fw.said, 1), wake_main();", 'f16'),   # (step 10 B1)
+    ('gui/far.c', '            atomic_store(strcmp(line, "git") == 0 ? &watch.git_ready : &watch.list_ready, true), wake_main();', '            wake_main();', 'f16'),   # (step 10 B1; retargeted B2)
     ('gui/far.c', '    return getenv("OFX_TEST_FAR_INOTIFY") != NULL;   // (a test', '    return false;   // (a test', 'f16'),   # (step 10 B1)
     ('gui/main.c', '    if (far_watch_lost() && app.far_on) app.far_relist_due', '    if (0 && app.far_on) app.far_relist_due', 'f16'),   # (step 10 B1 review)
     ('gui/far.c', '    while (cur < gen && !atomic_compare_exchange_weak(&fw.ended, &cur, gen)) {}\n', '', 'f16'),   # (retargeted, step 10 B1 confirm)
     ('gui/main.c', '    if (!window_focused()) return false;   // (none while in the background', '    if (0) return false;   // (none while in the background', 'f16'),   # (step 10 B1 review)
     ('gui/main.c', '    return IsWindowFocused() && !script.unfocused;', '    return !script.unfocused;', 'f16'),   # (step 10 B1 review)
     ('gui/far.c', 'far.killed[far.nkilled].at = silent ? 0 : now_ms();', 'far.killed[far.nkilled].at = now_ms();', 'net'),   # (step 10 B1 review)
+    ('gui/far.c', 'git ? "--git" : NULL, NULL };   // (--git', 'NULL, NULL };   // (--git', 'f16'),   # (step 10 B2)
+    ('gui/git.c', '    return dir && app.conf.git_status && !(far_dir(dir) && far_stuck(dir));', '    return dir && app.conf.git_status && !far_dir(dir);', 'f16'),   # (step 10 B2)
+    ('gui/git.c', '        bool stop = quit || (gen && *gen != want);', '        bool stop = quit;', 'f16'),   # (step 10 B2: a newer ask stops the child)
+    ('gui/git.c', '        atomic_fetch_add(&git.far_stops, 1);\n', '', 'f16'),   # (step 10 B2)
+    ('gui/git.c', '    if (none && on_far && git_may(app.cwd)) return;   // (no repository', '    if (0) return;   // (no repository', 'f16'),   # (step 10 B2)
+    ('gui/git.c', '    if (g->far && g->answered && !g->repo) {', '    if (0) {', 'f16'),   # (step 10 B2)
+    ('gui/git.c', '    watch_git(g->repo && !g->far ? g->gitdir : NULL);', '    watch_git(g->repo ? g->gitdir : NULL);', 'f16'),   # (step 10 B2: ofx adds no watch on a far git folder)
+    ('gui/git.c', '    git.sw_far = far_dir(app.cwd);\n', '', 'f16'),   # (step 10 B2)
+    ('gui/git.c', 'git.br_far = g->far, git.br_asked = true', 'git.br_asked = true', 'f16'),   # (step 10 B2)
+    ('gui/git.c', 'git.want_far = far_dir(dir), git.asked = true', 'git.asked = true', 'f16'),   # (step 10 B2)
+    ('gui/git.c', '        if (strcmp(g->dir, app.cwd) == 0) git.due = 0;   // (an ask put off', '        if (0) git.due = 0;   // (an ask put off', 'f16'),   # (step 10 B2 base run: a put-off ask started a second child)
+    ('gui/actions.c', '        git_ask(app.cwd);   // (the branch picked shows now', '        ;   // (the branch picked shows now', 'f16'),   # (step 10 B2 base run)
+    ('gui/git.c', '        if (g->far) git.far_took = now_ms() - t0;', '        if (0) git.far_took = now_ms() - t0;', 'f16'),   # (step 10 B2: the gap's growth)
 ]

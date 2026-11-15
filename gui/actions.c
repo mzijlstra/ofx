@@ -1237,7 +1237,10 @@ static bool branch_switched(void)
     if (got == GSW_REFUSED) return set_status(true, "git switch %s: %s", name, msg), true;
     if (got == GSW_GOING) return set_status(false, "git switch %s: %s", name, msg), true;
     snprintf(was, sizeof was, "%s", app.cwd);
-    if (app.ui.view == UI_VIEW_FOLDER && strcmp(app.cwd, asked) == 0) reload();   // (gone elsewhere meanwhile: that folder is its own; review, 2026-11-03)
+    if (app.ui.view == UI_VIEW_FOLDER && strcmp(app.cwd, asked) == 0) {   // (gone elsewhere meanwhile: that folder is its own; review, 2026-11-03)
+        reload();
+        git_ask(app.cwd);   // (the branch picked shows now: not after the gap, a far folder's long; step 10 B2)
+    }
     if (strcmp(was, app.cwd) != 0) snprintf(gone, sizeof gone, ": %.*s isn't on it", STR_ARG(path_base(str_from_c(was))));
     set_status(false, "Switched to %s%s%s%s%s", name, gone, msg[0] ? " (" : "", msg, msg[0] ? ")" : "");   // (a hook's or a filter's words)
     return true;

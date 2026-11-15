@@ -227,23 +227,37 @@ static void git_job(BoxJob *j, GitBinds *g, const char *const *argv, const char 
     else j->ro[3] = top, j->ro[4] = common;
 }
 
-// git status for folder dir (resolved) in repository top, read into g; git's output is put in a,
-// which must outlive g. git is the program (a test's own under the guard). False when it didn't run,
-// ran out of time, or said nothing (not a repository after all).
+// git status's output for folder dir (resolved) in repository top, into out (at most cap): its
+// length, 0 when it didn't run, ran out of time, or said nothing (not a repository after all). git is
+// the program (a test's own under the guard). A far folder's runs in ofx-list (fs/fargit.c).
 //   --no-optional-locks: it doesn't write the index (the sandbox lets it write nothing anyway).
 //   core.fsmonitor=false: a repository's own config doesn't start a program each time.
-static bool git_status(Arena *a, const char *git, const char *dir, const char *top, GitStat *g)
+static isize git_status_out(const char *git, const char *dir, const char *top, char *out, isize cap)
 {
     const char *argv[] = { git, "--no-optional-locks", "-c", "core.fsmonitor=false", "status", "--porcelain=v2", "-z", "--ignored", "--branch", "--", ".", NULL };
     GitBinds binds;
     BoxJob j;
     git_job(&j, &binds, argv, dir, top, false);
     isize len = 0;
-    j.out = arena_try_push(a, GIT_OUT_MAX, 1), j.cap = GIT_OUT_MAX, j.len = &len;
-    if (!j.out || box_run(&j) != BOX_ENDED || len == 0) return false;
-    if (!git_parse(a, (Str){ j.out, len }, g)) return false;
+    j.out = out, j.cap = cap, j.len = &len;
+    return box_run(&j) == BOX_ENDED ? len : 0;
+}
+
+// git's output (len bytes at out, in a, which must outlive g) read into g; cut when it filled its
+// room. False when it said nothing, or the tables don't fit a.
+static bool git_status_parse(Arena *a, const char *out, isize len, GitStat *g)
+{
+    if (len == 0 || !git_parse(a, (Str){ (char *)out, len }, g)) return false;
     if (len == GIT_OUT_MAX) g->cut = true;
     return true;
+}
+
+// git status for folder dir (resolved) in repository top, read into g; git's output is put in a,
+// which must outlive g. False as git_status_out's 0, or when the tables don't fit.
+static bool git_status(Arena *a, const char *git, const char *dir, const char *top, GitStat *g)
+{
+    char *out = arena_try_push(a, GIT_OUT_MAX, 1);
+    return out && git_status_parse(a, out, git_status_out(git, dir, top, out, GIT_OUT_MAX), g);
 }
 
 // ---- the branches (F12 step 5b): the branch button's menu, and its panel (step 6) -----------------

@@ -446,11 +446,20 @@ static void *far_watch_read(void *arg)
     uintptr_t a = (uintptr_t)arg;
     int out = (int)(a & 0xffffffffu);
     u32 gen = (u32)(a >> 32);
-    char buf[256];
+    char buf[256], line[16];
+    size_t ln = 0;
     ssize_t n;
     while ((n = read(out, buf, sizeof buf)) > 0)
-        for (ssize_t i = 0; i < n; i++)
-            if (buf[i] == '\n') atomic_fetch_add(&fw.said, 1), atomic_store(&watch.list_ready, true), wake_main();
+        for (ssize_t i = 0; i < n; i++) {
+            if (buf[i] != '\n') {
+                if (ln + 1 < sizeof line) line[ln++] = buf[i];
+                continue;
+            }
+            line[ln] = 0, ln = 0;
+            atomic_fetch_add(&fw.said, 1);
+            // ("git": the repository's index or HEAD, asked again as watch_git's; step 10 B2)
+            atomic_store(strcmp(line, "git") == 0 ? &watch.git_ready : &watch.list_ready, true), wake_main();
+        }
     close(out);
     // (the highest number wins: an older watch's child, held in the kernel, may end after a newer
     // one's and must not hide it; step 10 B1 confirm)
@@ -469,8 +478,8 @@ static bool far_watchable(const char *dir)
 }
 
 // The far folder shown's watch: dir's (NULL: none), the last one's stopped; exe ofx's own binary
-// (its ofx-list beside it).
-static void far_watch_set(const char *exe, const char *dir)
+// (its ofx-list beside it); git: its repository's index and HEAD too (git-status on).
+static void far_watch_set(const char *exe, const char *dir, bool git)
 {
     if (fw.on && dir && strcmp(dir, fw.dir) == 0) return;
     if (fw.on) {
@@ -485,7 +494,7 @@ static void far_watch_set(const char *exe, const char *dir)
     char prog[PATH_MAX];
     Err err;
     if (!far_prog(exe, path_base(str_from_c(dir)), prog, sizeof prog, &err)) return;
-    char *argv[] = { prog, "--watch", (char *)dir, NULL };
+    char *argv[] = { prog, "--watch", (char *)dir, git ? "--git" : NULL, NULL };   // (--git: its repository's index and HEAD too, step 10 B2)
     if (!child_start(argv, true, false, &fw.c, &err)) return;
     pthread_t t;
     fw.gen++;
@@ -538,7 +547,7 @@ static bool far_count_send(u32 gen, isize idx, Str name)
 static void far_quit(void)
 {
     far_do_quit();
-    far_watch_set(NULL, NULL);
+    far_watch_set(NULL, NULL, false);
     far_drop();
     if (!far.started) return;
     pthread_mutex_lock(&far.mu);

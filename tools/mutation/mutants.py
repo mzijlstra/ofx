@@ -2292,7 +2292,7 @@ MUTANTS += [
     ('fs/git.c', '    const char *argv[] = { git, "--no-optional-locks", "-c", "core.fsmonitor=false", "status", "--porcelain=v2", "-z", "--ignored", "--branch", "--", ".", NULL };', '    const char *argv[] = { git, "-c", "core.fsmonitor=false", "status", "--porcelain=v2", "-z", "--ignored", "--branch", "--", ".", NULL };'),
     ('fs/git.c', '    const char *argv[] = { git, "--no-optional-locks", "-c", "core.fsmonitor=false", "status", "--porcelain=v2", "-z", "--ignored", "--branch", "--", ".", NULL };', '    const char *argv[] = { git, "--no-optional-locks", "status", "--porcelain=v2", "-z", "--ignored", "--branch", "--", ".", NULL };'),
     ('fs/git.c', '    const char *argv[] = { git, "--no-optional-locks", "-c", "core.fsmonitor=false", "status", "--porcelain=v2", "-z", "--ignored", "--branch", "--", ".", NULL };', '    const char *argv[] = { git, "--no-optional-locks", "-c", "core.fsmonitor=false", "status", "--porcelain=v2", "-z", "--branch", "--", ".", NULL };'),
-    ('fs/git.c', '    if (!j.out || box_run(&j) != BOX_ENDED || len == 0) return false;', '    if (!j.out || box_run(&j) != BOX_ENDED) return false;'),
+    ('fs/git.c', '    if (len == 0 || !git_parse(a, (Str){ (char *)out, len }, g)) return false;', '    if (!git_parse(a, (Str){ (char *)out, len }, g)) return false;'),   # (retargeted, step 10 B2: the check moved to git_status_parse)
     ('fs/sandbox.c', '        av[n++] = "--chdir", av[n++] = j->cwd ? j->cwd : "/";\n', ''),
     ('fs/sandbox.c', '        if (cwd && chdir(cwd) != 0) _exit(127);\n', ''),
     ('fs/sandbox.c', '        for (int i = 0; i < BOX_BINDS_MAX && j->ro[i]; i++) av[n++] = "--ro-bind-try", av[n++] = j->ro[i], av[n++] = j->ro[i];\n', ''),
@@ -3076,11 +3076,29 @@ MUTANTS += [
     ('fs/state.c', '    if (!sep || sep == uri || !h[0] ||', '    if (!sep || !h[0] ||'),   # (7e code-health B)
     ('fs/places.c', '        snprintf(u, sizeof u, "%.*s", STR_ARG(str_trim(uri)));   // (the line\'s own', "        // (the line's own"),   # (7e code-health B)
     ('ui/helpers.c', '[UI_ROWS_SHARES] = "share" };', '[UI_ROWS_SHARES] = "server" };'),   # (7e code-health C)
-    ('fs/farwatch.c', '            gone |= (e->mask & (IN_DELETE_SELF | IN_MOVE_SELF | IN_IGNORED)) != 0;\n', ''),   # (step 10 B1)
+    ('fs/farwatch.c', '                if (e->mask & (IN_DELETE_SELF | IN_MOVE_SELF | IN_IGNORED)) *gone = true;\n                else *changed = true;', '                *changed = true;'),   # (step 10 B1; retargeted B2)
     ('fs/farwatch.c', '            if (read(p[1].fd, &c, 1) <= 0) return 0;', '            if (read(p[1].fd, &c, 1) <= 0) return 1;'),   # (step 10 B1)
-    ('fs/farwatch.c', '            nanosleep(&t, NULL);\n            gone = far_watch_drain(fd);', '            gone = far_watch_drain(fd);'),   # (step 10 B1)
-    ('fs/farwatch.c', '    if (fd < 0 || inotify_add_watch(fd, dir, FAR_WATCH_MASK) < 0) return', '    if (fd < 0) return'),   # (step 10 B1)
+    ('fs/farwatch.c', '            nanosleep(&t, NULL);\n            far_watch_drain(fd, wd, gwd', '            far_watch_drain(fd, wd, gwd'),   # (step 10 B1; retargeted B2)
+    ('fs/farwatch.c', '    if (wd < 0) return fprintf(out, "error\\n")', '    if (fd < 0) return fprintf(out, "error\\n")'),   # (step 10 B1; retargeted B2)
     ('fs/farwatch.c', '        if (fflush(out) != 0 || gone) return 0;', '        if (fflush(out) != 0) return 0;'),   # (step 10 B1)
     ('fs/farwatch.c', '    i64 slow = took_ms > 0 ? took_ms * 10 : 0;', '    i64 slow = took_ms > 0 ? took_ms : 0;'),   # (step 10 B1 review)
     ('fs/farwatch.c', '    return slow > base_ms ? slow : base_ms;', '    return base_ms;'),   # (step 10 B1 review)
+    ('fs/farwatch.c', '            if (e->wd == dir) {', '            if (true) {'),   # (step 10 B2: the git folder's events aren't the folder's)
+    ('fs/farwatch.c', ' && (strcmp(e->name, "index") == 0 || strcmp(e->name, "HEAD") == 0)) *gitted = true;', ') *gitted = true;'),   # (step 10 B2)
+    ('fs/farwatch.c', '            if (changed) fprintf(out, "changed\\n");\n', ''),   # (step 10 B2)
+    ('fs/farwatch.c', '            if (gitted) fprintf(out, "git\\n");\n', ''),   # (step 10 B2)
+    ('fs/fargit.c', '        if (e == in.len || e == at || (size_t)(e - at) >= cap) return false;', '        if (e == in.len || (size_t)(e - at) >= cap) return false;'),   # (step 10 B2)
+    ('fs/fargit.c', '    return raw->len > 0;', '    return true;'),   # (step 10 B2)
+    ('fs/fargit.c', ' || cur < -1 || cur >= n || total < n) return false;', ' || cur < -1 || total < n) return false;'),   # (step 10 B2)
+    ('fs/fargit.c', ' || cur < -1 || cur >= n || total < n) return false;', ' || cur < -1 || cur >= n) return false;'),   # (step 10 B2)
+    ('fs/fargit.c', '        if (le == in.len) return false;', '        if (le == in.len) break;'),   # (step 10 B2)
+    ('fs/fargit.c', '        if (sp == 0 || sp + 1 >= l.len', '        if (sp + 1 >= l.len'),   # (step 10 B2)
+    ('fs/fargit.c', '    b->n = n, b->total = total, b->cur = cur, b->more = more != 0;', '    b->n = n, b->total = total, b->cur = cur, b->more = false;'),   # (step 10 B2)
+    ('fs/fargit.c', "    if (in.len < 2 || in.p[1] != '\\n' || in.p[0] < '0' || in.p[0] > '0' + GSW_GOING) return false;", "    if (in.len < 2 || in.p[0] < '0' || in.p[0] > '0' + GSW_GOING) return false;"),   # (step 10 B2)
+    ('fs/fargit.c', "    if (in.len < 2 || in.p[1] != '\\n' || in.p[0] < '0' || in.p[0] > '0' + GSW_GOING) return false;", "    if (in.len < 2 || in.p[1] != '\\n' || in.p[0] < '0') return false;"),   # (step 10 B2)
+    ('fs/fargit.c', '    if (argc < 2 || argv[1][0] != \'/\') return 2;', '    if (argc < 2) return 2;'),   # (step 10 B2)
+    ('fs/fargit.c', '        if (len == 0) return 0;\n', ''),   # (step 10 B2)
+    ('fs/fargit.c', '        if (!repo || !git_branches("git", real, top, b)) return 0;', '        if (!git_branches("git", real, top, b)) return 0;'),   # (step 10 B2)
+    ('fs/fargit.c', 'GitSwitch got = repo ? git_switch(', 'GitSwitch got = true ? git_switch('),   # (step 10 B2)
+    ('fs/fargit.c', '    if (strcmp(mode, "switch") == 0 && argc == 3) {', '    if (strcmp(mode, "switch") == 0) {'),   # (step 10 B2)
 ]

@@ -587,14 +587,14 @@ static bool fd_run(int argc, char **argv)
 #define FD(...) fd_run((int)COUNT(((char *[]){ __VA_ARGS__ })), (char *[]){ __VA_ARGS__ })
 
 // ofx-list --watch (plan.md step 10 B1): a child watching dir, its input and output pipes.
-static pid_t fw_start(const char *dir, int *in, int *out)
+static pid_t fw_start(const char *dir, const char *gitdir, int *in, int *out)
 {
     int a[2], b[2];
     if (pipe(a) != 0 || pipe(b) != 0) return -1;
     pid_t pid = fork();
     if (pid == 0) {
         close(a[1]), close(b[0]);
-        _exit(far_watch_serve(fdopen(a[0], "r"), fdopen(b[1], "w"), dir));
+        _exit(far_watch_serve(fdopen(a[0], "r"), fdopen(b[1], "w"), dir, gitdir));
     }
     close(a[0]), close(b[1]);
     *in = a[1], *out = b[0];
@@ -620,9 +620,10 @@ static void test_far_watch(void)
 {
     char line[64];
     int in, out, st;
-    const char *dir = at("fw");
+    char dir[PATH_MAX], gd[PATH_MAX];   // (at()'s buffers are reused)
+    snprintf(dir, sizeof dir, "%s", at("fw")), snprintf(gd, sizeof gd, "%s", at("fw-git"));
     mkdir(dir, 0755);
-    pid_t pid = fw_start(dir, &in, &out);
+    pid_t pid = fw_start(dir, NULL, &in, &out);
     fw_line(out, line, sizeof line, 2000);
     CHECK(strcmp(line, "ready") == 0);
     put(at("fw/a"), "a"), put(at("fw/b"), "b"), put(at("fw/c"), "c");
@@ -640,7 +641,7 @@ static void test_far_watch(void)
     close(in), close(out);
     // Its input closed (ofx gone, the folder left): it ends.
     mkdir(dir, 0755);
-    pid = fw_start(dir, &in, &out);
+    pid = fw_start(dir, NULL, &in, &out);
     fw_line(out, line, sizeof line, 2000);
     CHECK(strcmp(line, "ready") == 0);
     close(in);
@@ -650,11 +651,140 @@ static void test_far_watch(void)
     // The relist's gap: the base, or ten times the last listing's time when longer (Michael,
     // 2026-11-13: a big folder over a slow link isn't listed again and again).
     CHECK(far_relist_gap(5000, 100) == 5000 && far_relist_gap(5000, 501) == 5010 && far_relist_gap(5000, 0) == 5000 && far_relist_gap(5000, -3) == 5000);
-    pid = fw_start(at("fw-none"), &in, &out);
+    pid = fw_start(at("fw-none"), NULL, &in, &out);
     fw_line(out, line, sizeof line, 2000);
     CHECK(strcmp(line, "error") == 0);
     CHECK(waitpid(pid, &st, 0) == pid && WIFEXITED(st) && WEXITSTATUS(st) == 1);
     close(in), close(out);
+    // With a git folder (step 10 B2): its index or HEAD changed says "git", once a burst; another
+    // file there says nothing; a change in both says both; a git folder that isn't there leaves the
+    // folder watched.
+    mkdir(dir, 0755), mkdir(gd, 0755);
+    pid = fw_start(dir, gd, &in, &out);
+    fw_line(out, line, sizeof line, 2000);
+    CHECK(strcmp(line, "ready") == 0);
+    put(at("fw-git/index.lock"), "i"), rename(at("fw-git/index.lock"), at("fw-git/index"));
+    fw_line(out, line, sizeof line, 2000);
+    CHECK(strcmp(line, "git") == 0);
+    fw_line(out, line, sizeof line, 150);
+    CHECK(line[0] == 0);
+    put(at("fw-git/ORIG_HEAD"), "o");
+    fw_line(out, line, sizeof line, 600);
+    CHECK(line[0] == 0);
+    put(at("fw-git/HEAD"), "h"), put(at("fw/a"), "a");
+    fw_line(out, line, sizeof line, 2000);
+    CHECK(strcmp(line, "changed") == 0);
+    fw_line(out, line, sizeof line, 2000);
+    CHECK(strcmp(line, "git") == 0);
+    close(in);
+    CHECK(waitpid(pid, &st, 0) == pid && WIFEXITED(st) && WEXITSTATUS(st) == 0);
+    close(out);
+    pid = fw_start(dir, at("fw-git-none"), &in, &out);
+    fw_line(out, line, sizeof line, 2000);
+    CHECK(strcmp(line, "ready") == 0);
+    unlink(at("fw/a"));
+    fw_line(out, line, sizeof line, 2000);
+    CHECK(strcmp(line, "changed") == 0);
+    close(in);
+    CHECK(waitpid(pid, &st, 0) == pid && WIFEXITED(st) && WEXITSTATUS(st) == 0);
+    close(out);
+}
+
+// ofx-list --git (plan.md step 10 B2): its answers made and read back.
+static Str fg_buf;
+static int fg_run(int argc, char **argv)
+{
+    static char *mem;
+    static size_t len;
+    static char out[GIT_OUT_MAX];
+    static GitBranches b;
+    free(mem), mem = NULL, len = 0;
+    FILE *f = open_memstream(&mem, &len);
+    if (!f) return -1;
+    int rc = far_git_serve(f, argc, argv, out, sizeof out, &b);
+    fclose(f);
+    fg_buf = (Str){ arena_cstr(&ta, (Str){ mem, (isize)len }), (isize)len };
+    return rc;
+}
+
+#define FG(...) fg_run((int)COUNT(((char *[]){ __VA_ARGS__ })), (char *[]){ __VA_ARGS__ })
+
+// The parsers on their own: whole answers, and what isn't one.
+static void test_far_git_parse(void)
+{
+    char top[PATH_MAX], real[PATH_MAX], gd[PATH_MAX], msg[64];
+    Str raw;
+    CHECK(far_git_status_split((Str){ "/r\0/r/s\0/r/.git\0# branch.head main", 34 }, top, real, gd, PATH_MAX, &raw));
+    CHECK(strcmp(top, "/r") == 0 && strcmp(real, "/r/s") == 0 && strcmp(gd, "/r/.git") == 0 && str_eq(raw, S("# branch.head main")));
+    CHECK(!far_git_status_split((Str){ "/r\0/r/s\0/r/.git\0", 16 }, top, real, gd, PATH_MAX, &raw));   // (git said nothing)
+    CHECK(!far_git_status_split((Str){ "/r\0/r/s", 7 }, top, real, gd, PATH_MAX, &raw));
+    CHECK(!far_git_status_split((Str){ "\0/r/s\0/g\0x", 10 }, top, real, gd, PATH_MAX, &raw));
+    CHECK(!far_git_status_split(STR_EMPTY, top, real, gd, PATH_MAX, &raw));
+    static GitBranches b;
+    CHECK(far_git_branches_parse(S("2 5 1 1\n1700000000 main\n1700000100 feat/x\n"), &b));
+    CHECK(b.n == 2 && b.total == 5 && b.cur == 1 && b.more && strcmp(b.name[1], "feat/x") == 0 && b.when[0] == 1700000000);
+    CHECK(far_git_branches_parse(S("0 0 -1 0\n"), &b) && b.n == 0 && b.cur == -1 && !b.more);
+    CHECK(!far_git_branches_parse(S("2 5 1 0\n1700000000 main\n"), &b) && b.n == 0);   // (cut short)
+    CHECK(!far_git_branches_parse(S("1 1 1 0\n1 main\n"), &b));   // (cur past n)
+    CHECK(!far_git_branches_parse(S("1 0 0 0\n1 main\n"), &b));   // (total under n)
+    CHECK(!far_git_branches_parse(S("1 1 0 0\nmain\n"), &b) && !far_git_branches_parse(S("1 1 0 0\n main\n"), &b));
+    CHECK(!far_git_branches_parse(S("junk"), &b));
+    GitSwitch got;
+    CHECK(far_git_switch_parse(S("0\nhook says hi"), &got, msg, sizeof msg) && got == GSW_DONE && strcmp(msg, "hook says hi") == 0);
+    CHECK(far_git_switch_parse(S("2\n"), &got, msg, sizeof msg) && got == GSW_GOING && msg[0] == 0);
+    CHECK(!far_git_switch_parse(S("3\nx"), &got, msg, sizeof msg) && !far_git_switch_parse(S("0"), &got, msg, sizeof msg) && !far_git_switch_parse(S("0xhi"), &got, msg, sizeof msg));
+}
+
+// The child's side on a scratch repository (git behind the test's wrapper, on PATH as ofx-list
+// finds it): the status read back as gui/git.c reads it, the branches, a switch; nothing outside a
+// repository; a wrong call refused.
+static void test_far_git(void)
+{
+    git_run_ms = 4 * GIT_RUN_MS;   // (the mutants' load, as test_git_status)
+    ops_guard(root);
+    char path[2 * PATH_MAX];
+    snprintf(path, sizeof path, "%s:/usr/bin", at("fg/bin"));
+    env_set("HOME", root), env_set("XDG_CONFIG_HOME", at("fg/xdg")), env_set("PATH", path);
+    put_exec(at("fg/bin/git"), "#!/bin/sh\nexec /usr/bin/git \"$@\"\n");
+    char repo[PATH_MAX], sub[PATH_MAX];
+    snprintf(repo, sizeof repo, "%s", at("fg/repo"));
+    snprintf(sub, sizeof sub, "%s", at("fg/repo/src"));
+    mkdirs(sub);
+    put(at("fg/repo/a.txt"), "a\n"), put(at("fg/repo/src/b.txt"), "b\n");
+    CHECK(sh_in(repo, "git init -q -b main . && git add -A && git -c user.name=t -c user.email=t@t commit -qm 1 && git branch other") == 0);
+    put(at("fg/repo/src/b.txt"), "b2\n");
+    CHECK(FG("status", sub) == 0);
+    char top[PATH_MAX], real[PATH_MAX], gd[PATH_MAX], want[PATH_MAX];
+    Str raw;
+    CHECK(far_git_status_split(fg_buf, top, real, gd, PATH_MAX, &raw));
+    CHECK(realpath(repo, want) && strcmp(top, want) == 0 && strcmp(gd, strcat(want, "/.git")) == 0);
+    CHECK(realpath(sub, want) && strcmp(real, want) == 0);
+    Arena a;
+    arena_init(&a, "far git test", thumbers_test_mem, sizeof thumbers_test_mem);
+    static GitStat g;
+    CHECK(git_status_parse(&a, raw.p, raw.len, &g) && strcmp(g.head, "main") == 0 && git_state(&g, S("src"), S("b.txt"), false) == GS_MODIFIED);
+    CHECK(FG("branches", sub) == 0);
+    static GitBranches b;
+    CHECK(far_git_branches_parse(fg_buf, &b) && b.n == 2 && b.cur == 0 && strcmp(b.name[0], "main") == 0 && strcmp(b.name[1], "other") == 0);
+    CHECK(sh_in(repo, "git checkout -q src/b.txt") == 0);
+    CHECK(FG("switch", sub, "other") == 0);
+    GitSwitch got;
+    char msg[256], gitdir[PATH_MAX];
+    CHECK(far_git_switch_parse(fg_buf, &got, msg, sizeof msg) && got == GSW_DONE);
+    CHECK(git_top(repo, top, sizeof top) && (git_gitdir(top, gitdir, sizeof gitdir), git_head_is(gitdir, "other")));
+    CHECK(FG("switch", sub, "nope") == 0 && far_git_switch_parse(fg_buf, &got, msg, sizeof msg) && got == GSW_REFUSED && strstr(msg, "nope"));
+    // Outside a repository: nothing, for each.
+    mkdirs(at("fg/plain"));
+    CHECK(FG("status", (char *)at("fg/plain")) == 0 && fg_buf.len == 0);
+    CHECK(FG("branches", (char *)at("fg/plain")) == 0 && fg_buf.len == 0);
+    CHECK(FG("switch", (char *)at("fg/plain"), "main") == 0 && far_git_switch_parse(fg_buf, &got, msg, sizeof msg) && got == GSW_REFUSED);
+    // git that says nothing: nothing.
+    put_exec(at("fg/bin/git"), "#!/bin/sh\nexit 128\n");
+    CHECK(FG("status", sub) == 0 && fg_buf.len == 0);
+    // A wrong call.
+    CHECK(FG("status", "rel") == 2 && FG("nope", sub) == 2 && FG("status", sub, "x") == 2 && FG("switch", sub) == 2 && FG("status") == 2);
+    git_run_ms = GIT_RUN_MS;
+    env_restore(), env_restore(), env_restore();
 }
 
 static void test_far_do(void)

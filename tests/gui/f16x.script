@@ -14,7 +14,7 @@ expect farrelists=0
 # Its child killed (or it couldn't watch): the timer takes over, so the folder still follows
 # (step 10 B1 review: it was neither watched nor listed again until left).
 # (by its own command line, the run's scratch path in it: never another process's)
-sh p=$(pgrep -f -- "^ofx-list --watch $OFX_DIR\$") && [ "$(echo "$p" | wc -l)" = 1 ] && kill -9 "$p"
+sh p=$(pgrep -f -- "^ofx-list --watch $OFX_DIR( --git)?\$") && [ "$(echo "$p" | wc -l)" = 1 ] && kill -9 "$p"
 wait-for 3000 farwatch=0
 sh touch "$OFX_DIR/c.txt"
 wait-for 4000 farloading=0 n=3

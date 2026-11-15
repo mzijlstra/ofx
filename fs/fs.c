@@ -31,6 +31,7 @@
 #include "tree.c"
 #include "sandbox.c"   // (before git.c and thumbers.c: they run in it)
 #include "git.c"
+#include "fargit.c"   // (ofx-list --git: git for a far folder, plan.md step 10 B2)
 #include "thumbers.c"   // (before thumb.c: it runs them)
 #include "thumb.c"
 #include "bookmarks.c"
