@@ -1444,6 +1444,12 @@ blocks each of these for up to gvfs's 90 s. On a thread it also holds ofx's exit
         answering". A share slow but answering is counted however long it takes.
       - **The search walks a far folder only when started there**, through a child; a search from
         a local folder still skips the far mounts and links below it ("skipped 1 network folder").
+    - **B4a done 2026-11-15** (a050370 and the review's LOWs; reviewer-2 SHIP): Properties on a far
+      folder counts on Count (or `c`), in `ofx-list --du` (fs/fardu.c), whose sums the walk thread
+      reads as they come; ofx makes no syscall on the share for it (reviewer-2, strace). 5 s with
+      nothing from the child (it ticks every entry, a failed stat or a mount point too: the review's
+      LOW) stops it, its drive held, "stopped: <drive> isn't answering", Count offered again; no
+      ofx-list says so. far_child_run gained a quiet mode (no deadline for the whole).
 11. **A look at the other Omarchy file browsers** (Michael, 2026-11-11): DHH's folio
     (github.com/omacom/folio, started 2026-11-10) and flea (github.com/thisisgm/flea). Read each
     (its README, its code, a build if it builds without touching the desktop) and write a short
