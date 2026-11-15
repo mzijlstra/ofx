@@ -80,4 +80,21 @@ expect sel=repo
 key enter
 wait-for 5000 gitshown=1 gitn=1
 expect gitfarstops=1
+# A far repository whose git runs out of time once (4 s, past git's 3 s; step 10 B2 review): its
+# child answers the paths alone, which isn't "no repository", so a change once git is fast again is
+# asked (after the gap: ten times that status's time, about 30 s) and shown.
+sh printf '#!/bin/sh\ncase "$(pwd -P)" in *share2*) sleep 4;; esac\nexec /usr/bin/git "$@"\n' > "$OFX_ROOT/fakes/git"
+key backspace
+wait-for 3000 faron=0 sel=repo
+key down
+expect sel=share2
+key enter
+wait-for 3000 faron=1 farloading=0 n=1
+sh sleep 3
+sh sleep 3
+expect gitshown=0 gitfarnone=0 gitfarstops=1
+sh printf '#!/bin/sh\nexec /usr/bin/git "$@"\n' > "$OFX_ROOT/fakes/git"
+sh printf 'e\n' >> "$OFX_DIR/a.txt"
+wait-for 45000 gitshown=1 gitn=1
+expect gitfarnone=0
 quit

@@ -878,7 +878,7 @@ static void script_state(char *out, size_t cap)
     sw(out, cap, &len, "gitcells=%d ", gitcells);
     sw(out, cap, &len, "infogit=%s ", infogit);
     sw(out, cap, &len, "gitdue=%d ", git.due != 0);
-    sw(out, cap, &len, "gitfar=%d gitfarbr=%d gitfarsw=%d gitfarstops=%d gitfarnone=%d ", atomic_load(&git.far_runs[0]), atomic_load(&git.far_runs[1]), atomic_load(&git.far_runs[2]), atomic_load(&git.far_stops), git.far_none[0] != 0);   // (ofx-list --git children started, and stopped unanswered: step 10 B2)
+    sw(out, cap, &len, "gitfar=%d gitfarbr=%d gitfarsw=%d gitfarstops=%d gitfarnone=%d ", atomic_load(&git.far_runs[0]), atomic_load(&git.far_runs[1]), atomic_load(&git.far_runs[2]), atomic_load(&git.far_stops), strcmp(git.far_none, app.cwd) == 0);   // (ofx-list --git children started, stopped unanswered, and the folder shown taken as in no repository: step 10 B2)
     sw(out, cap, &len, "branch=%s ", branch);
     sw(out, cap, &len, "brn=%d ", app.ui.br_n);
     sw(out, cap, &len, "brhere=%d ", app.ui.br_here);

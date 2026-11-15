@@ -778,9 +778,11 @@ static void test_far_git(void)
     CHECK(FG("status", (char *)at("fg/plain")) == 0 && fg_buf.len == 0);
     CHECK(FG("branches", (char *)at("fg/plain")) == 0 && fg_buf.len == 0);
     CHECK(FG("switch", (char *)at("fg/plain"), "main") == 0 && far_git_switch_parse(fg_buf, &got, msg, sizeof msg) && got == GSW_REFUSED);
-    // git that says nothing: nothing.
+    // git that says nothing (out of time, or failed) in a repository: the three paths alone, not
+    // nothing, which would read as no repository (step 10 B2 review: a slow repository asked again).
     put_exec(at("fg/bin/git"), "#!/bin/sh\nexit 128\n");
-    CHECK(FG("status", sub) == 0 && fg_buf.len == 0);
+    CHECK(FG("status", sub) == 0 && fg_buf.len > 0 && !far_git_status_split(fg_buf, top, real, gd, PATH_MAX, &raw));
+    CHECK(realpath(repo, want) && strcmp(fg_buf.p, want) == 0);
     // A wrong call.
     CHECK(FG("status", "rel") == 2 && FG("nope", sub) == 2 && FG("status", sub, "x") == 2 && FG("switch", sub) == 2 && FG("status") == 2);
     git_run_ms = GIT_RUN_MS;

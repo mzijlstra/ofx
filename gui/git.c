@@ -25,6 +25,7 @@ typedef struct {
     bool    ignored;            // the folder is ignored, or inside one that is: all of it
     bool    far;                // asked of ofx-list (a far folder: step 10 B2)
     bool    answered;           // (far) its child answered, a repository or not (else: killed, or it failed)
+    bool    none;               // (far) its child said it is in no repository (an empty answer; git out of time there gives the paths alone)
 } GitSlot;
 
 // A far folder's child: the time it has past git's own (its look for .git there, its start), and
@@ -67,8 +68,9 @@ static struct {
 // (cap) and *len: true when the child answered (its output ended). The thread's, git.mu not held.
 // Waits up to ms (git's own time) and GIT_FAR_SLACK_MS more; stops early at ofx's quit, or when
 // *gen moves on from want (a newer ask; gen NULL: never, a switch). A child that didn't answer is
-// killed and held, as a far lister is (far_hold: one still in the kernel holds back the next for its
-// drive); a switch's is let run at ofx's quit (keep), as an in-process one is (BoxJob.outlive).
+// killed and held, as a far lister is (far_hold_as: one still in the kernel holds back the next for
+// its drive; one past its deadline at once, as an action's); a switch's is let run at ofx's quit
+// (keep), as an in-process one is (BoxJob.outlive).
 static bool git_far_run(const char *op, const char *dir, const char *name, char *buf, isize cap, isize *len, int ms, const u32 *gen, u32 want)
 {
     char prog[PATH_MAX];
@@ -80,7 +82,7 @@ static bool git_far_run(const char *op, const char *dir, const char *name, char 
     if (!child_start(argv, false, false, &c, &err)) return false;
     atomic_fetch_add(&git.far_runs[op[0] == 's' ? (op[1] == 't' ? 0 : 2) : 1], 1);
     i64 until = now_ms() + ms + GIT_FAR_SLACK_MS;
-    bool ended = false, quit = false;
+    bool ended = false, quit = false, stop = false;
     for (;;) {
         i64 slice = now_ms() + GIT_FAR_SLICE_MS;
         if (child_read(&c, buf, (size_t)cap, len, slice < until ? slice : until)) {
@@ -89,7 +91,7 @@ static bool git_far_run(const char *op, const char *dir, const char *name, char 
         }
         pthread_mutex_lock(&git.mu);
         quit = git.quit;
-        bool stop = quit || (gen && *gen != want);
+        stop = quit || (gen && *gen != want);
         pthread_mutex_unlock(&git.mu);
         if (stop || now_ms() >= until) break;
     }
@@ -98,7 +100,7 @@ static bool git_far_run(const char *op, const char *dir, const char *name, char 
     else {
         atomic_fetch_add(&git.far_stops, 1);
         pthread_mutex_lock(&far.mu);
-        far_hold(c.pidfd, dir);
+        far_hold_as(c.pidfd, dir, !stop);   // (past its deadline: not answering, said at once as an action's is; a newer ask or quit: far_hold's grace)
         pthread_mutex_unlock(&far.mu);
         if (far.started) far_word();
     }
@@ -178,6 +180,7 @@ static void *git_loop(void *arg)
             Str raw;
             g->answered = out && git_far_run("status", g->dir, NULL, out, cap, &len, git_run_ms, &git.gen, gen);
             g->repo = g->answered && far_git_status_split((Str){ out, len }, top, real, g->gitdir, PATH_MAX, &raw) && git_status_parse(&g->a, raw.p, raw.len, &g->g);
+            g->none = g->answered && len == 0;
         }
         if (g->repo) {
             size_t tn = strlen(top);
@@ -315,7 +318,7 @@ static bool git_take(void)
     const GitSlot *g = &git.slot[s];
     // (a far folder's index and HEAD: its watch child's, --git; ofx adds no watch there, step 10 B2)
     watch_git(g->repo && !g->far ? g->gitdir : NULL);
-    if (g->far && g->answered && !g->repo) {
+    if (g->far && g->none) {
         snprintf(git.far_none, sizeof git.far_none, "%s", g->dir);
         if (strcmp(g->dir, app.cwd) == 0) git.due = 0;   // (an ask put off meanwhile, as its listing came: none needed now)
     } else if (strcmp(git.far_none, g->dir) == 0) git.far_none[0] = 0;

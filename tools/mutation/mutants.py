@@ -3097,7 +3097,7 @@ MUTANTS += [
     ('fs/fargit.c', "    if (in.len < 2 || in.p[1] != '\\n' || in.p[0] < '0' || in.p[0] > '0' + GSW_GOING) return false;", "    if (in.len < 2 || in.p[0] < '0' || in.p[0] > '0' + GSW_GOING) return false;"),   # (step 10 B2)
     ('fs/fargit.c', "    if (in.len < 2 || in.p[1] != '\\n' || in.p[0] < '0' || in.p[0] > '0' + GSW_GOING) return false;", "    if (in.len < 2 || in.p[1] != '\\n' || in.p[0] < '0') return false;"),   # (step 10 B2)
     ('fs/fargit.c', '    if (argc < 2 || argv[1][0] != \'/\') return 2;', '    if (argc < 2) return 2;'),   # (step 10 B2)
-    ('fs/fargit.c', '        if (len == 0) return 0;\n', ''),   # (step 10 B2)
+    ('fs/fargit.c', '        git_gitdir(top, gitdir, sizeof gitdir);\n        fprintf(o, "%s%c%s%c%s%c"', '        if (len == 0) return 0;\n        git_gitdir(top, gitdir, sizeof gitdir);\n        fprintf(o, "%s%c%s%c%s%c"'),   # (step 10 B2 review: git out of time answers the paths alone, not nothing)
     ('fs/fargit.c', '        if (!repo || !git_branches("git", real, top, b)) return 0;', '        if (!git_branches("git", real, top, b)) return 0;'),   # (step 10 B2)
     ('fs/fargit.c', 'GitSwitch got = repo ? git_switch(', 'GitSwitch got = true ? git_switch('),   # (step 10 B2)
     ('fs/fargit.c', '    if (strcmp(mode, "switch") == 0 && argc == 3) {', '    if (strcmp(mode, "switch") == 0) {'),   # (step 10 B2)

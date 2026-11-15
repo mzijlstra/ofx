@@ -1395,6 +1395,16 @@ blocks each of these for up to gvfs's 90 s. On a thread it also holds ofx's exit
       removable drives (`far_watchable`); a watch that ends hands over to the timer. Found on the
       way: a lister left by a relist made the next action "not tried"; a child left as ofx moved on
       now counts against its share only after 1 s (FAR_STUCK_MS), a silent one at once.
+    - **B2 done 2026-11-15** (acd4e44 + the review's fix; reviewer-2 SHIP after one MEDIUM): a far
+      folder's git status, branch menu and switch run in `ofx-list --git` (fs/fargit.c), never in
+      ofx; a far watch with `--git` reports its repository's index and HEAD. The status's gap is
+      max(1 s, 10 x its last time). A folder whose child says "no repository" isn't asked again
+      that visit. The review's MEDIUM: git out of time there answered as "no repository", so one
+      slow status hid the branch and the git column for the visit; now the child answers the paths
+      alone and ofx keeps asking (f16b). A git child past its deadline counts against its drive at
+      once, as an action's. Known, accepted: a `git init` made from outside in a far folder taken
+      as no repository shows only when the folder is entered again (its watch child found no git
+      folder at its start, so no `git` line comes).
 11. **A look at the other Omarchy file browsers** (Michael, 2026-11-11): DHH's folio
     (github.com/omacom/folio, started 2026-11-10) and flea (github.com/thisisgm/flea). Read each
     (its README, its code, a build if it builds without touching the desktop) and write a short

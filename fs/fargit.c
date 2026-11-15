@@ -4,7 +4,8 @@
 // and its reflog for the branch menu, and a switch. ofx kills the child if it doesn't answer in its
 // time, as for a listing. What it writes, read back by the parsers below (gui/git.c):
 //   status:   "<top>\0<folder resolved>\0<git folder>\0" then git status's own output; nothing
-//             outside a repository, or when git didn't answer.
+//             outside a repository; the three paths alone when git didn't answer (ofx asks again
+//             later: a slow repository isn't taken as none; step 10 B2 review).
 //   branches: "<n> <total> <cur> <more>\n" then n lines "<commit time> <name>\n"; nothing as above.
 //   switch:   "<GitSwitch>\n<what git said>".
 // Included by fs.c after git.c.
@@ -79,7 +80,6 @@ static int far_git_serve(FILE *o, int argc, char **argv, char *out, isize cap, G
     if (strcmp(mode, "status") == 0 && argc == 2) {
         if (!repo) return 0;
         isize len = git_status_out("git", real, top, out, cap);
-        if (len == 0) return 0;
         git_gitdir(top, gitdir, sizeof gitdir);
         fprintf(o, "%s%c%s%c%s%c", top, 0, real, 0, gitdir, 0);
         fwrite(out, 1, (size_t)len, o);
