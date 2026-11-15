@@ -65,6 +65,8 @@ sh sleep 4.5
 sh printf 'd\n' >> "$OFX_DIR/a.txt"
 wait-for 3000 gitdue=1
 wait-for 25000 gitdue=0
+# (that put-off status answered first, about 1 s: a stop of it would count below; step 10 B2 confirm)
+sleep 3000
 # Leaving a far folder whose child hasn't answered (git there takes 3 s now): the child is stopped
 # and held, and the next folder's status doesn't wait for it.
 sh printf '#!/bin/sh\ncase "$(pwd -P)" in *share2*) sleep 3;; esac\nexec /usr/bin/git "$@"\n' > "$OFX_ROOT/fakes/git"
@@ -90,8 +92,8 @@ key down
 expect sel=share2
 key enter
 wait-for 3000 faron=1 farloading=0 n=1
-sh sleep 3
-sh sleep 3
+# (a wait with frames on, not sh: the answer must be taken before the put-off ask replaces it)
+sleep 6000
 expect gitshown=0 gitfarnone=0 gitfarstops=1
 sh printf '#!/bin/sh\nexec /usr/bin/git "$@"\n' > "$OFX_ROOT/fakes/git"
 sh printf 'e\n' >> "$OFX_DIR/a.txt"
