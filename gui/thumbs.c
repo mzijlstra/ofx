@@ -7,9 +7,16 @@
 // An answer is remembered under "<px>:<path>" with the file's mtime, the texture or "none": asked
 // again only when the mtime changes (the rule from Nemo's loop), or when its texture was dropped
 // to keep at most THUMB_HELD_MAX bytes of them (the least recently drawn first).
+//
+// A far file's (plan.md step 10 B3): the worker reads the cache as for any file (it is local), and
+// one to make is made by `ofx-list --thumb`, a child (fs/farthumb.c) that writes it to the cache,
+// which the worker then reads: ofx never reads a far file. One such child a drive at a time (the
+// other worker takes another drive's, or a local one). One past its time is killed, and its drive
+// counts as not answering at once (far_stuck): no preview is made there until it is gone, and the
+// files it held are asked again then (TG_LATE).
 
 enum { THUMB_WORKERS = 2, THUMB_QUEUE = 64, THUMB_DONE = 8, THUMB_PX_MAX = 512, THUMB_ENTRIES = 8192,
-       THUMB_HELD_MAX = MiB(64), THUMB_WORK_MEM = MiB(192) };
+       THUMB_HELD_MAX = MiB(64), THUMB_WORK_MEM = MiB(192), THUMB_FAR_DECODE_MS = 5000 };   // (a far file read and decoded by its child: 10 MiB at most)
 
 typedef enum { TS_UNKNOWN, TS_ASKED, TS_SHOWN, TS_NONE, TS_DROPPED } ThumbState;
 
@@ -30,6 +37,8 @@ typedef struct {
     bool      make;
     int       px;
     i64       src_max;   // the largest file it may make one of (ofx.conf's preview-max-size, F10)
+    bool      far;       // on a far drive: made by a child (step 10 B3)
+    char      drive[PATH_MAX];   // (far) its drive (far_drive_of): one child a drive at a time
     char      path[PATH_MAX];
 } ThumbReq;
 
@@ -60,7 +69,7 @@ static struct {
     isize      held, held_max;
     i64        frame;
     char       root[PATH_MAX];   // the cache; "" when there is no HOME to find it from
-    int        got[TG_CHANGED + 1];   // answers taken, by kind, for the tests
+    int        got[TG_LATE + 1];   // answers taken, by kind, for the tests
     int        drawn_now;   // previews drawn in this frame (the last one, between frames)
     int        resets, evicted;
     bool       off;        // ofx.conf's previews = off (F10): none made or read
@@ -70,6 +79,12 @@ static struct {
     // Shared, under mu.
     pthread_t       th[THUMB_WORKERS];
     bool            started[THUMB_WORKERS], quit;
+    const char     *exe;     // this ofx (app.exe: ofx-list is found beside it), for a far file's child
+    char            far_now[THUMB_WORKERS][PATH_MAX];   // the drive each worker's far child is on ("" none)
+    char            far_late[PATH_MAX];   // a drive whose child was past its time, and when: none started there meanwhile
+    i64             far_late_at;
+    atomic_int      far_runs, far_stops;   // far children started, and stopped unanswered (thumbfar=, thumbfarstops=)
+    int             far_most;   // the most far drives taken at once (thumbfarmost=: one drive, one child)
     pthread_mutex_t mu;
     pthread_cond_t  cv;      // a request came, or there is room for an answer
     u32             gen;     // bumped by a reset: older answers are dropped
@@ -79,6 +94,93 @@ static struct {
     int             dn;
 } thumbs = { .mu = PTHREAD_MUTEX_INITIALIZER, .cv = PTHREAD_COND_INITIALIZER };
 
+// Whether drive's last far child was late a moment ago (thumbs.mu held): none is started there for
+// FAR_STUCK_MS, so a share that answers late isn't asked again and again.
+static bool thumb_far_late(const char *drive)
+{
+    return strcmp(thumbs.far_late, drive) == 0 && now_ms() - thumbs.far_late_at < FAR_STUCK_MS;
+}
+
+// The far drive a folder is on, and whether previews may be made there now (it isn't held by a child
+// that didn't answer, far_stuck, nor late a moment ago), judged once a frame (the main thread's: the
+// mount list).
+static struct {
+    i64  frame;
+    char dir[PATH_MAX], drive[PATH_MAX];
+    bool ok;
+} thumb_far_at = { .frame = -1 };
+
+// Whether the file at path, on a far drive, may have its preview made now; its drive into drive.
+static bool thumb_far_ok(const char *path, char *drive, size_t cap)
+{
+    Str d = path_dir(str_from_c(path));
+    if (thumb_far_at.frame != thumbs.frame || !str_eq(d, str_from_c(thumb_far_at.dir))) {
+        snprintf(thumb_far_at.dir, sizeof thumb_far_at.dir, "%.*s", STR_ARG(d));
+        thumb_far_at.ok = far_drive_of(thumb_far_at.dir, thumb_far_at.drive, sizeof thumb_far_at.drive) && !far_stuck(thumb_far_at.dir);
+        thumb_far_at.frame = thumbs.frame;
+        pthread_mutex_lock(&thumbs.mu);
+        if (thumb_far_late(thumb_far_at.drive)) thumb_far_at.ok = false;
+        pthread_mutex_unlock(&thumbs.mu);
+    }
+    snprintf(drive, cap, "%s", thumb_far_at.drive);
+    return thumb_far_at.ok;
+}
+
+// The queue's next request worker w may take (thumbs.mu held): the first not on a far drive another
+// worker's child is on. Its index from rhead; -1 none.
+static int thumb_pick(int w)
+{
+    for (int k = 0; k < thumbs.rn; k++) {
+        const ThumbReq *r = &thumbs.req[(thumbs.rhead + k) % THUMB_QUEUE];
+        bool held = false;
+        for (int o = 0; o < THUMB_WORKERS && r->far && r->make && !held; o++) held = o != w && strcmp(thumbs.far_now[o], r->drive) == 0;
+        if (!held) return k;
+    }
+    return -1;
+}
+
+// A far child's stop: ofx's quit, or a reset since its ask (arg: the ask's gen).
+static FarChildStop thumb_far_stop(const void *arg)
+{
+    pthread_mutex_lock(&thumbs.mu);
+    FarChildStop why = thumbs.quit ? FC_QUIT : thumbs.gen != *(const u32 *)arg ? FC_STOP : FC_GO;
+    pthread_mutex_unlock(&thumbs.mu);
+    return why;
+}
+
+// Worker w's far file r (q its ask, make off), its drive taken (thumbs.far_now[w], given back here):
+// read from the cache, else made there by its child and read back. TG_LATE when the child didn't
+// answer in its time, or its drive's last one didn't a moment ago.
+static ThumbGot thumb_far(int w, const ThumbReq *r, ThumbAsk *q, Arena *a, Img *out)
+{
+    ThumbGot got = thumb_get(a, q, out);   // (the cache is local)
+    pthread_mutex_lock(&thumbs.mu);
+    bool late = thumb_far_late(r->drive);   // (asked in the frame it went late)
+    if (got == TG_CACHED || late) thumbs.far_now[w][0] = 0, pthread_cond_broadcast(&thumbs.cv);
+    pthread_mutex_unlock(&thumbs.mu);
+    if (got == TG_CACHED) return got;
+    if (late) return TG_LATE;
+    char kind[8], px[16], mtime[24], size[24], src_max[24];
+    snprintf(kind, sizeof kind, "%d", (int)r->kind), snprintf(px, sizeof px, "%d", r->px);
+    snprintf(mtime, sizeof mtime, "%lld", (long long)r->mtime), snprintf(size, sizeof size, "%lld", (long long)r->size);
+    snprintf(src_max, sizeof src_max, "%lld", (long long)r->src_max);
+    const char *args[] = { "--thumb", kind, px, mtime, size, src_max, thumbs.root, r->path, r->exec, NULL };
+    char buf[8];
+    isize len;
+    int ms = r->kind == TK_EXEC ? thumb_run_ms : thumb_run_ms < THUMB_FAR_DECODE_MS ? thumb_run_ms : THUMB_FAR_DECODE_MS;
+    FarChildEnd end = far_child_run(thumbs.exe, r->path, args, buf, sizeof buf, &len, ms, thumb_far_stop, &r->gen, false, &thumbs.far_runs, &thumbs.far_stops);
+    pthread_mutex_lock(&thumbs.mu);
+    thumbs.far_now[w][0] = 0;
+    if (end == FCE_LATE) snprintf(thumbs.far_late, sizeof thumbs.far_late, "%s", r->drive), thumbs.far_late_at = now_ms();
+    pthread_cond_broadcast(&thumbs.cv);   // (a request for this drive may wait in the queue)
+    pthread_mutex_unlock(&thumbs.mu);
+    if (end == FCE_LATE) return TG_LATE;
+    if (end != FCE_ANSWERED || !far_thumb_parse((Str){ buf, len }, &got)) return TG_NONE;
+    if (got != TG_MADE && got != TG_CACHED) return got;
+    arena_reset(a);
+    return thumb_get(a, q, out) == TG_CACHED ? got : TG_NONE;   // (made there: now read back, as any cached one)
+}
+
 static void *thumb_loop(void *arg)
 {
     int w = (int)(intptr_t)arg;
@@ -86,16 +188,25 @@ static void *thumb_loop(void *arg)
     arena_init(&a, "thumb worker", thumb_work_mem[w], sizeof thumb_work_mem[w]);
     pthread_mutex_lock(&thumbs.mu);
     for (;;) {
-        while (!thumbs.quit && thumbs.rn == 0) pthread_cond_wait(&thumbs.cv, &thumbs.mu);
+        int k;
+        while (!thumbs.quit && (k = thumb_pick(w)) < 0) pthread_cond_wait(&thumbs.cv, &thumbs.mu);
         if (thumbs.quit) break;
-        ThumbReq r = thumbs.req[thumbs.rhead];
+        ThumbReq *at = &thumbs.req[(thumbs.rhead + k) % THUMB_QUEUE];
+        ThumbReq r = *at;
+        if (k) *at = thumbs.req[thumbs.rhead];   // (the head moves into its place: the queue is only this frame's)
         thumbs.rhead = (thumbs.rhead + 1) % THUMB_QUEUE, thumbs.rn--, thumbs.busy++;
+        if (r.far && r.make) {   // (its drive taken as it is picked: one child a drive; thumb_far gives it back)
+            snprintf(thumbs.far_now[w], PATH_MAX, "%s", r.drive);
+            int now = 0;
+            for (int o = 0; o < THUMB_WORKERS; o++) now += thumbs.far_now[o][0] != 0;
+            if (now > thumbs.far_most) thumbs.far_most = now;
+        }
         pthread_mutex_unlock(&thumbs.mu);
         arena_reset(&a);
         Img out = { 0 };
         ThumbAsk q = { .path = r.path, .mtime = r.mtime, .size = r.size, .kind = r.kind, .exec = r.exec, .make = r.make, .px = r.px, .root = thumbs.root,
                        .src_max = r.src_max };
-        ThumbGot got = thumb_get(&a, &q, &out);
+        ThumbGot got = r.far && r.make ? (q.make = false, thumb_far(w, &r, &q, &a, &out)) : thumb_get(&a, &q, &out);
         isize used = a.used;
         pthread_mutex_lock(&thumbs.mu);
         while (!thumbs.quit && thumbs.dn == THUMB_DONE) pthread_cond_wait(&thumbs.cv, &thumbs.mu);
@@ -116,8 +227,9 @@ static void *thumb_loop(void *arg)
     return NULL;
 }
 
-static void thumbs_start(Arena *scratch)   // (scratch: for reading the thumbnailers)
+static void thumbs_start(Arena *scratch, const char *exe)   // (scratch: for reading the thumbnailers; exe: app.exe, filled before any far ask)
 {
+    thumbs.exe = exe;
     if (!thumb_root(thumbs.root, sizeof thumbs.root)) thumbs.root[0] = 0;
     arena_init(&thumbs.arena, "thumbs", thumb_entry_mem, sizeof thumb_entry_mem);
     strmap_init(&thumbs.of, &thumbs.arena, THUMB_ENTRIES * 2);
@@ -208,13 +320,19 @@ static Texture2D *thumb_for(const char *path, i64 mtime, i64 size, Str mime, boo
         kind = thumb_kind(mime);
         if (kind == TK_NONE && thumbs.exec_on && (exec = thumbers_find(&thumbers, mime))) kind = TK_EXEC;
     }
-    if ((e->state == TS_UNKNOWN && (draw || kind != TK_NONE)) || (draw && e->state == TS_DROPPED)) {
+    // A far file's to make (step 10 B3): asked only while its drive answers (else left unknown, and
+    // asked once it does); made by a child.
+    char drive[PATH_MAX] = "";
+    bool on_far = !local && kind != TK_NONE;
+    bool may = !on_far || thumb_far_ok(path, drive, sizeof drive);
+    if (may && ((e->state == TS_UNKNOWN && (draw || kind != TK_NONE)) || (draw && e->state == TS_DROPPED))) {
         pthread_mutex_lock(&thumbs.mu);
         if (thumbs.rn < THUMB_QUEUE) {
             ThumbReq *r = &thumbs.req[(thumbs.rhead + thumbs.rn++) % THUMB_QUEUE];
             *r = (ThumbReq){ .gen = thumbs.gen, .entry = k, .mtime = mtime, .size = size, .kind = kind, .exec = exec,
-                             .make = local && kind != TK_NONE && (kind == TK_EXEC || size <= thumbs.src_max), .px = px, .src_max = thumbs.src_max };
-            snprintf(r->path, sizeof r->path, "%s", path);
+                             .make = kind != TK_NONE && (kind == TK_EXEC || size <= thumbs.src_max), .px = px, .src_max = thumbs.src_max,   // (any drive: a far one's by a child)
+                             .far = on_far };
+            snprintf(r->path, sizeof r->path, "%s", path), snprintf(r->drive, sizeof r->drive, "%s", drive);
             e->state = TS_ASKED;
             pthread_cond_broadcast(&thumbs.cv);   // (one cv for a request and for room: a signal could wake a worker waiting for room)
         }
@@ -240,7 +358,7 @@ static bool thumbs_take(void)
         // Its mtime is the asked one: thumb_for leaves an asked entry's mtime alone, and asks
         // again after this answer when the file has changed meanwhile.
         if (e->state != TS_ASKED) continue;
-        e->state = TS_NONE;
+        e->state = d->got == TG_LATE ? TS_UNKNOWN : TS_NONE;   // (late: asked again once its drive answers)
         if (d->w > 0) {
             Image img = { .data = d->px, .width = d->w, .height = d->h, .mipmaps = 1, .format = PIXELFORMAT_UNCOMPRESSED_R8G8B8A8 };
             e->tex = LoadTextureFromImage(img);

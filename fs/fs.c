@@ -34,6 +34,7 @@
 #include "fargit.c"   // (ofx-list --git: git for a far folder, plan.md step 10 B2)
 #include "thumbers.c"   // (before thumb.c: it runs them)
 #include "thumb.c"
+#include "farthumb.c"   // (ofx-list --thumb: a far file's preview made, plan.md step 10 B3)
 #include "bookmarks.c"
 #include "clean.c"
 #include "folders.c"   // (after clean.c: its drive rules)

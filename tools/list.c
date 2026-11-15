@@ -5,6 +5,8 @@
 // ofx-list --watch <folder> [--git]: the folder watched for ofx (plan.md step 10 B1, fs/farwatch.c);
 // --git, its repository's index and HEAD too (step 10 B2).
 // ofx-list --git <status|branches|switch> <folder> [<branch>]: git there (step 10 B2, fs/fargit.c).
+// ofx-list --thumb <kind> <px> <mtime> <size> <src_max> <root> <path> [<exec>]: a far file's preview
+// made into the cache (step 10 B3, fs/farthumb.c).
 // ofx-list --shares: the shares gvfs has mounted, as gvfs's FUSE folders show them (step 5,
 // fs/connect.c's gvfs_shares): ofx never reads those folders itself.
 #include "../base/base.c"
@@ -16,6 +18,7 @@
 static u8 mem[MiB(1)];   // one entry's name and link target at a time
 static char git_out[GIT_OUT_MAX];   // (--git status: git's output; touched only as it comes)
 static GitBranches git_br;          // (--git branches)
+static _Alignas(4096) u8 thumb_mem[MiB(192)];   // (--thumb: a decode's, as ofx's preview workers'; touched only as used)
 
 int main(int argc, char **argv)
 {
@@ -29,6 +32,11 @@ int main(int argc, char **argv)
         return far_watch_serve(stdin, stdout, argv[2], git ? gitdir : NULL);
     }
     if (argc >= 2 && strcmp(argv[1], "--git") == 0) return far_git_serve(stdout, argc - 2, argv + 2, git_out, sizeof git_out, &git_br);
+    if (argc >= 2 && strcmp(argv[1], "--thumb") == 0) {
+        Arena a;
+        arena_init(&a, "ofx-list --thumb", thumb_mem, sizeof thumb_mem);
+        return far_thumb_serve(stdout, argc - 2, argv + 2, &a);
+    }
     if (argc == 2 && strcmp(argv[1], "--shares") == 0) {
         Arena a;
         arena_init(&a, "ofx-list", mem, sizeof mem);

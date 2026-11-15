@@ -73,17 +73,18 @@ expect view=list previews=0
 key ctrl-2
 wait 2
 expect previews=5
-# A network drive: no preview made there, nothing written (its listing ofx-list's, F16). far/ opens in the icon view (its own, in
-# run.sh's state file), so its first frame draws cells: the drive is far's from that frame on, not
-# the folder left's (2026-11-04: with tree's, that frame asked for x.png).
+# A network drive: its preview made by ofx-list --thumb, a child (plan.md step 10 B3; until then none
+# was made there), written to the cache like any, and read back; ofx reads no file there (its listing
+# ofx-list's, F16). far/ opens in the icon view (its own, in run.sh's state file), so its first frame
+# draws cells: the drive is far's from that frame on, not the folder left's (2026-11-04: with tree's,
+# that frame asked for x.png in-process).
 key home
 expect sel=far
 key enter
 wait-for 5000 view=icons herelocal=0 faron=1 farloading=0
-wait-for 5000 thumbbusy=0
-wait 2
-expect previews=0 thumbmade=11 thumbnone=5
-sh test ! -e "$OFX_ROOT/cache/thumbnails/normal/$(printf 'file://%s' "$OFX_DIR/x.png" | md5sum | cut -c1-32).png"
+wait-for 5000 thumbbusy=0 previews=1
+expect thumbmade=12 thumbnone=4 thumbfar=1 thumbfarstops=0
+sh test -e "$OFX_ROOT/cache/thumbnails/normal/$(printf 'file://%s' "$OFX_DIR/x.png" | md5sum | cut -c1-32).png"
 key backspace
 wait-for 5000 herelocal=1 previews=5
 quit

@@ -789,6 +789,78 @@ static void test_far_git(void)
     env_restore(), env_restore(), env_restore();
 }
 
+// ofx-list --thumb (plan.md step 10 B3): a far file's preview made into the cache by the child, read
+// back as ofx reads it; its answer parsed; a wrong call refused.
+static Str ft_buf;
+static int ft_run(int argc, char **argv)
+{
+    static char *mem;
+    static size_t len;
+    free(mem), mem = NULL, len = 0;
+    FILE *f = open_memstream(&mem, &len);
+    if (!f) return -1;
+    Arena a;
+    arena_init(&a, "far thumb test", thumb_test_mem, sizeof thumb_test_mem);
+    int rc = far_thumb_serve(f, argc, argv, &a);
+    fclose(f);
+    ft_buf = (Str){ arena_cstr(&ta, (Str){ mem, (isize)len }), (isize)len };
+    return rc;
+}
+
+#define FT(...) ft_run((int)COUNT(((char *[]){ __VA_ARGS__ })), (char *[]){ __VA_ARGS__ })
+
+static void test_far_thumb(void)
+{
+    arena_reset(&ta);
+    ops_guard(root);
+    ThumbGot got;
+    CHECK(far_thumb_parse(S("1\n"), &got) && got == TG_CACHED && far_thumb_parse(S("5\n"), &got) && got == TG_CHANGED);
+    CHECK(!far_thumb_parse(S("6\n"), &got) && !far_thumb_parse(S("2"), &got) && !far_thumb_parse(S("12\n"), &got) && !far_thumb_parse(STR_EMPTY, &got));
+    CHECK(!far_thumb_parse(S("1\nx"), &got));
+    char cache[PATH_MAX], p[PATH_MAX], mt[24], sz[24], src[24];
+    snprintf(cache, sizeof cache, "%s", at("ft/cache/thumbnails"));
+    snprintf(p, sizeof p, "%s", at("ft/share/a.png"));
+    Arena a;
+    arena_init(&a, "far thumb test", thumb_test_mem, sizeof thumb_test_mem);
+    Str png;
+    CHECK(png_encode(&a, halves(&a, 300, 200), NULL, 0, 0, &png));
+    mkdirs(at("ft/share"));
+    put_bytes(p, png.p, (size_t)png.len);
+    set_mtime(p, 1700000000);
+    snprintf(mt, sizeof mt, "%lld", (long long)mtime_of(p)), snprintf(sz, sizeof sz, "%lld", (long long)size_of(p));
+    snprintf(src, sizeof src, "%lld", (long long)CONF_PREVIEW_MAX);
+    char kind[8];
+    snprintf(kind, sizeof kind, "%d", TK_PNG);
+    // Made and written to the cache, as thumb_get makes a local one; read back by the parent's own read.
+    CHECK(FT(kind, "48", mt, sz, src, cache, p) == 0 && far_thumb_parse(ft_buf, &got) && got == TG_MADE);
+    int w, h;
+    CHECK(cached_fresh(&a, cache, "normal", p, &w, &h) && w == 128 && h == 85);
+    ThumbAsk q = ask(p, TK_PNG, 48, cache);
+    Img out;
+    q.make = false;
+    CHECK(thumb_get(&a, &q, &out) == TG_CACHED && out.w == 48 && out.h == 32);
+    // Asked again: the cache's.
+    CHECK(FT(kind, "48", mt, sz, src, cache, p) == 0 && far_thumb_parse(ft_buf, &got) && got == TG_CACHED);
+    // A listing older than the file: changed, nothing made.
+    CHECK(FT(kind, "256", "1600000000", sz, src, cache, p) == 0 && far_thumb_parse(ft_buf, &got) && got == TG_CHANGED);
+    // Past preview-max-size: none (not read whole).
+    CHECK(FT(kind, "256", mt, sz, "10", cache, p) == 0 && far_thumb_parse(ft_buf, &got) && got == TG_NONE);
+    // Not a PNG: failed, written to fail/ofx/, then known.
+    char bad[PATH_MAX], bmt[24], bsz[24];
+    snprintf(bad, sizeof bad, "%s", at("ft/share/bad.png"));
+    put(bad, "not a png");
+    snprintf(bmt, sizeof bmt, "%lld", (long long)mtime_of(bad)), snprintf(bsz, sizeof bsz, "%lld", (long long)size_of(bad));
+    CHECK(FT(kind, "48", bmt, bsz, src, cache, bad) == 0 && far_thumb_parse(ft_buf, &got) && got == TG_FAILED);
+    CHECK(FT(kind, "48", bmt, bsz, src, cache, bad) == 0 && far_thumb_parse(ft_buf, &got) && got == TG_FAIL_KNOWN);
+    // Wrong calls: no kind ofx makes, an exec line missing or extra, a relative path or cache, a bad number.
+    char ex[8];
+    snprintf(ex, sizeof ex, "%d", TK_EXEC);
+    CHECK(FT("0", "48", mt, sz, src, cache, p) == 2 && FT(ex, "48", mt, sz, src, cache, p) == 2 && FT(kind, "48", mt, sz, src, cache, p, "x %i") == 2);
+    CHECK(FT(kind, "48", mt, sz, src, "rel", p) == 2 && FT(kind, "48", mt, sz, src, cache, "rel") == 2 && FT(kind, "0", mt, sz, src, cache, p) == 2);
+    CHECK(FT(kind, "48x", mt, sz, src, cache, p) == 2 && FT(kind, "48", "", sz, src, cache, p) == 2 && FT(kind, "48", mt, "-1", src, cache, p) == 2 && FT(kind, "48") == 2);
+    CHECK(FT("6", "48", mt, sz, src, cache, p) == 2 && FT(kind, "48", mt, sz, "-1", cache, p) == 2);
+}
+
 static void test_far_do(void)
 {
     arena_reset(&ta);

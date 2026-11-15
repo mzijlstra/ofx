@@ -775,7 +775,7 @@ static void app_start(void)
     far_start_thread();
     walk_start();
     search_start();
-    thumbs_start(&scratch);
+    thumbs_start(&scratch, app.exe);
     git_start();
     space_start();
     timer_start();

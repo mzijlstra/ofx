@@ -3101,4 +3101,17 @@ MUTANTS += [
     ('fs/fargit.c', '        if (!repo || !git_branches("git", real, top, b)) return 0;', '        if (!git_branches("git", real, top, b)) return 0;'),   # (step 10 B2)
     ('fs/fargit.c', 'GitSwitch got = repo ? git_switch(', 'GitSwitch got = true ? git_switch('),   # (step 10 B2)
     ('fs/fargit.c', '    if (strcmp(mode, "switch") == 0 && argc == 3) {', '    if (strcmp(mode, "switch") == 0) {'),   # (step 10 B2)
+    # plan.md step 10 B3: ofx-list --thumb.
+    ('fs/farthumb.c', "in.p[0] > '0' + TG_CHANGED) return false;", "in.p[0] > '0' + TG_LATE) return false;"),
+    ('fs/farthumb.c', "if (in.len != 2 || in.p[1]", "if (in.len < 2 || in.p[1]"),
+    ('fs/farthumb.c', "kind <= TK_NONE || ", ""),
+    ('fs/farthumb.c', " || kind > TK_EXEC", ""),
+    ('fs/farthumb.c', " || (kind == TK_EXEC) != (argc == 8)", ""),
+    ('fs/farthumb.c', "if (*end || argv[1 + k][0] == 0) return 2;", "if (*end) return 2;"),
+    ('fs/farthumb.c', "if (v[0] <= 0 || ", "if ("),
+    ('fs/farthumb.c', " || v[2] < 0", ""),
+    ('fs/farthumb.c', " || v[3] < 0", ""),
+    ('fs/farthumb.c', " || argv[5][0] != '/'", ""),
+    ('fs/farthumb.c', " || argv[6][0] != '/') return 2;", ") return 2;"),
+    ('fs/farthumb.c', ".make = true, .px", ".make = false, .px"),
 ]

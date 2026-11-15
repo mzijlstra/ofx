@@ -170,15 +170,14 @@ MUTANTS = [
     ('gui/icons.c', "return app.icons_missed = true, arena_restore(&scratch, mark), NULL;", "return arena_restore(&scratch, mark), NULL;"),
     # F6.4: previews in the icon view
     (TB, "        if (thumbs.e[i].state == TS_ASKED) thumbs.e[i].state = TS_UNKNOWN;\n", ""),
-    (TB, "    if ((e->state == TS_UNKNOWN && (draw || kind != TK_NONE)) || (draw && e->state == TS_DROPPED)) {", "    if (e->state == TS_UNKNOWN || e->state == TS_DROPPED) {"),
-    (TB, "    if ((e->state == TS_UNKNOWN && (draw || kind != TK_NONE)) || (draw && e->state == TS_DROPPED)) {", "    if (e->state == TS_UNKNOWN || (draw && e->state == TS_DROPPED)) {"),
+    (TB, "    if (may && ((e->state == TS_UNKNOWN && (draw || kind != TK_NONE)) || (draw && e->state == TS_DROPPED))) {", "    if (may && (e->state == TS_UNKNOWN || e->state == TS_DROPPED)) {"),
+    (TB, "    if (may && ((e->state == TS_UNKNOWN && (draw || kind != TK_NONE)) || (draw && e->state == TS_DROPPED))) {", "    if (may && (e->state == TS_UNKNOWN || (draw && e->state == TS_DROPPED))) {"),
     (TB, "    if (draw) e->drawn = thumbs.frame, thumbs.drawn_now++;", "    if (draw) thumbs.drawn_now++;"),
     (TB, "thumbs.e[i].state == TS_SHOWN && thumbs.e[i].drawn < thumbs.frame && (old < 0", "thumbs.e[i].state == TS_SHOWN && (old < 0"),
     (TB, "    while (thumbs.held > thumbs.held_max) {", "    while (0) {"),
     (TB, "    if (e->mtime != mtime && e->state != TS_ASKED) {", "    if (0) {"),
     (TB, "        if ((got == TG_CACHED || got == TG_MADE) && out.w <= THUMB_PX_MAX", "        if (got == TG_MADE && out.w <= THUMB_PX_MAX"),
-    (TB, '                             .make = local && kind != TK_NONE && (kind == TK_EXEC || size <= thumbs.src_max), .px = px, .src_max = thumbs.src_max };', '                             .make = kind != TK_NONE && (kind == TK_EXEC || size <= thumbs.src_max), .px = px, .src_max = thumbs.src_max };'),
-    (TB, '                             .make = local && kind != TK_NONE && (kind == TK_EXEC || size <= thumbs.src_max), .px = px, .src_max = thumbs.src_max };', '                             .make = local && kind != TK_NONE && size <= thumbs.src_max, .px = px, .src_max = thumbs.src_max };', 'f12'),
+    (TB, '.make = kind != TK_NONE && (kind == TK_EXEC || size <= thumbs.src_max)', '.make = kind != TK_NONE && size <= thumbs.src_max', 'f12'),
     ('gui/files.c', "    for (isize i = ahead; i < ahead + (isize)app.ui.list.rows * cols && i < app.list.n; i++) entry_thumb(i, false);\n", ""),
     ('gui/files.c', "        Texture2D *th = entry_thumb(i, true);", "        Texture2D *th = NULL;"),
     ('gui/files.c', "CLAY_SIZING_FIXED(th->width / s), CLAY_SIZING_FIXED(th->height / s)", "CLAY_SIZING_FIXED(px), CLAY_SIZING_FIXED(px)"),
@@ -1307,8 +1306,8 @@ MUTANTS = [
     ('gui/far.c', 'far.killed[far.nkilled].at = silent ? 0 : now_ms();', 'far.killed[far.nkilled].at = now_ms();', 'net'),   # (step 10 B1 review)
     ('gui/far.c', 'git ? "--git" : NULL, NULL };   // (--git', 'NULL, NULL };   // (--git', 'f16'),   # (step 10 B2)
     ('gui/git.c', '    return dir && app.conf.git_status && !(far_dir(dir) && far_stuck(dir));', '    return dir && app.conf.git_status && !far_dir(dir);', 'f16'),   # (step 10 B2)
-    ('gui/git.c', '        stop = quit || (gen && *gen != want);', '        stop = quit;', 'f16'),   # (step 10 B2: a newer ask stops the child)
-    ('gui/git.c', '        atomic_fetch_add(&git.far_stops, 1);\n', '', 'f16'),   # (step 10 B2)
+    ('gui/git.c', '    FarChildStop why = git.quit ? FC_QUIT : k->gen && *k->gen != k->want ? FC_STOP : FC_GO;', '    FarChildStop why = git.quit ? FC_QUIT : FC_GO;', 'f16'),   # (step 10 B2: a newer ask stops the child)
+    ('gui/far.c', '        atomic_fetch_add(stops, 1);\n', '', 'f16'),   # (step 10 B2)
     ('gui/git.c', '    if (none && on_far && git_may(app.cwd)) return;   // (no repository', '    if (0) return;   // (no repository', 'f16'),   # (step 10 B2)
     ('gui/git.c', '    if (g->far && g->none) {', '    if (0) {', 'f16'),   # (step 10 B2)
     ('gui/git.c', '            g->none = g->answered && len == 0;', '            g->none = g->answered && !g->repo;', 'f16'),   # (step 10 B2 review: git out of time there isn't no repository)
@@ -1319,4 +1318,16 @@ MUTANTS = [
     ('gui/git.c', '        if (strcmp(g->dir, app.cwd) == 0) git.due = 0;   // (an ask put off', '        if (0) git.due = 0;   // (an ask put off', 'f16'),   # (step 10 B2 base run: a put-off ask started a second child)
     ('gui/actions.c', '        git_ask(app.cwd);   // (the branch picked shows now', '        ;   // (the branch picked shows now', 'f16'),   # (step 10 B2 base run)
     ('gui/git.c', '        if (g->far) git.far_took = now_ms() - t0;', '        if (0) git.far_took = now_ms() - t0;', 'f16'),   # (step 10 B2: the gap's growth)
+    # plan.md step 10 B3: previews on far folders, made by ofx-list --thumb.
+    ('gui/thumbs.c', 'held = o != w && strcmp(thumbs.far_now[o], r->drive) == 0;', 'held = false;', 'f64'),   # (step 10 B3: one child a drive)
+    ('gui/thumbs.c', '    bool may = !on_far || thumb_far_ok(path, drive, sizeof drive);', '    bool may = true;', 'f64'),   # (step 10 B3)
+    ('gui/thumbs.c', '        if (thumb_far_late(thumb_far_at.drive)) thumb_far_at.ok = false;\n', '', 'f64'),   # (step 10 B3: not asked again and again)
+    ('gui/thumbs.c', '.make = kind != TK_NONE && (kind == TK_EXEC', '.make = local && kind != TK_NONE && (kind == TK_EXEC', 'f64'),   # (step 10 B3: a far file made too, by a child; replaces F6.4's local-only mutant, dropped)
+    ('gui/thumbs.c', '                             .far = on_far };', '                             .far = false };', 'f64'),   # (step 10 B3: else made in-process)
+    ('gui/thumbs.c', "e->state = d->got == TG_LATE ? TS_UNKNOWN : TS_NONE;", "e->state = TS_NONE;", 'f64'),   # (step 10 B3: a late one asked again)
+    ('gui/thumbs.c', '    if (got == TG_CACHED) return got;\n    if (late) return TG_LATE;', '    if (late) return TG_LATE;', 'f64'),   # (step 10 B3: the cache first, no child)
+    ('gui/thumbs.c', '    return thumb_get(a, q, out) == TG_CACHED ? got : TG_NONE;', '    return got;', 'f64'),   # (step 10 B3: read back)
+    ('gui/thumbs.c', '            snprintf(thumbs.far_now[w], PATH_MAX, "%s", r.drive);\n', '', 'f64'),   # (step 10 B3: the drive taken as picked)
+    ('gui/thumbs.c', '    if (end == FCE_LATE) snprintf(thumbs.far_late, sizeof thumbs.far_late, "%s", r->drive), thumbs.far_late_at = now_ms();', '    if (0) {}', 'f64'),   # (step 10 B3)
+    ('gui/far.c', '    return ended ? FCE_ANSWERED : why == FC_GO ? FCE_LATE : FCE_STOPPED;', '    return ended ? FCE_ANSWERED : FCE_STOPPED;', 'f64'),   # (step 10 B3)
 ]

@@ -28,10 +28,6 @@ typedef struct {
     bool    none;               // (far) its child said it is in no repository (an empty answer; git out of time there gives the paths alone)
 } GitSlot;
 
-// A far folder's child: the time it has past git's own (its look for .git there, its start), and
-// how often the thread looks whether it was asked to stop (a newer ask, ofx's quit).
-enum { GIT_FAR_SLACK_MS = 2000, GIT_FAR_SLICE_MS = 100 };
-
 static struct {
     pthread_t       th;
     bool            started, quit;
@@ -64,47 +60,28 @@ static struct {
     bool            sw_busy;          // the main thread's: one asked, not answered yet
 } git = { .mu = PTHREAD_MUTEX_INITIALIZER, .cv = PTHREAD_COND_INITIALIZER, .shown = 0, .ready = -1 };
 
+// git's stop for a far child: ofx's quit, or a newer ask (gen moved on from want; no gen: never, a
+// switch).
+typedef struct { const u32 *gen; u32 want; } GitFarAsk;
+
+static FarChildStop git_far_stop(const void *arg)
+{
+    const GitFarAsk *k = arg;
+    pthread_mutex_lock(&git.mu);
+    FarChildStop why = git.quit ? FC_QUIT : k->gen && *k->gen != k->want ? FC_STOP : FC_GO;
+    pthread_mutex_unlock(&git.mu);
+    return why;
+}
+
 // ofx-list --git <op> for far folder dir (name: a switch's branch, else NULL), its answer into buf
-// (cap) and *len: true when the child answered (its output ended). The thread's, git.mu not held.
-// Waits up to ms (git's own time) and GIT_FAR_SLACK_MS more; stops early at ofx's quit, or when
-// *gen moves on from want (a newer ask; gen NULL: never, a switch). A child that didn't answer is
-// killed and held, as a far lister is (far_hold_as: one still in the kernel holds back the next for
-// its drive; one past its deadline at once, as an action's); a switch's is let run at ofx's quit
-// (keep), as an in-process one is (BoxJob.outlive).
+// (cap) and *len: true when the child answered. The thread's, git.mu not held. far_child_run waits
+// ms (git's own time) and its slack; it stops early at ofx's quit, or when *gen moves on from want
+// (gen NULL: a switch, let run at ofx's quit).
 static bool git_far_run(const char *op, const char *dir, const char *name, char *buf, isize cap, isize *len, int ms, const u32 *gen, u32 want)
 {
-    char prog[PATH_MAX];
-    Err err;
-    *len = 0;
-    if (!far_prog(app.exe, path_base(str_from_c(dir)), prog, sizeof prog, &err)) return false;
-    char *argv[] = { prog, "--git", (char *)op, (char *)dir, (char *)name, NULL };
-    Child c;
-    if (!child_start(argv, false, false, &c, &err)) return false;
-    atomic_fetch_add(&git.far_runs[op[0] == 's' ? (op[1] == 't' ? 0 : 2) : 1], 1);
-    i64 until = now_ms() + ms + GIT_FAR_SLACK_MS;
-    bool ended = false, quit = false, stop = false;
-    for (;;) {
-        i64 slice = now_ms() + GIT_FAR_SLICE_MS;
-        if (child_read(&c, buf, (size_t)cap, len, slice < until ? slice : until)) {
-            ended = true;
-            break;
-        }
-        pthread_mutex_lock(&git.mu);
-        quit = git.quit;
-        stop = quit || (gen && *gen != want);
-        pthread_mutex_unlock(&git.mu);
-        if (stop || now_ms() >= until) break;
-    }
-    close(c.out);
-    if (ended || (quit && !gen)) close(c.pidfd);   // (a switch at quit: left to finish, as above)
-    else {
-        atomic_fetch_add(&git.far_stops, 1);
-        pthread_mutex_lock(&far.mu);
-        far_hold_as(c.pidfd, dir, !stop);   // (past its deadline: not answering, said at once as an action's is; a newer ask or quit: far_hold's grace)
-        pthread_mutex_unlock(&far.mu);
-        if (far.started) far_word();
-    }
-    return ended;
+    const char *args[] = { "--git", op, dir, name, NULL };
+    GitFarAsk k = { gen, want };
+    return far_child_run(app.exe, dir, args, buf, cap, len, ms, git_far_stop, &k, !gen, &git.far_runs[op[0] == 's' ? (op[1] == 't' ? 0 : 2) : 1], &git.far_stops) == FCE_ANSWERED;
 }
 
 // The branches asked for, run with git.mu held as it is taken (and held again as it returns): none

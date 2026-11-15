@@ -248,6 +248,68 @@ static bool far_prog(const char *exe, Str name, char *prog, size_t cap, Err *err
     return true;
 }
 
+// A far child's run, a thread's (plan.md step 10 B2 git, B3 previews): ofx-list with args (after
+// its path, NULL-ended), for path on a far drive (its name in a reason; the drive held against), its
+// output read into buf (cap) and *len: true when it answered (its output ended). Waits up to ms (the
+// work's own time) and FAR_CHILD_SLACK_MS more (the child's start, its reads there); stop is asked
+// every FAR_CHILD_SLICE_MS (FC_STOP: a newer ask; FC_QUIT: ofx's quit). A child that didn't answer is
+// killed and held (far_hold_as: one still in the kernel holds back the next for its drive): past its
+// deadline at once, as an action's; stopped, with far_hold's grace. keep: one stopped at ofx's quit is
+// let run (a git switch, as an in-process one is: BoxJob.outlive). *started, *stops counted. How it
+// ended: FCE_ANSWERED, FCE_NONE (it didn't start: no ofx-list), FCE_STOPPED, or FCE_LATE (past its
+// deadline).
+typedef enum { FC_GO, FC_STOP, FC_QUIT } FarChildStop;
+typedef enum { FCE_ANSWERED, FCE_NONE, FCE_STOPPED, FCE_LATE } FarChildEnd;
+enum { FAR_CHILD_SLACK_MS = 2000, FAR_CHILD_SLICE_MS = 100, FAR_CHILD_ARGS = 10 };
+
+static FarChildEnd far_child_run(const char *exe, const char *path, const char *const *args, char *buf, isize cap, isize *len, int ms,
+                          FarChildStop (*stop)(const void *), const void *arg, bool keep, atomic_int *started, atomic_int *stops)
+{
+    char prog[PATH_MAX];
+    Err err;
+    *len = 0;
+    if (!far_prog(exe, path_base(str_from_c(path)), prog, sizeof prog, &err)) return FCE_NONE;
+    char *argv[FAR_CHILD_ARGS + 2] = { prog };
+    for (int k = 0; args[k]; k++) {
+        if (k == FAR_CHILD_ARGS) return FCE_NONE;
+        argv[k + 1] = (char *)args[k];
+    }
+    Child c;
+    if (!child_start(argv, false, false, &c, &err)) return FCE_NONE;
+    atomic_fetch_add(started, 1);
+    i64 until = now_ms() + ms + FAR_CHILD_SLACK_MS;
+    bool ended = false;
+    FarChildStop why = FC_GO;
+    for (;;) {
+        i64 slice = now_ms() + FAR_CHILD_SLICE_MS;
+        if (child_read(&c, buf, (size_t)cap, len, slice < until ? slice : until)) {
+            ended = true;
+            break;
+        }
+        why = stop(arg);
+        if (why != FC_GO || now_ms() >= until) break;
+    }
+    close(c.out);
+    if (ended || (why == FC_QUIT && keep)) close(c.pidfd);
+    else {
+        atomic_fetch_add(stops, 1);
+        pthread_mutex_lock(&far.mu);
+        far_hold_as(c.pidfd, path, why == FC_GO);   // (past its deadline: not answering, said at once; stopped: the grace)
+        pthread_mutex_unlock(&far.mu);
+        if (far.started) far_word();
+    }
+    return ended ? FCE_ANSWERED : why == FC_GO ? FCE_LATE : FCE_STOPPED;
+}
+
+// The far drive path is on (far_drive: a share's folder, or the mount point) into out; false when
+// path isn't on one. Main thread (the mount list).
+static bool far_drive_of(const char *path, char *out, size_t cap)
+{
+    char real[PATH_MAX];
+    bool reaches, gvfs;
+    return far_path(path, real, sizeof real, &reaches) && reaches && far_drive(far_mounts(), real, out, cap, &gvfs);
+}
+
 // ofx-list for dir started (the last one dropped first). False, with the reason, when it can't
 // start.
 static bool far_start(const char *exe, const char *dir, bool hidden, Err *err)

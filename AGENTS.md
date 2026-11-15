@@ -154,7 +154,10 @@ shared state. Every test runs against fakes and scratch folders. Keep it that wa
   listed again every 5 s (`OFX_TEST_FAR_RELIST_MS` shortens it); a folder where inotify works (a
   removable drive's, once plan.md step 10 D makes those far; `OFX_TEST_FAR_INOTIFY` takes a test's
   stand-in share for one) is watched by `ofx-list --watch` (fs/farwatch.c), a child; with `--git`
-  its repository's index and HEAD too. Its git status comes from `ofx-list --git` (step 10 B2). A
+  its repository's index and HEAD too. Its git status comes from `ofx-list --git` (step 10 B2), and a
+  preview to make there from `ofx-list --thumb` (step 10 B3, fs/farthumb.c): the child reads and
+  decodes the file, or runs its thumbnailer, and writes the preview to `$XDG_CACHE_HOME/thumbnails`
+  (the scratch cache in a test), from which ofx reads it back. A
   path reaching a far drive through local links is judged by `far_real` (fs/list.c), which never
   looks past the far mount.
   run-script copies the `ofx-list` beside the binary among the fakes (the guard runs no other). The

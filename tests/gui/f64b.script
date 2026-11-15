@@ -4,4 +4,11 @@
 settle
 wait-for 5000 view=icons thumbbusy=0 previews=5
 expect thumbmade=0 thumbfailed=0 thumbchanged=0
+# far/'s preview, made by f64's child: read from the cache, no child started (step 10 B3).
+key home
+expect sel=far
+key enter
+wait-for 5000 view=icons herelocal=0 faron=1 farloading=0
+wait-for 5000 thumbbusy=0 previews=1
+expect thumbmade=0 thumbfar=0
 quit
