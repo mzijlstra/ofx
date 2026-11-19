@@ -141,9 +141,12 @@ Previews, in the icon view: PNG, JPEG (turned as its EXIF says), GIF and WebP fi
 picture in the icon's place, its shape kept, made on two threads while the window stays live. They
 are kept in the shared freedesktop cache, `~/.cache/thumbnails` (`normal` up to 128 device pixels,
 `large` to 256, `x-large` to 512), so ofx shows the previews Nemo made (PDFs, slides) and Nemo the
-ones ofx made. A file over 10 MiB, or on a network or FUSE drive, gets none made; one that won't
-decode gets an entry in `fail/ofx/` and isn't tried again until it changes. The list view keeps its
-icons. Videos, PDFs, office documents and the other types a program in `/usr/share/thumbnailers`
+ones ofx made. A file over 10 MiB gets none made; one that won't decode gets an entry in
+`fail/ofx/` and isn't tried again until it changes. The list view keeps its icons. On a network
+share or another FUSE drive, a child process (`ofx-list`) makes each, one at a time a drive, so a
+drive that stops answering holds none of ofx; `previews-far = off` turns them off there, and the
+status line says so. When the previews on screen take more than a moment, the footer says "Making
+previews 12/40" with a small bar. Videos, PDFs, office documents and the other types a program in `/usr/share/thumbnailers`
 knows (ffmpegthumbnailer, evince, papers, gsf-office, glycin, ...) get theirs from that program, as
 in Nemo and Nautilus (`preview-thumbnailers = on`, the default): in bubblewrap (`bwrap`, which
 sees only `/usr`, the file and a folder of its own to write in, with no network; without it
@@ -335,6 +338,12 @@ command with its name and keys, yours in the accent colour; type a name to find 
 # on or off. Off, ofx makes and reads no previews at all (the cache, shared
 # with Nemo, is left as it is).
 #previews = on
+
+# Previews on a network share or another FUSE mount, as on any drive: on or
+# off. Each is made by a child process, one at a time a drive, so a drive
+# that stops answering holds none of ofx. Off, ofx makes and reads no
+# previews there, and the status line says so in the icon view.
+#previews-far = on
 
 # In a git repository, each file's state as VS Code shows it: a changed
 # file's name in the colour of its change (over its type's colour), a letter

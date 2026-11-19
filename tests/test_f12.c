@@ -1402,6 +1402,17 @@ static void test_git_footer(void)
     in.changed = 0;
     ui_status_info(buf, sizeof buf, &in);
     CHECK(strcmp(buf, "5 items") == 0);
+    // A far folder's icon view with previews-far off (plan.md step 10 C): said, naming the option,
+    // after the permissions' note.
+    char wide[256];
+    in.no_previews = true;
+    ui_status_info(wide, sizeof wide, &in);
+    CHECK(strcmp(wide, "5 items \xC2\xB7 No previews on this drive: previews-far is off in ofx.conf") == 0);
+    in.cramped = true;
+    ui_status_info(wide, sizeof wide, &in);
+    CHECK(strcmp(wide, "5 items \xC2\xB7 Permissions hidden: the window is too narrow \xC2\xB7 No previews on this drive: previews-far is off in ofx.conf") == 0);
+    ui_status_info(buf, 40, &in);   // (cut short, not past the buffer)
+    CHECK(strlen(buf) == 39);
 }
 
 // box_run's end is the program's and its output's: one that exits leaving something it started

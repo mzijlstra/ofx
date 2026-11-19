@@ -235,6 +235,24 @@ static void layout_modes(void)
     }
 }
 
+// "Making previews 12/40" and its bar (step 10 C): the cells on screen with their previews, of those to make.
+enum { PREVIEW_CUE_BAR_W = 48, PREVIEW_CUE_BAR_H = 4 };
+
+static void layout_preview_cue(const char *label)
+{
+    Theme *t = &app.theme;
+    float done = thumbs.todo_now > 0 ? (float)thumbs.done_now / (float)thumbs.todo_now : 0;
+    CLAY(CLAY_ID("preview-cue"), { .layout = { .sizing = { CLAY_SIZING_FIT(0), CLAY_SIZING_GROW(0) }, .padding = { PAD, 0, 0, 0 }, .childGap = PAD,
+                                               .childAlignment = { .y = CLAY_ALIGN_Y_CENTER } } }) {
+        text(cz(label), cc(t->fg_dim));
+        CLAY(CLAY_ID("preview-cue-bar"), { .layout = { .sizing = { CLAY_SIZING_FIXED(PREVIEW_CUE_BAR_W), CLAY_SIZING_FIXED(PREVIEW_CUE_BAR_H) } },
+                                           .backgroundColor = mix(t->fg_dim, t->bg_light, 0.6f), .cornerRadius = CLAY_CORNER_RADIUS(2) }) {
+            CLAY(CLAY_ID("preview-cue-done"), { .layout = { .sizing = { CLAY_SIZING_FIXED(PREVIEW_CUE_BAR_W * done), CLAY_SIZING_GROW(0) } },
+                                                .backgroundColor = cc(t->accent), .cornerRadius = CLAY_CORNER_RADIUS(2) }) {}
+        }
+    }
+}
+
 // The status line when no message is up (ui_status_info): the marked entry, or how many, or the
 // folder's count and its drive's free space.
 static void status_info(char *buf, size_t cap)
@@ -243,7 +261,8 @@ static void status_info(char *buf, size_t cap)
                   .one_count = -1, .one_size = -1, .avail = app.cwd_avail,
                   .cramped = app.ui.perms_cols && !app.ui.grid && app.ui.view != UI_VIEW_NETWORK && !perms_shown((float)GetScreenWidth()),
                   .rows = app.ui.view != UI_VIEW_NETWORK ? UI_ROWS_ITEMS : browse_server_of(app.cwd) ? UI_ROWS_SHARES : UI_ROWS_SERVERS,
-                  .changed = git_shown() ? git_shown()->g.changed : 0, .opening = (app.far_on && app.far_loading && !app.list.n) || network_busy() };
+                  .changed = git_shown() ? git_shown()->g.changed : 0, .opening = (app.far_on && app.far_loading && !app.list.n) || network_busy(),
+                  .no_previews = app.ui.grid && app.ui.view == UI_VIEW_FOLDER && !app.here_local && app.conf.previews && !app.conf.previews_far };
     for (isize i = 0; app.ui.marked == 1 && i < app.list.n; i++) {
         if (!app.ui.mark[i]) continue;
         const Entry *e = &app.list.e[i];

@@ -16,9 +16,15 @@
 // files asked meanwhile are asked again then (TG_PAUSED). A file late twice is left until it changes
 // (its icon; nothing in fail/: another window tries again), so one slow file can't hold back its
 // drive's others (step 10 B3 review).
+//
+// With ofx.conf's previews-far off (step 10 C), none is made or read on a far drive. "Making previews"
+// (step 10 C, any drive): the cells on screen whose kind ofx or a thumbnailer makes, and how many of
+// them have their answer; said in the footer only once some have waited THUMB_CUE_MS, so a folder
+// whose previews come from the cache doesn't flash it.
 
 enum { THUMB_WORKERS = 2, THUMB_QUEUE = 64, THUMB_DONE = 8, THUMB_PX_MAX = 512, THUMB_ENTRIES = 8192,
-       THUMB_HELD_MAX = MiB(64), THUMB_WORK_MEM = MiB(192), THUMB_FAR_DECODE_MS = 5000 };   // (a far file read and decoded by its child: 10 MiB at most)
+       THUMB_HELD_MAX = MiB(64), THUMB_WORK_MEM = MiB(192), THUMB_FAR_DECODE_MS = 5000,
+       THUMB_CUE_MS = 300 };   // (a far file read and decoded by its child: 10 MiB at most)
 
 typedef enum { TS_UNKNOWN, TS_ASKED, TS_SHOWN, TS_NONE, TS_DROPPED } ThumbState;
 
@@ -29,6 +35,7 @@ typedef struct {
     Texture2D  tex;     // TS_SHOWN
     i64        drawn;   // the frame it was last drawn in
     u8         lates;   // (a far file's) its children late so far: two, and it is left (step 10 B3 review)
+    ThumbKind  kind;    // as last asked: TK_NONE a preview only read (not counted for "Making previews")
 } ThumbEntry;
 
 typedef struct {
@@ -77,6 +84,10 @@ static struct {
     int        resets, evicted;
     i64        late_due;   // when a far drive paused for a late child may be asked again (wake_due's; 0 none)
     bool       off;        // ofx.conf's previews = off (F10): none made or read
+    bool       far_off;    // ofx.conf's previews-far = off (step 10 C): none made or read on a far drive
+    int        todo_now, done_now;   // "Making previews": this frame's cells on screen to make, and those answered
+    i64        cue_since, cue_due;   // when some first waited (0: none wait), and when the cue is due (wake_due's; 0 none)
+    int        cue_shown;  // frames the cue was drawn in, in this wait or the last (the tests')
     bool       exec_on;    // ofx.conf's preview-thumbnailers (F12)
     i64        src_max;    // ofx.conf's preview-max-size
 
@@ -281,7 +292,7 @@ static void thumbs_frame(void)
 {
     if (thumbs.full) thumbs_reset();
     thumbs.frame++;
-    thumbs.drawn_now = 0;
+    thumbs.drawn_now = 0, thumbs.todo_now = 0, thumbs.done_now = 0;
     pthread_mutex_lock(&thumbs.mu);
     for (int k = 0; k < thumbs.rn; k++) {
         int i = thumbs.req[(thumbs.rhead + k) % THUMB_QUEUE].entry;
@@ -296,7 +307,7 @@ static void thumbs_frame(void)
 // ofx makes previews on. draw: a cell on screen (else a page ahead: asked, not counted).
 static Texture2D *thumb_for(const char *path, i64 mtime, i64 size, Str mime, bool local, int px, bool draw)
 {
-    if (!thumbs.root[0] || thumbs.full || thumbs.off) return NULL;
+    if (!thumbs.root[0] || thumbs.full || thumbs.off || (!local && thumbs.far_off)) return NULL;
     if (px > THUMB_PX_MAX) px = THUMB_PX_MAX;
     char key[PATH_MAX + 16];
     int kn = snprintf(key, sizeof key, "%d:%s", px, path), k;
@@ -324,6 +335,7 @@ static Texture2D *thumb_for(const char *path, i64 mtime, i64 size, Str mime, boo
     if (e->state == TS_UNKNOWN || (draw && e->state == TS_DROPPED)) {
         kind = thumb_kind(mime);
         if (kind == TK_NONE && thumbs.exec_on && (exec = thumbers_find(&thumbers, mime))) kind = TK_EXEC;
+        e->kind = kind;
     }
     // A far file's to make (step 10 B3): asked only while its drive answers (else left unknown, and
     // asked once it does); made by a child.
@@ -343,9 +355,30 @@ static Texture2D *thumb_for(const char *path, i64 mtime, i64 size, Str mime, boo
         }
         pthread_mutex_unlock(&thumbs.mu);
     }
+    // "Making previews": a cell on screen of a kind made, waiting unless answered (a far one whose drive
+    // doesn't answer isn't waited for: it is asked once it does).
+    if (draw && e->kind != TK_NONE) {
+        thumbs.todo_now++;
+        if (e->state == TS_SHOWN || e->state == TS_NONE) thumbs.done_now++;
+        else if (e->state == TS_UNKNOWN && !may) thumbs.todo_now--;
+    }
     if (e->state != TS_SHOWN) return NULL;
     if (draw) e->drawn = thumbs.frame, thumbs.drawn_now++;
     return &e->tex;
+}
+
+static i64 wake_due(void);
+
+// Whether "Making previews" shows in this frame (after the cells' thumb_for): some cells have waited
+// THUMB_CUE_MS. Before that, cue_due wakes the window when it is due.
+static bool thumbs_cue(void)
+{
+    if (thumbs.done_now >= thumbs.todo_now) return thumbs.cue_since = thumbs.cue_due = 0, false;
+    i64 now = now_ms();
+    if (!thumbs.cue_since) thumbs.cue_since = now, thumbs.cue_shown = 0;
+    if (now - thumbs.cue_since >= THUMB_CUE_MS) return thumbs.cue_due = 0, thumbs.cue_shown++, true;
+    if (!thumbs.cue_due) thumbs.cue_due = thumbs.cue_since + THUMB_CUE_MS, timer_at(wake_due());
+    return false;
 }
 
 // The answers so far made textures; true when any came. Then textures over the limit dropped,

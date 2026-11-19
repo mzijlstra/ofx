@@ -591,17 +591,19 @@ typedef struct {
     bool  opening;       // a far folder's listing still to come (F16), or Browse Network's query (step 7e): said instead of its count
     isize changed;       // in a git repository, the changes under the folder (F12 step 5); 0: none said
     UiRows rows;         // what the rows are: items, or Browse Network's servers or shares (F16 step 7e)
+    bool  no_previews;   // the icon view of a far folder with ofx.conf's previews-far off: said (plan.md step 10 C)
 } UiInfo;
 
 static void ui_status_base(char *buf, size_t cap, const UiInfo *in);
 
 // That, and when the permissions' columns gave way for lack of room, so it says (Michael, 2026-10-27:
-// an option set and nothing showing would confuse).
+// an option set and nothing showing would confuse); and so with previews-far off (step 10 C).
 static void ui_status_info(char *buf, size_t cap, const UiInfo *in)
 {
     ui_status_base(buf, cap, in);
     size_t k = strlen(buf);
-    if (in->cramped && k < cap) snprintf(buf + k, cap - k, " \xC2\xB7 Permissions hidden: the window is too narrow");
+    if (in->cramped && k < cap) k += (size_t)snprintf(buf + k, cap - k, " \xC2\xB7 Permissions hidden: the window is too narrow");
+    if (in->no_previews && k < cap) snprintf(buf + k, cap - k, " \xC2\xB7 No previews on this drive: previews-far is off in ofx.conf");
 }
 
 static void ui_status_base(char *buf, size_t cap, const UiInfo *in)

@@ -15,7 +15,12 @@ sh cp "$OFX_ROOT/fakes/ofx-list" "$OFX_ROOT/fakes/ofx-list.real" && printf '#!/b
 sh cp "$OFX_DIR/wide.png" "$OFX_DIR/z.png"
 key ctrl-r
 wait-for 3000 farloading=0 n=3
-wait-for 8000 thumbfarstops=1 thumblate=1
+# "Making previews" (step 10 C): z.png waited past 300 ms, so the footer says it (the window woken
+# for it: nothing else comes for 3 s). Once z.png's child is late its drive is held, so it isn't
+# waited for: the cue goes. (z.png's child can start up to ~2 s after the listing under load.)
+expect thumbcue=0 thumbcues=0
+wait-for 6000 thumbcue=1 thumbtodo=3 thumbdone=2
+wait-for 8000 thumbfarstops=1 thumblate=1 thumbcue=0
 expect previews=2 farslow=0
 sh cp "$OFX_ROOT/fakes/ofx-list.real" "$OFX_ROOT/fakes/real" && mv "$OFX_ROOT/fakes/real" "$OFX_ROOT/fakes/ofx-list"
 wait-for 10000 previews=3 thumbbusy=0
@@ -38,4 +43,26 @@ key ctrl-r
 wait-for 25000 thumbfarstops=5 thumbbusy=0
 sleep 6000
 expect thumbfarstops=5 thumbfar=9 previews=4
+# previews-far = off (step 10 C): none made or read on this drive, and the status line says so,
+# naming the option; on again, they are read back from the cache (no child: made already), too fast
+# for "Making previews" to show. (big.png, which has none, gone first.)
+sh rm "$OFX_DIR/big.png"
+key ctrl-r
+wait-for 3000 farloading=0 n=4 previews=4
+sh printf 'previews-far = off\n' > "$OFX_ROOT/config/ofx/ofx.conf"
+wait-for 3000 previews=0 thumbbusy=0 thumbresets=1 info=4_items_·_No_previews_on_this_drive:_previews-far_is_off_in_ofx.conf
+expect thumbfar=9 thumbtodo=0
+key ctrl-1
+expect view=list info=4_items
+key ctrl-2
+sh printf 'previews-far = on\n' > "$OFX_ROOT/config/ofx/ofx.conf"
+wait-for 5000 previews=4 thumbbusy=0 info=4_items
+expect thumbfar=9 thumbcue=0 thumbcues=0
+# A file that won't decode counts as answered for "Making previews": bad.png fails (fail/ofx/) while
+# z.png, changed, waits on a slow child: 4 of 5.
+sh printf '#!/bin/sh\n[ "$1" = --thumb ] && case "$*" in *z.png*) sleep 5;; esac\nexec "%s/fakes/ofx-list.real" "$@"\n' "$OFX_ROOT" > "$OFX_ROOT/fakes/slow" && chmod +x "$OFX_ROOT/fakes/slow" && mv "$OFX_ROOT/fakes/slow" "$OFX_ROOT/fakes/ofx-list"
+sh printf 'not a png' > "$OFX_DIR/bad.png" && touch -d @1800000000 "$OFX_DIR/z.png"
+key ctrl-r
+wait-for 3000 farloading=0 n=5
+wait-for 6000 thumbcue=1 thumbtodo=5 thumbdone=4
 quit

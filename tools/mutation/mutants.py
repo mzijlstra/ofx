@@ -1521,8 +1521,12 @@ MUTANTS += [
 MUTANTS += [
     ('ui/menus.c', "    case UM_COLORS: return u->colors;", "    case UM_COLORS: return 1;"),
     ('ui/menus.c', '    case UM_COLORS: return u->colors = !u->colors, (UiAction){ UA_COLORS, 0, false };', '    case UM_COLORS: return (UiAction){ UA_COLORS, 0, false };'),
-    ('ui/helpers.c', "    if (in->cramped && k < cap) snprintf", "    if (k < cap) snprintf"),
-    ('ui/helpers.c', "    if (in->cramped && k < cap) snprintf", "    if (false) snprintf"),
+    ('ui/helpers.c', "    if (in->cramped && k < cap) k +=", "    if (k < cap) k +="),   # (retargeted, step 10 C)
+    ('ui/helpers.c', "    if (in->cramped && k < cap) k +=", "    if (false) k +="),   # (retargeted, step 10 C)
+    # step 10 C: previews-far off said
+    ('ui/helpers.c', "    if (in->no_previews && k < cap) snprintf", "    if (k < cap) snprintf"),
+    ('ui/helpers.c', "    if (in->no_previews && k < cap) snprintf", "    if (false) snprintf"),
+    ('ui/helpers.c', "k += (size_t)snprintf(buf + k, cap - k, \" \\xC2\\xB7 Permissions", "snprintf(buf + k, cap - k, \" \\xC2\\xB7 Permissions"),
     (ST, "        if (str_eq(key, S(\"colors\"))) s.no_colors = str_eq(val, S(\"off\"));", ""),
 ]
 # ---- F9 step 1: the search view (2026-10-28)

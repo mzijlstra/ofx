@@ -882,6 +882,7 @@ static bool poll_workers(void)
     i64 was_late = thumbs.late_due;
     if (thumbs.late_due && now_ms() >= thumbs.late_due) thumbs.late_due = 0, dirty = true;   // (the pause over: a frame, whose cells ask again; step 10 B3 confirm)
     if (thumbs_take()) dirty = true;
+    if (thumbs.cue_due && now_ms() >= thumbs.cue_due) thumbs.cue_due = 0, dirty = true;   // ("Making previews" due: a frame that shows it, step 10 C)
     if (thumbs.late_due != was_late && thumbs.late_due) timer_at(wake_due());   // (a far drive paused: woken when it may be asked again, step 10 B3 review)
     if (dnd_poll()) dirty = true;
     if (drag_out_poll()) dirty = true;   // (F14: our drag out, back over the window or ended)

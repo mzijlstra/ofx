@@ -5,7 +5,7 @@
 // Whether two parsed files say the same (field by field: padding isn't compared).
 static bool conf_same(const Conf *a, const Conf *b)
 {
-    bool same = a->previews == b->previews && a->preview_max == b->preview_max && a->date == b->date &&
+    bool same = a->previews == b->previews && a->previews_far == b->previews_far && a->preview_max == b->preview_max && a->date == b->date &&
                 strcmp(a->date_pattern, b->date_pattern) == 0 && a->skip.n == b->skip.n && a->bad == b->bad;   // (key lines: test_f15.c)
     for (int k = 0; same && k < a->skip.n; k++) same = strcmp(a->skip.name[k], b->skip.name[k]) == 0;
     return same;
@@ -16,13 +16,16 @@ static void test_conf(void)
     Conf c;
     // No file: the built-in defaults. An empty file: the same, but no list (it is the file's lines).
     conf_defaults(&c);
-    CHECK(c.previews && c.preview_max == (i64)10 << 20 && c.date == DATE_SHORT && !c.bad);
+    CHECK(c.previews && c.previews_far && c.preview_max == (i64)10 << 20 && c.date == DATE_SHORT && !c.bad);
     CHECK(c.skip.n == 2 && strcmp(c.skip.name[0], ".git") == 0 && strcmp(c.skip.name[1], "node_modules") == 0);
     conf_parse(STR_EMPTY, &c);
     CHECK(c.previews && c.preview_max == (i64)10 << 20 && c.date == DATE_SHORT && !c.bad && c.skip.n == 0);
     // Values: on/off words, sizes with and without a space and unit, the dates.
     conf_parse(S("# a comment\n\n  previews = no\npreview-max-size=50 MiB\ndate-format = long\n"), &c);
     CHECK(!c.previews && c.preview_max == (i64)50 << 20 && c.date == DATE_LONG && !c.bad);
+    CHECK(c.previews_far);   // (its own: previews off leaves it as it was)
+    conf_parse(S("previews-far = off\n"), &c);   // (plan.md step 10 C)
+    CHECK(c.previews && !c.previews_far && !c.bad);
     const struct { const char *v; i64 n; } sizes[] = { { "0", 0 }, { "512", 512 }, { "3B", 3 }, { "2 KiB", 2048 }, { "1 GiB", (i64)1 << 30 },
                                                         { "5 KB", 5000 }, { "7MB", 7000000 }, { "2 GB", 2000000000 } };
     for (int k = 0; k < COUNT(sizes); k++) {

@@ -318,23 +318,29 @@ static Clay_RenderCommandArray layout(int w, int h)
                                   .backgroundColor = cc(t->bg_light),
                                   .border = { .color = mix(t->fg_dim, t->bg_light, 0.3f), .width = { .top = 1 } } }) {
             layout_modes();
+            // "Making previews" (step 10 C): at the right, before the zoom, once the cells laid out
+            // above have waited for theirs THUMB_CUE_MS (asked in the list too, which has none: its wait
+            // forgotten); the status takes what is left.
+            const char *cue = thumbs_cue() && app.ui.grid ? arena_sprintf(&frame, "Making previews %d/%d", thumbs.done_now, thumbs.todo_now) : NULL;
+            float line_w = foot_w - (cue ? str_width(str_from_c(cue)) + PREVIEW_CUE_BAR_W + 2 * PAD : 0);
             CLAY(CLAY_ID("footer-line"), { .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIT(0) }, .childAlignment = { .y = CLAY_ALIGN_Y_CENTER } },
                                            .clip = { .horizontal = true } }) {
             const char *hint = footer_hint();
             if (hint) {
-                text(fit(str_from_c(hint), foot_w, false), cc(t->fg_dim));
+                text(fit(str_from_c(hint), line_w, false), cc(t->fg_dim));
             } else if (app.status[0]) {
-                text(fit(str_from_c(app.status), foot_w, false), app.status_bad ? cc(t->red) : cc(t->fg));
+                text(fit(str_from_c(app.status), line_w, false), app.status_bad ? cc(t->red) : cc(t->fg));
             } else if (app.ui.view == UI_VIEW_SEARCH && !app.ui.marked) {
                 char info[512];
                 search_status(info, sizeof info);
-                text(fit(str_from_c(arena_sprintf(&frame, "%s", info)), foot_w, false), cc(t->fg_dim));
+                text(fit(str_from_c(arena_sprintf(&frame, "%s", info)), line_w, false), cc(t->fg_dim));
             } else {
                 char info[NAME_MAX + 64];
                 status_info(info, sizeof info);
-                text(fit(str_from_c(arena_sprintf(&frame, "%s", info)), foot_w, false), cc(t->fg_dim));
+                text(fit(str_from_c(arena_sprintf(&frame, "%s", info)), line_w, false), cc(t->fg_dim));
             }
             }
+            if (cue) layout_preview_cue(cue);
             if (app.ui.grid) layout_zoom();
         }
         layout_tip(w);

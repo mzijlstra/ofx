@@ -622,12 +622,12 @@ MUTANTS = [
     ('gui/main.c', '    conf_start();   // (F10', '    // (F10', 'f10'),
     ('gui/watch.c', '        if (e->wd == atomic_load(&watch.conf_wd) && (e->mask & IN_IGNORED)) atomic_store(&watch.conf_wd, -1);', '', 'f10'),
     ('gui/folder.c', '        if (app.cwd[0]) app.status[0] = 0;', '        app.status[0] = 0;', 'f10'),
-    ('gui/prefs.c', '    thumbs.off = !c.previews, thumbs.src_max = c.preview_max, thumbs.exec_on = c.thumbnailers;', '    thumbs.src_max = c.preview_max, thumbs.exec_on = c.thumbnailers;', 'f10'),
-    ('gui/prefs.c', '    thumbs.off = !c.previews, thumbs.src_max = c.preview_max, thumbs.exec_on = c.thumbnailers;', '    thumbs.off = !c.previews, thumbs.src_max = CONF_PREVIEW_MAX, thumbs.exec_on = c.thumbnailers;', 'f10'),
+    ('gui/prefs.c', '    thumbs.off = !c.previews, thumbs.far_off = !c.previews_far, thumbs.src_max = c.preview_max, thumbs.exec_on = c.thumbnailers;', '    thumbs.far_off = !c.previews_far, thumbs.src_max = c.preview_max, thumbs.exec_on = c.thumbnailers;', 'f10'),   # (retargeted, step 10 C)
+    ('gui/prefs.c', '    thumbs.off = !c.previews, thumbs.far_off = !c.previews_far, thumbs.src_max = c.preview_max, thumbs.exec_on = c.thumbnailers;', '    thumbs.off = !c.previews, thumbs.far_off = !c.previews_far, thumbs.src_max = CONF_PREVIEW_MAX, thumbs.exec_on = c.thumbnailers;', 'f10'),   # (retargeted, step 10 C)
     ('gui/prefs.c', '    if (previews) thumbs_reset();', '', 'f10'),
     ('gui/prefs.c', '    if (c->bad && (!keys->bad || c->bad < keys->bad)) set_status', '    if (false) set_status', 'f10'),
     ('gui/prefs.c', '    int n = e ? editor_argv(e, path, 1, 1, buf', '    int n = e ? editor_argv(e, path, 2, 1, buf', 'f10'),
-    ('gui/thumbs.c', ' || thumbs.full || thumbs.off) return NULL;', ' || thumbs.full) return NULL;', 'f10'),
+    ('gui/thumbs.c', ' || thumbs.full || thumbs.off || (!local && thumbs.far_off)) return NULL;', ' || thumbs.full || (!local && thumbs.far_off)) return NULL;', 'f10'),   # (retargeted, step 10 C)
     # Not a mutant: the request's src_max as THUMB_SRC_MAX (its make flag has the limit already; the
     # worker's own guards a file grown between the listing and the read).
     ('gui/folder.c', '.skips = &app.conf.skip, .held = far_stuck(root) };', '.skips = &SEARCH_SKIP_DEFAULT, .held = far_stuck(root) };', 'f10'),
@@ -991,7 +991,7 @@ MUTANTS = [
     ('gui/space.c', "    if (cwd[0] == '/' && mounts_local(mi, cwd)) snprintf", "    if (cwd[0] == '/') snprintf", 'f16'),   # (retargeted, step C)
     ('gui/actions.c', '    if (far_dir(path)) {\n        if (!go_to_then(path, STR_EMPTY, 0, FAR_THEN_SELECT)) return;', '    if (0) {\n        if (!go_to_then(path, STR_EMPTY, 0, FAR_THEN_SELECT)) return;', 'net'),   # (retargeted, step D)
     ('gui/frame.c', '           : far_word                   ? (app.far_note[0] ? app.far_note : "Opening\\xE2\\x80\\xA6")\n', '', 'f16'),
-    ('gui/footer.c', '.opening = (app.far_on && app.far_loading && !app.list.n) || network_busy() };', '.opening = network_busy() };', 'f16'),   # (retargeted, 7e code-health C)
+    ('gui/footer.c', '.opening = (app.far_on && app.far_loading && !app.list.n) || network_busy(),', '.opening = network_busy(),', 'f16'),   # (retargeted, 7e code-health C; step 10 C)
     # (the step 2a review: a reload while hung, the cursor across a slow reload, the lister's stderr)
     ('gui/folder.c', '    far_drop();\n    app.far_loading = true, app.far_waiting = far_busy(dir);', '    app.far_loading = true, app.far_waiting = far_busy(dir);', 'net'),
     ('gui/folder.c', '        if (far_begin(dir, select, fallback, how, &err)) return app.far_kept = true, app.far_kept_sel = app.ui.list.sel, true;', '        if (far_begin(dir, select, fallback, how, &err)) return app.far_kept_sel = app.ui.list.sel, true;', 'f16'),   # (retargeted, step D review)
@@ -1239,7 +1239,7 @@ MUTANTS = [
     ('gui/browse.c', '    if (browse.running) browse.again = true;', '    if (browse.running) {}', 'f16'),
     ('gui/actions.c', '    if (p->kind == PL_BROWSE) return UI_CTX_NETWORK;   // (F16 step 7e)\n', '', 'f16'),
     ('gui/main.c', ' && app.ui.view == UI_VIEW_NETWORK) network_relist(), dirty = true;', ' && app.ui.view == UI_VIEW_NETWORK) dirty = true;', 'f16'),
-    ('gui/footer.c', '.opening = (app.far_on && app.far_loading && !app.list.n) || network_busy() };', '.opening = (app.far_on && app.far_loading && !app.list.n) };', 'f16'),   # (retargeted, 7e code-health C)
+    ('gui/footer.c', '.opening = (app.far_on && app.far_loading && !app.list.n) || network_busy(),', '.opening = (app.far_on && app.far_loading && !app.list.n),', 'f16'),   # (retargeted, 7e code-health C; step 10 C)
     ('gui/connect.c', '    if (keep) state_key(key, login);\n', '', 'f16'),   # (F16 7e part 3)
     # (dropped, 7e code-health B: B rewrote the line: cn.answered is per round now; B's own mutants cover it)
     ('gui/connect.c', 'str_from_c(user[0] ? user : cn.def_user), str_from_c(domain));', 'str_from_c(cn.def_user), str_from_c(domain));', 'f16'),   # (F16 7e part 3)
@@ -1367,4 +1367,16 @@ MUTANTS = [
     ('gui/search.c', "        else if (m.type == 'K') w->s = m.s, w->s.full |= search_far_full;", "        else if (m.type == 'K') w->s = m.s;", 'f16'),   # (B4b review: full kept across a K)
     ('gui/search.c', '        else if (search_wrote < SEARCH_MAX && !search_far_full) {', '        else if (search_wrote < SEARCH_MAX) {', 'f16'),   # (B4b review: the first N kept)
     ('gui/footer.c', '    } else if (app.search_s.cut)\n', '    } else if (false)\n', 'f16'),   # (B4b review: cut said)
+    # step 10 C: previews-far, and "Making previews"
+    ('gui/thumbs.c', ' || thumbs.off || (!local && thumbs.far_off)) return NULL;', ' || thumbs.off) return NULL;', 'f64'),
+    ('gui/prefs.c', ' thumbs.far_off = !c.previews_far,', '', 'f64'),
+    ('gui/prefs.c', ' || c.previews_far != app.conf.previews_far ||', ' ||', 'f64'),   # (the textures let go: thumbresets=1)
+    ('gui/footer.c', '.no_previews = app.ui.grid && app.ui.view', '.no_previews = app.ui.view', 'f64'),
+    ('gui/footer.c', '&& app.conf.previews && !app.conf.previews_far };', '&& app.conf.previews };', 'f64'),
+    ('gui/thumbs.c', '        e->kind = kind;\n', '', 'f64'),
+    ('gui/thumbs.c', '        if (e->state == TS_SHOWN || e->state == TS_NONE) thumbs.done_now++;', '        if (e->state == TS_SHOWN) thumbs.done_now++;', 'f64'),
+    ('gui/thumbs.c', '        else if (e->state == TS_UNKNOWN && !may) thumbs.todo_now--;', '', 'f64'),   # (a held drive's file not waited for)
+    ('gui/thumbs.c', '    if (now - thumbs.cue_since >= THUMB_CUE_MS) return', '    if (now - thumbs.cue_since >= 0) return', 'f64'),
+    ('gui/thumbs.c', '    if (thumbs.done_now >= thumbs.todo_now) return thumbs.cue_since = thumbs.cue_due = 0, false;', '    if (thumbs.todo_now == 0) return thumbs.cue_since = thumbs.cue_due = 0, false;', 'f64'),
+    ('gui/frame.c', 'const char *cue = thumbs_cue() && app.ui.grid ?', 'const char *cue = false ?', 'f64'),
 ]
