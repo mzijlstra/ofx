@@ -47,18 +47,30 @@ wait-for 3000 search=0
 sleep 500
 key down
 wait-for 3000 searchfarstops=2
-# A message that isn't one: what came before it, and the rest not searched (said).
+# A message that isn't one: what came before it, and the rest not searched, said (B4b review: as a
+# cut, not an unreadable folder).
 sh cp "$OFX_ROOT/fake-bad" "$OFX_ROOT/fakes/ofx-list"
 key ctrl-shift-f
 wait-for 2000 search=1
 type b
 wait-for 5000 searchdue=0 searchdone=1 n=1 searchlate=0
-expect sel=bad searchinfo=1_found_·_skipped_1_unreadable_folder
+expect sel=bad searchcut=1 searchinfo=1_found,_searched_in_part:_ofx-list's_answer_was_cut_short
 # More than ofx's buffer at once (1.4 MB): taken as it comes, not as the child's end; full.
 sh cp "$OFX_ROOT/fake-many" "$OFX_ROOT/fakes/ofx-list"
 type m
 wait-for 10000 searchdue=0 searchdone=1 n=10000 searchlate=0
 expect searchinfo=10000_found,_the_most_a_search_shows
+# ofx's search arena full (B4b review): 4200 matches each in a folder of its own, 1996 bytes long
+# (4196 fit), then a short one, z, which would still fit: full said (the child's K doesn't undo it),
+# and the matches after the first that didn't fit skipped, z too, as a local walk stops there.
+sh cp "$OFX_ROOT/fake-long" "$OFX_ROOT/fakes/ofx-list"
+type l
+wait-for 10000 searchdue=0 searchdone=1 searchfull=1 searchlate=0 searchcut=0
+key enter
+key end
+expect sel=x searchkeys=0
+key ctrl-shift-f
+wait-for 2000 searchkeys=1
 # No ofx-list to run: said so, not "nothing found".
 sh chmod -x "$OFX_ROOT/fakes/ofx-list"
 type c
@@ -77,4 +89,4 @@ key ctrl-shift-f
 wait-for 2000 search=1
 type foo
 wait-for 5000 searchdue=0 searchdone=1 n=0
-expect searchinfo=0_found_·_skipped_1_network_folder searchfar=8
+expect searchinfo=0_found_·_skipped_1_network_folder searchfar=9

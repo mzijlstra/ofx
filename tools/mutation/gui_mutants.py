@@ -1350,13 +1350,13 @@ MUTANTS = [
     ('gui/panels.c', '    if (!props.local && !props.done && !props.walking) return "not counted on a network drive";', '    if (!props.local && !props.done) return "not counted on a network drive";', 'f16'),   # (step 10 B4a: counting shown)
     # plan.md step 10 B4b: a search in a far folder, by ofx-list --search.
     ('gui/search.c', '        if (w.mounts.n && far_real(&w.mounts, search_root, real, sizeof real, &on_far) && on_far) search_far_run(', '        if (false) search_far_run(', 'f16'),   # (step 10 B4b: else not searched)
-    ('gui/search.c', "        else if (m.type == 'K') w->s = m.s;", "        else if (m.type == 'K') {}", 'f16'),   # (step 10 B4b: what it left out)
+    ('gui/search.c', "        else if (m.type == 'K') w->s = m.s, w->s.full |= search_far_full;", "        else if (m.type == 'K') {}", 'f16'),   # (step 10 B4b: what it left out)
     ('gui/search.c', '            if (search_wrote == 0 || !str_eq(m.e.dir, search_dir_last)) {', '            if (search_wrote == 0) {', 'f16'),   # (step 10 B4b: each match its folder)
     ('gui/search.c', '    if (now_ms() - search_pub_at >= SEARCH_PUBLISH_MS) search_publish(w, false);\n}', '}', 'f16'),   # (step 10 B4b: shown as they come)
     ('gui/search.c', '    FarChildStop why = search.quit ? FC_QUIT : atomic_load(&search.gen) != w->mine ? FC_STOP : FC_GO;', '    FarChildStop why = search.quit ? FC_QUIT : FC_GO;', 'f16'),   # (step 10 B4b: left, its child killed)
     ('gui/search.c', '    w->s.late = end == FCE_LATE, w->s.none = end == FCE_NONE;', '    w->s.none = end == FCE_NONE;', 'f16'),   # (step 10 B4b)
     ('gui/search.c', '    w->s.late = end == FCE_LATE, w->s.none = end == FCE_NONE;', '    w->s.late = end == FCE_LATE;', 'f16'),   # (step 10 B4b)
-    ('gui/search.c', '    if (end == FCE_ANSWERED && !search_far_end) w->s.unread++;', '', 'f16'),   # (step 10 B4b: a wrong message said)
+    ('gui/search.c', '    w->s.cut = end == FCE_ANSWERED && !search_far_end;', '', 'f16'),   # (step 10 B4b: a wrong message said)
     ('gui/far.c', '            if (quiet > 0 && *len >= cap) {', '            if (false) {', 'f16'),   # (step 10 B4b: a full buffer isn't the end)
     ('gui/far.c', '                if (*len < cap) continue;', '                if (false) continue;', 'f16'),   # (step 10 B4b)
     ('gui/footer.c', '    else if (app.search_s.none && app.search_done) snprintf(buf, cap, "Not searched: ofx-list didn\'t start");\n    else if', '    else if', 'f16'),   # (step 10 B4b)
@@ -1364,4 +1364,7 @@ MUTANTS = [
     ('gui/folder.c', '.skips = &app.conf.skip, .held = far_stuck(root) };', '.skips = &app.conf.skip, .held = false };', 'net'),   # (step 10 B4b review: no search on a held drive)
     ('gui/search.c', '    search.s.held = q.held && (q.text.len || q.inside.len);', '    search.s.held = false;', 'net'),   # (step 10 B4b review)
     ('gui/footer.c', '    if (app.search_s.held && app.search_done) snprintf(buf, cap, "Not searched: %.*s isn\'t answering; Ctrl+R tries again", STR_ARG(who));\n    else if', '    if', 'net'),   # (step 10 B4b review: said)
+    ('gui/search.c', "        else if (m.type == 'K') w->s = m.s, w->s.full |= search_far_full;", "        else if (m.type == 'K') w->s = m.s;", 'f16'),   # (B4b review: full kept across a K)
+    ('gui/search.c', '        else if (search_wrote < SEARCH_MAX && !search_far_full) {', '        else if (search_wrote < SEARCH_MAX) {', 'f16'),   # (B4b review: the first N kept)
+    ('gui/footer.c', '    } else if (app.search_s.cut)\n', '    } else if (false)\n', 'f16'),   # (B4b review: cut said)
 ]

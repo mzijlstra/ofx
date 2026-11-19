@@ -100,8 +100,9 @@ typedef struct {
     i64  unread_files;         // files that couldn't be opened or read
     bool full;                 // SEARCH_MAX matches: it stopped there
     // A search in a far folder (plan.md step 10 B4b, ofx-list --search; ofx's side sets these): its
-    // child went quiet (killed, its drive held: what came before is shown), or didn't start.
-    bool late, none;
+    // child went quiet (killed, its drive held: what came before is shown), didn't start, or ended
+    // without its end (died, or said what isn't a message: the rest not searched).
+    bool late, none, cut;
     bool held;   // its drive had a child still held (far_stuck) when asked: not searched (ofx's side)
 } SearchSkips;
 

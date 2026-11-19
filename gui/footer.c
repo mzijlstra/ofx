@@ -278,7 +278,8 @@ static void search_status(char *buf, size_t cap)
     if (app.search_s.late || app.search_s.held) {   // (the drive's name looked up only then: no lookup a frame on a local search)
         who = far_who(far_drive_of(app.search_root, drive, sizeof drive) ? drive : app.search_root);
         late = arena_sprintf(&frame, ", stopped: %.*s isn't answering", STR_ARG(who));
-    }
+    } else if (app.search_s.cut)
+        late = ", searched in part: ofx-list's answer was cut short";
     if (app.search_s.held && app.search_done) snprintf(buf, cap, "Not searched: %.*s isn't answering; Ctrl+R tries again", STR_ARG(who));
     else if (app.search_s.none && app.search_done) snprintf(buf, cap, "Not searched: ofx-list didn't start");
     else if (!inside && !app.ui.search.len)

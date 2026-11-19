@@ -126,7 +126,7 @@ static void search_tick_cb(void *ctx, const SearchSkips *s)
 static Str search_str(Arena *a, Str s, bool *ok);
 
 static char search_far_buf[MiB(1)];   // its output not yet taken (a match's line and bytes fit many times)
-static bool search_far_end, search_far_bad;
+static bool search_far_end, search_far_bad, search_far_full;   // (full: ofx's search arena, the rest of the matches skipped)
 static char search_text_mine[UI_FIND_MAX + 1], search_inside_mine[UI_FIND_MAX + 1];   // (the thread's copies, NUL-ended)
 
 // A far search's output (the search thread's): its complete messages taken, the matches into
@@ -143,8 +143,8 @@ static void search_far_took(SearchWalk *w, char *buf, isize *len)
             break;
         }
         if (m.type == 'D') search_far_end = true;
-        else if (m.type == 'K') w->s = m.s;
-        else if (search_wrote < SEARCH_MAX) {
+        else if (m.type == 'K') w->s = m.s, w->s.full |= search_far_full;   // (the child's counts; full ofx's too: B4b review)
+        else if (search_wrote < SEARCH_MAX && !search_far_full) {   // (full: the first N kept, as a local walk's)
             bool ok = true;
             if (search_wrote == 0 || !str_eq(m.e.dir, search_dir_last)) {
                 char *p = arena_try_push(&search_arena, m.e.dir.len + 1, 1);
@@ -155,7 +155,7 @@ static void search_far_took(SearchWalk *w, char *buf, isize *len)
             e.dir = search_dir_last, e.name = search_str(&search_arena, m.e.name, &ok), e.target = search_str(&search_arena, m.e.target, &ok);
             if (ok && m.has_hit) ok = (e.hit = search_hit_copy(&search_arena, &m.hit)) != NULL;
             if (ok) search_res[search_wrote++] = e;
-            else w->s.full = true;   // (no room: as the walk's own, it shows what it has)
+            else search_far_full = w->s.full = true;   // (no room: as the walk's own, it shows what it has)
         }
     }
     if (search_far_bad) at = *len;
@@ -174,7 +174,8 @@ static FarChildStop search_far_stop(const void *arg, char *buf, isize *len)
 }
 
 // The search of root (on a far drive) by ofx-list --search, with the thread's query; what it found
-// published as it comes, and at its end (late: its child went quiet; none: it didn't start).
+// published as it comes, and at its end (late: its child went quiet; none: it didn't start; cut: it
+// ended without D, or said what isn't a message).
 static void search_far_run(SearchWalk *w, const char *root, UiMatchOpts o, UiMatchOpts io, bool hidden)
 {
     char flags[8], *f = flags;
@@ -190,13 +191,13 @@ static void search_far_run(SearchWalk *w, const char *root, UiMatchOpts o, UiMat
     const char *args[6 + CONF_SKIP_MAX] = { "--search", root, flags, search_text_mine, search_inside_mine };
     for (int i = 0; i < search_skips_mine.n; i++) args[5 + i] = search_skips_mine.name[i];
     isize len = 0;
-    search_far_end = search_far_bad = false;
+    search_far_end = search_far_bad = search_far_full = false;
     FarChildEnd end = far_child_run(search.exe, root, args, search_far_buf, sizeof search_far_buf, &len, 0, FAR_DU_QUIET_MS, search_far_stop, w,
                                     false, &search.far_runs, &search.far_stops);
     if (end == FCE_STOPPED) return;
     search_far_took(w, search_far_buf, &len);   // (what came with its end)
     w->s.late = end == FCE_LATE, w->s.none = end == FCE_NONE;
-    if (end == FCE_ANSWERED && !search_far_end) w->s.unread++;   // (a child that died, or a wrong message: some of it not searched)
+    w->s.cut = end == FCE_ANSWERED && !search_far_end;   // (a child that died, or a wrong message: the rest not searched)
 }
 
 static void *search_loop(void *arg)
