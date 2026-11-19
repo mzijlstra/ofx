@@ -847,6 +847,7 @@ static void script_state(char *out, size_t cap)
     sw(out, cap, &len, "searchfarstops=%d ", atomic_load(&search.far_stops));
     sw(out, cap, &len, "searchlate=%d ", app.search_s.late);
     sw(out, cap, &len, "searchnone=%d ", app.search_s.none);
+    sw(out, cap, &len, "searchheld=%d ", app.search_s.held);
     sw(out, cap, &len, "searchfull=%d ", app.search_s.full);
     sw(out, cap, &len, "searchdue=%d ", app.search_due != 0);
     sw(out, cap, &len, "searchbad=%d ", app.search_m.bad);

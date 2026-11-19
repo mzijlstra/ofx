@@ -83,6 +83,15 @@ expect sel=hello.txt
 key ctrl-shift-n
 expect fardos=1 statusbad=1
 expect answering: not tried
+# A search started there while that child is held: not started at all (step 10 B4b review: each
+# keystroke would start one more child to hang on the share), said; out of the search view again.
+key ctrl-shift-f
+wait-for 2000 search=1
+type h
+wait-for 3000 searchdue=0 searchdone=1 searchheld=1 searchfar=0
+expect searchinfo=Not_searched:_pub_on_127.0.0.1_isn't_answering;_Ctrl+R_tries_again
+key alt-up
+wait-for 2000 search=0
 # (When gvfsd answers the request it took before the pause is its own affair: over 60 s for this
 # mkdir after the unpause, measured. The run's end takes the share and the held child with it.)
 sh "$OFX_ROOT/unpause"

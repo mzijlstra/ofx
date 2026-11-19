@@ -110,7 +110,7 @@ static bool trash_state(void)
 static SearchQuery search_query(Str text, Str inside, const char *root)
 {
     return (SearchQuery){ .root = root, .text = text, .inside = inside, .o = app.ui.find_opts, .io = app.ui.inside_opts, .hidden = app.show_hidden,
-                          .skips = &app.conf.skip };
+                          .skips = &app.conf.skip, .held = far_stuck(root) };
 }
 
 // The search view's listing (F9): the matches so far, sorted. A search starts first when another

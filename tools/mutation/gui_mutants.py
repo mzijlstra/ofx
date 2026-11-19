@@ -547,7 +547,7 @@ MUTANTS = [
     ('gui/search.c', '    search_res[search_wrote++].dir = search_dir_last;', '    search_wrote++;', 'f9'),
     ('gui/search.c', ' && search.hidden == q.hidden && ', ' && ', 'f9'),
     ('gui/search.c', 'search_opts_eq(search.opts, q.o) && ', '', 'f9'),
-    ('gui/search.c', '    search.done = (q.text.len == 0 && q.inside.len == 0) || !search.started;', '    search.done = !search.started;', 'f9'),
+    ('gui/search.c', '    search.done = (q.text.len == 0 && q.inside.len == 0) || !search.started || search.s.held;', '    search.done = !search.started || search.s.held;', 'f9'),
     # the review's two LOWs (review, 2026-10-28)
     ('gui/actions.c', '    if (i >= app.list.n || !entry_path(i, path, sizeof path)) return;', '    if (i >= app.list.n || !path_put(path, sizeof path, app.cwd, app.list.e[i].name)) return;', 'f9'),
     ('gui/folder.c', '    static char key[PATH_MAX];\n    return app.have_list', '    static char key[NAME_MAX + 1];\n    return app.have_list', 'f9'),
@@ -630,7 +630,7 @@ MUTANTS = [
     ('gui/thumbs.c', ' || thumbs.full || thumbs.off) return NULL;', ' || thumbs.full) return NULL;', 'f10'),
     # Not a mutant: the request's src_max as THUMB_SRC_MAX (its make flag has the limit already; the
     # worker's own guards a file grown between the listing and the read).
-    ('gui/folder.c', '                          .skips = &app.conf.skip };', '                          .skips = &SEARCH_SKIP_DEFAULT };', 'f10'),
+    ('gui/folder.c', '.skips = &app.conf.skip, .held = far_stuck(root) };', '.skips = &SEARCH_SKIP_DEFAULT, .held = far_stuck(root) };', 'f10'),
     ('gui/search.c', '    *s = search.s, *names = search.skips, *done = search.done;', '    *s = search.s, *done = search.done;', 'f10'),
     ('gui/folder.c', 'search_ask((SearchQuery){ .root = "", .skips = &app.conf.skip })', 'search_ask((SearchQuery){ .root = "" })', 'f4'),
     # F11 step 1 (2026-11-01)
@@ -745,7 +745,7 @@ MUTANTS = [
     ('gui/search.c', '                (!q.inside.len || search_opts_eq(search.inside_opts, q.io)) &&', '                true &&', 'f9'),
     ('gui/search.c', '    search.inside_len = search_text_put(search.inside, q.inside);', '', 'f9'),
     ('gui/search.c', '    search.opts = q.o, search.inside_opts = q.io, search.hidden = q.hidden;', '    search.opts = q.o, search.hidden = q.hidden;', 'f9'),
-    ('gui/search.c', '    search.done = (q.text.len == 0 && q.inside.len == 0) || !search.started;', '    search.done = q.text.len == 0 || !search.started;', 'f9'),
+    ('gui/search.c', '    search.done = (q.text.len == 0 && q.inside.len == 0) || !search.started || search.s.held;', '    search.done = q.text.len == 0 || !search.started || search.s.held;', 'f9'),
     ('gui/folder.c', ', .io = app.ui.inside_opts, .hidden', ', .hidden', 'f9'),
     ('gui/folder.c', '    Str inside = app.ui.search_inside ? (Str){ app.ui.inside.b, app.ui.inside.len } : STR_EMPTY;', '    Str inside = (Str){ app.ui.inside.b, app.ui.inside.len };', 'f9'),
     ('gui/folder.c', '    return VIEWS[app.ui.view].bar_h + (app.ui.view == UI_VIEW_SEARCH && app.ui.search_inside ? SEARCH_ROW_H : 0);', '    return VIEWS[app.ui.view].bar_h;', 'f9'),
@@ -1359,6 +1359,9 @@ MUTANTS = [
     ('gui/search.c', '    if (end == FCE_ANSWERED && !search_far_end) w->s.unread++;', '', 'f16'),   # (step 10 B4b: a wrong message said)
     ('gui/far.c', '            if (quiet > 0 && *len >= cap) {', '            if (false) {', 'f16'),   # (step 10 B4b: a full buffer isn't the end)
     ('gui/far.c', '                if (*len < cap) continue;', '                if (false) continue;', 'f16'),   # (step 10 B4b)
-    ('gui/footer.c', '    if (app.search_s.none && app.search_done) snprintf(buf, cap, "Not searched: ofx-list didn\'t start");\n    else if', '    if', 'f16'),   # (step 10 B4b)
+    ('gui/footer.c', '    else if (app.search_s.none && app.search_done) snprintf(buf, cap, "Not searched: ofx-list didn\'t start");\n    else if', '    else if', 'f16'),   # (step 10 B4b)
     ('gui/footer.c', '    else snprintf(buf, cap, "%td found%s%s%s%s", app.list.n, read, late, sep, skipped);', '    else snprintf(buf, cap, "%td found%s%s%s", app.list.n, read, sep, skipped);', 'f16'),   # (step 10 B4b: stopped, said)
+    ('gui/folder.c', '.skips = &app.conf.skip, .held = far_stuck(root) };', '.skips = &app.conf.skip, .held = false };', 'net'),   # (step 10 B4b review: no search on a held drive)
+    ('gui/search.c', '    search.s.held = q.held && (q.text.len || q.inside.len);', '    search.s.held = false;', 'net'),   # (step 10 B4b review)
+    ('gui/footer.c', '    if (app.search_s.held && app.search_done) snprintf(buf, cap, "Not searched: %.*s isn\'t answering; Ctrl+R tries again", STR_ARG(who));\n    else if', '    if', 'net'),   # (step 10 B4b review: said)
 ]

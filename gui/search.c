@@ -17,6 +17,7 @@ typedef struct {
     UiMatchOpts           o, io;
     bool                  hidden;
     const SearchSkipList *skips;   // the folders never entered (ofx.conf, F10)
+    bool                  held;    // root's far drive has a child still held (far_stuck): not searched
 } SearchQuery;
 
 static struct {
@@ -287,7 +288,8 @@ static void search_ask(SearchQuery q)
     search.skips = *q.skips;
     search.res_gen = gen, search.n = 0, search.s = (SearchSkips){ 0 }, search.fresh = true;
     memset(search_gone, 0, sizeof search_gone), arena_reset(&search_edits);
-    search.done = (q.text.len == 0 && q.inside.len == 0) || !search.started;
+    search.s.held = q.held && (q.text.len || q.inside.len);   // (step 10 B4b review: no child more for a drive not answering)
+    search.done = (q.text.len == 0 && q.inside.len == 0) || !search.started || search.s.held;
     search.asked = !search.done;
     pthread_cond_signal(&search.cv);
     pthread_mutex_unlock(&search.mu);

@@ -102,6 +102,7 @@ typedef struct {
     // A search in a far folder (plan.md step 10 B4b, ofx-list --search; ofx's side sets these): its
     // child went quiet (killed, its drive held: what came before is shown), or didn't start.
     bool late, none;
+    bool held;   // its drive had a child still held (far_stuck) when asked: not searched (ofx's side)
 } SearchSkips;
 
 typedef struct {
