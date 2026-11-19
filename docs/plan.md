@@ -1450,6 +1450,14 @@ blocks each of these for up to gvfs's 90 s. On a thread it also holds ofx's exit
       nothing from the child (it ticks every entry, a failed stat or a mount point too: the review's
       LOW) stops it, its drive held, "stopped: <drive> isn't answering", Count offered again; no
       ofx-list says so. far_child_run gained a quiet mode (no deadline for the whole).
+    - **B4b done 2026-11-19** (e11951d, 4287b3c, a80a60d; reviewer-2 SHIP): a search started in
+      a far folder is walked by `ofx-list --search` (fs/farsearch.c), its matches read by the
+      search thread into the same list a local walk fills; ofx makes no syscall on the share
+      (reviewer-2, strace). The same 5 s rule ("N found, stopped: <drive> isn't answering"); no
+      search starts on a drive still held ("Not searched: <drive> isn't answering; Ctrl+R tries
+      again"); a child that ends early, "searched in part"; ofx's search arena full is said and the
+      first N kept (the review's MEDIUM). Later look: natural_cmp reads a digit run whole, so long
+      all-digit names sort slowly (403 ms for 4196 names of 2 KB, measured in the review).
 11. **A look at the other Omarchy file browsers** (Michael, 2026-11-11): DHH's folio
     (github.com/omacom/folio, started 2026-11-10) and flea (github.com/thisisgm/flea). Read each
     (its README, its code, a build if it builds without touching the desktop) and write a short
