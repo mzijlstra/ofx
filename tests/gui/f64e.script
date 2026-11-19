@@ -55,6 +55,18 @@ expect thumbfar=9 thumbtodo=0
 key ctrl-1
 expect view=list info=4_items
 key ctrl-2
+# A search started here (step 10 B4b) in the icon view: its line says so too.
+key ctrl-shift-f
+wait-for 2000 search=1
+type png
+wait-for 5000 searchdone=1 n=2
+key ctrl-2
+wait-for 2000 view=icons previews=0 searchinfo=2_found_·_No_previews_on_this_drive:_previews-far_is_off_in_ofx.conf
+key ctrl-1
+expect searchinfo=2_found
+key alt-up
+wait-for 3000 search=0 n=4 farloading=0
+key ctrl-2
 sh printf 'previews-far = on\n' > "$OFX_ROOT/config/ofx/ofx.conf"
 wait-for 5000 previews=4 thumbbusy=0 info=4_items
 expect thumbfar=9 thumbcue=0 thumbcues=0

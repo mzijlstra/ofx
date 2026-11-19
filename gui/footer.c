@@ -306,4 +306,8 @@ static void search_status(char *buf, size_t cap)
     else if (!app.search_done) snprintf(buf, cap, "Searching\xE2\x80\xA6 %td found%s%s%s", app.list.n, read, sep, skipped);
     else if (app.search_s.full) snprintf(buf, cap, "%td found, the most a search shows%s%s%s", app.list.n, read, sep, skipped);
     else snprintf(buf, cap, "%td found%s%s%s%s", app.list.n, read, late, sep, skipped);
+    // A far search's results in the icon view with previews-far off (step 10 C): said, as a folder's.
+    size_t k = strlen(buf);
+    if (app.list.n && app.ui.grid && !app.here_local && app.conf.previews && !app.conf.previews_far && k < cap)
+        snprintf(buf + k, cap - k, " \xC2\xB7 No previews on this drive: previews-far is off in ofx.conf");
 }

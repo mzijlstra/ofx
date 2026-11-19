@@ -1379,4 +1379,6 @@ MUTANTS = [
     ('gui/thumbs.c', '    if (now - thumbs.cue_since >= THUMB_CUE_MS) return', '    if (now - thumbs.cue_since >= 0) return', 'f64'),
     ('gui/thumbs.c', '    if (thumbs.done_now >= thumbs.todo_now) return thumbs.cue_since = thumbs.cue_due = 0, false;', '    if (thumbs.todo_now == 0) return thumbs.cue_since = thumbs.cue_due = 0, false;', 'f64'),
     ('gui/frame.c', 'const char *cue = thumbs_cue() && app.ui.grid ?', 'const char *cue = false ?', 'f64'),
+    ('gui/footer.c', '    if (app.list.n && app.ui.grid && !app.here_local && app.conf.previews', '    if (false && app.ui.grid && !app.here_local && app.conf.previews', 'f64'),   # (step 10 C: the search's note)
+    ('gui/footer.c', '    if (app.list.n && app.ui.grid && !app.here_local', '    if (app.list.n && !app.here_local', 'f64'),
 ]
