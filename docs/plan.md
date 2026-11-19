@@ -1458,6 +1458,13 @@ blocks each of these for up to gvfs's 90 s. On a thread it also holds ofx's exit
       again"); a child that ends early, "searched in part"; ofx's search arena full is said and the
       first N kept (the review's MEDIUM). Later look: natural_cmp reads a digit run whole, so long
       all-digit names sort slowly (403 ms for 4196 names of 2 KB, measured in the review).
+    - **C done 2026-11-19** (dc2531d, 477ac7d; reviewer-2 SHIP): ofx.conf's `previews-far` (on by
+      default); off, no preview is made or read on a far drive, and a far folder's icon view (or a
+      far search's) says so in the status line, naming the option. "Making previews N/M" with a
+      small bar in the footer, on any drive: the cells on screen of a kind made, and those answered
+      (cached ones too: Michael, fine), once some have waited 300 ms (a wake for it); a far file
+      whose drive is held isn't waited for. Later look: under load a far file's child can start
+      ~2 s after a Ctrl+R relist (f64e, not from C; seen in 3 of 6 parallel runs).
 11. **A look at the other Omarchy file browsers** (Michael, 2026-11-11): DHH's folio
     (github.com/omacom/folio, started 2026-11-10) and flea (github.com/thisisgm/flea). Read each
     (its README, its code, a build if it builds without touching the desktop) and write a short
