@@ -3195,3 +3195,9 @@ MUTANTS += [
 MUTANTS += [
     ('fs/clean.c', '    Mounts ms = mounts_parse_in(a, mountinfo, NULL);', '    Mounts ms = mounts_parse(a, mountinfo);'),
 ]
+
+# plan.md step 10 D: Restore of a far drive's trash items (fs/fardo.c)
+MUTANTS += [
+    ('fs/fardo.c', '            snprintf(why[k], sizeof why[k], "%s", trash_restore_item(&t, &e) ? "" : e.msg[0] ? e.msg : "not restored");', '            snprintf(why[k], sizeof why[k], "%s", "");'),
+    ('fs/fardo.c', '        for (int i = 1, k = 0; i + 3 < argc; i += 4, k++) {\n            TrashItem t', '        for (int i = 1, k = 0; i + 3 < argc; i += 8, k++) {\n            TrashItem t'),
+]

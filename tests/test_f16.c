@@ -1999,8 +1999,11 @@ static void test_trash_far(void)
     for (isize i = 0; i < nd; i++) after += d[i].after_ok, gone += str_ends_with(str_from_c(d[i].path), S("/info/gone.trashinfo"));
     CHECK(after == 2 && gone == 1);
     CHECK(trash_far_parse(&ta, b, true, &l, NULL, 0, &nd, &files, &more) && l.n == 2 && l.hidden == 1 && nd == 0);
-    // Too few places for what Empty Trash deletes: nothing.
-    CHECK(!trash_far_parse(&ta, b, false, &l, d, 3, &nd, &files, &more) && nd == 0 && files == 0);
+    // One place too few for what Empty Trash deletes: nothing.
+    CHECK(!trash_far_parse(&ta, b, false, &l, d, 5, &nd, &files, &more) && nd == 0 && files == 0);
+    // An E with no T after it, before another: malformed; with its T: one item.
+    CHECK(!trash_far_parse(&ta, S("E 0 0 0 0 0 0 1 0\naE 0 0 0 0 0 0 1 0\nbT 1 1 1 0\nxyzN 1\nL\n"), false, &l, NULL, 0, &nd, &files, &more));
+    CHECK(trash_far_parse(&ta, S("E 0 0 0 0 0 0 1 0\naT 1 1 1 0\nxyzN 1\nL\n"), false, &l, NULL, 0, &nd, &files, &more) && l.n == 1 && files == 1);
     // Cut anywhere before its end, or a T without its E: nothing.
     for (size_t cut = 0; cut + 1 < len; cut += 7) CHECK(!trash_far_parse(&ta, (Str){ buf, (isize)cut }, false, &l, d, COUNT(d), &nd, &files, &more));
     CHECK(!trash_far_parse(&ta, S("T 1 1 1 1\nabcdN 0\nL\n"), false, &l, NULL, 0, &nd, &files, &more));
@@ -2032,4 +2035,52 @@ static void test_tree_dirs_serve(void)
     fclose(o);
     CHECK(len == 0);
     free(buf);
+}
+
+// Tree.far_dirs (step 10 D): asked for a far folder open in the tree, never for a local one, nor for
+// one that isn't there (far_real fails); its names become the folder's rows.
+static int tfd_asked;
+static isize tfd_names(const char *dir, bool hidden, Arena *a, Str **names)
+{
+    (void)dir, (void)hidden;
+    tfd_asked++;
+    *names = arena_try_new(a, Str, 2);
+    (*names)[0] = S("x"), (*names)[1] = S("y");
+    return 2;
+}
+
+static void test_tree_far_dirs(void)
+{
+    mkdirs(at("tfd/local/sub")), mkdirs(at("tfd/share"));
+    static Tree t;
+    t = (Tree){ 0 };
+    t.mounts = mounts_parse(&ta, str_from_c(arena_sprintf(&ta, "1 0 0:1 / / rw - ext4 /dev/x rw\n2 1 0:2 / %s rw - fuse.sshfs s rw\n", at("tfd/share"))));
+    t.far_dirs = tfd_names;
+    tree_open(&t, str_from_c(at("tfd"))), tree_open(&t, str_from_c(at("tfd/local"))), tree_open(&t, str_from_c(at("tfd/share"))), tree_open(&t, str_from_c(at("tfd/gone")));
+    tfd_asked = 0;
+    tree_build(&ta, &t, str_from_c(at("tfd")), false);
+    CHECK(tfd_asked == 1 && t.n == 6);   // (tfd, local, sub, share, x, y)
+    CHECK(t.n == 6 && str_eq(t.row[4].name, S("x")) && t.row[4].depth == 2 && str_eq(t.row[5].name, S("y")));
+    tfd_asked = 0;
+    tree_build(&ta, &t, str_from_c(at("tfd/gone")), false);   // (not there: far_real fails)
+    CHECK(tfd_asked == 0 && t.n == 1);
+}
+
+// ofx-list --do restore (step 10 D): each item of a far drive's trash back, one field an item, empty
+// when it was restored, else why.
+static void test_far_restore(void)
+{
+    ops_guard(root);
+    char top[600], tr[700];
+    snprintf(top, sizeof top, "%s", at("frs/drive"));
+    snprintf(tr, sizeof tr, "%s/.Trash-%u", top, (unsigned)getuid());
+    mkdirs(arena_sprintf(&ta, "%s/files", tr)), mkdirs(arena_sprintf(&ta, "%s/info", tr));
+    const char *f1 = arena_sprintf(&ta, "%s/files/a", tr), *i1 = arena_sprintf(&ta, "%s/info/a.trashinfo", tr), *o1 = arena_sprintf(&ta, "%s/sub/a", top);
+    const char *f2 = arena_sprintf(&ta, "%s/files/b", tr), *i2 = arena_sprintf(&ta, "%s/info/b.trashinfo", tr), *o2 = arena_sprintf(&ta, "%s/b", top);
+    put(f1, "a"), put(i1, "[Trash Info]\nPath=sub/a\n"), put(f2, "b"), put(i2, "[Trash Info]\nPath=b\n");
+    put(o2, "here");   // (b's place taken: never restored over it)
+    CHECK(FD("restore", (char *)f1, (char *)i1, (char *)o1, top, (char *)f2, (char *)i2, (char *)o2, top));
+    CHECK(fd_r.ok && fd_r.n == 2 && fd_r.f[0].len == 0 && fd_r.f[1].len > 0);
+    CHECK(strcmp(slurp(o1), "a") == 0 && access(i1, F_OK) != 0 && strcmp(slurp(o2), "here") == 0 && access(f2, F_OK) == 0);
+    CHECK(!FD("restore", (char *)f1, (char *)i1, (char *)o1));   // (not four paths an item)
 }
