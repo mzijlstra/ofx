@@ -509,8 +509,8 @@ ln "$T/tree/share/sub/x.txt" "$T/tree/share/sub/x2"; printf 'hi\n' > "$T/tree/sh
 printf '1 0 0:1 / / rw - ext4 /dev/x rw\n2 1 0:2 / %s rw,nosuid,nodev - fuse.sshfs sshfs rw\n' "$T/tree/share" > "$T/mountinfo"
 rs f16y OFX_TEST_MOUNTINFO="$T/mountinfo" -- "$T/tree/share"
 # f16t (plan.md step 10 D): a removable drive is far. media/card is mounted from sda1, which the run's
-# stand-in /sys puts on a USB bus (a card reader's); it holds sub/ and a.txt, and a trashed t.txt.
-fresh f16t; mkdir -p "$T/media/card/sub" "$T/sys/devices/pci0/usb2/2-1/block/sda/sda1" "$T/sys/class/block"
+# stand-in /sys puts on a USB bus (a card reader's); it holds sub/, sub2/ and a.txt, and a trashed t.txt.
+fresh f16t; mkdir -p "$T/media/card/sub" "$T/media/card/sub2" "$T/sys/devices/pci0/usb2/2-1/block/sda/sda1" "$T/sys/class/block"
 : > "$T/media/card/a.txt"; echo 8:1 > "$T/sys/devices/pci0/usb2/2-1/block/sda/sda1/dev"
 ln -s ../../devices/pci0/usb2/2-1/block/sda/sda1 "$T/sys/class/block/sda1"
 mkdir -p "$T/media/card/.Trash-$(id -u)/files" "$T/media/card/.Trash-$(id -u)/info"; : > "$T/media/card/.Trash-$(id -u)/files/t.txt"
