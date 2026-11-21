@@ -1465,6 +1465,18 @@ blocks each of these for up to gvfs's 90 s. On a thread it also holds ofx's exit
       (cached ones too: Michael, fine), once some have waited 300 ms (a wake for it); a far file
       whose drive is held isn't waited for. Later look: under load a far file's child can start
       ~2 s after a Ctrl+R relist (f64e, not from C; seen in 3 of 6 parallel runs).
+    - **D, Michael's picks (2026-11-21):** removable by the bus (a USB or SD/MMC device in its
+      `/sys/class/block` link, or flagged removable; dm-crypt, LVM and RAID through their slaves),
+      not the flag alone (USB SSDs and many card readers say 0). Measured on his card first: a far
+      listing 1.1 ms (in ofx 0.1), git status 8 ms (3), the deep count of ofx/ 11 ms; the mount
+      list's parse +0.2 ms. What his card would have lost, each fixed before the flip: the trash
+      view and Empty Trash (`ofx-list --trash`, Restore by `--do restore`), the tree's subfolders
+      (`--dirs`), the free space (`--df`), a drag inside the drive moving, "network drive" said of
+      it, and ofx-clean (judges removable drives as local: a timer's process). Left as shares have
+      them (his pick): a search from a local folder doesn't enter it (`~/Dropbox` and the other
+      links onto the card), Open With's type by the name only, far jobs in ofx's own thread.
+    - **D in review** (51467d0, ba1d3aa, 69e547a, a572319, 8e60cba, b8433af): the removable mark,
+      the four losses, the tree, the trash, the flip.
 11. **A look at the other Omarchy file browsers** (Michael, 2026-11-11): DHH's folio
     (github.com/omacom/folio, started 2026-11-10) and flea (github.com/thisisgm/flea). Read each
     (its README, its code, a build if it builds without touching the desktop) and write a short
