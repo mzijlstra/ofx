@@ -1475,8 +1475,15 @@ blocks each of these for up to gvfs's 90 s. On a thread it also holds ofx's exit
       it, and ofx-clean (judges removable drives as local: a timer's process). Left as shares have
       them (his pick): a search from a local folder doesn't enter it (`~/Dropbox` and the other
       links onto the card), Open With's type by the name only, far jobs in ofx's own thread.
-    - **D in review** (51467d0, ba1d3aa, 69e547a, a572319, 8e60cba, b8433af): the removable mark,
-      the four losses, the tree, the trash, the flip.
+    - **D done 2026-11-21** (51467d0, ba1d3aa, 69e547a, a572319, 8e60cba, b8433af, 41bf197,
+      a042252; reviewer-2 SHIP after a fix round): the removable mark, the four losses, the tree,
+      the trash, the flip. The review's MEDIUM: Restore of over 4,096 marked far trash items wrote
+      past its arguments (no too_many_marked guard); fixing it showed 4,096 items' paths pass exec's
+      2 MiB (E2BIG), so a far Restore takes 512 an action, the rest said. Its LOW: soldered eMMC
+      counted as removable; the mmc bus now takes only device/type SD. Later looks: the 512 is a
+      count, exec's limit bytes (near-PATH_MAX paths still fail, cleanly); a far paste's
+      `--do kinds`/`frees` (up to 3 x 4,096 arguments, since F16 step 3b) can hit the same E2BIG;
+      a byte budget would cover both. "N left" shows only when no local item failed first.
 11. **A look at the other Omarchy file browsers** (Michael, 2026-11-11): DHH's folio
     (github.com/omacom/folio, started 2026-11-10) and flea (github.com/thisisgm/flea). Read each
     (its README, its code, a build if it builds without touching the desktop) and write a short
