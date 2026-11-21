@@ -115,10 +115,11 @@ static const ConfOpt CONF_OPTS[] = {
       "on or off. Off, ofx makes and reads no previews at all (the cache, shared\n"
       "with Nemo, is left as it is)." },
     { "previews-far", CK_BOOL, offsetof(Conf, previews_far), "on",
-      "Previews on a network share or another FUSE mount, as on any drive: on or\n"
-      "off. Each is made by a child process, one at a time a drive, so a drive\n"
-      "that stops answering holds none of ofx. Off, ofx makes and reads no\n"
-      "previews there, and the status line says so in the icon view." },
+      "Previews on a far drive (a network share, another FUSE mount, a USB stick\n"
+      "or SD card), as on any drive: on or off. Each is made by a child process,\n"
+      "one at a time a drive, so a drive that stops answering holds none of ofx.\n"
+      "Off, ofx makes and reads no previews there, and the status line says so\n"
+      "in the icon view." },
     { "git-status", CK_BOOL, offsetof(Conf, git_status), "on",
       "In a git repository, each file's state as VS Code shows it: a changed\n"
       "file's name in the colour of its change (over its type's colour), a letter\n"

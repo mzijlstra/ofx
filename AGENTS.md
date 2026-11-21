@@ -142,7 +142,9 @@ shared state. Every test runs against fakes and scratch folders. Keep it that wa
   Never run an SFTP test without it: a new host would be written to your known_hosts. The net group's tree is a
   short folder of its own, `/tmp/ofx-gnet-*` (`<base>/net` links to it), removed once the group
   passes and kept, named, when it fails: remove it once read.
-- **A far folder** (F16: a network share, any FUSE mount, by the mount list) is read by `ofx-list`,
+- **A far folder** (F16: a network share, any FUSE mount, by the mount list; since plan.md step 10 D a
+  removable drive too: a USB or SD/MMC device by its `/sys/class/block` link, or one flagged
+  removable, a dm-crypt or LVM device followed down its `slaves`, fs/paths.c) is read by `ofx-list`,
   a child (gui/far.c, fs/farlist.c), never by ofx: a read there can block for 90 s, and a thread
   blocked on it would hold the whole process. Its actions (rename, New Folder/File, Trash, Make
   Link, Permissions, undo, a paste's checks, Properties) run in `ofx-list --do` (fs/fardo.c), which
@@ -151,9 +153,9 @@ shared state. Every test runs against fakes and scratch folders. Keep it that wa
   the same guard. A file's type for Open With and Properties (`gio info`) is asked on a thread too
   (gui/gtype.c), only on a local drive; the name's type meanwhile.
   A far folder shown has no inotify watch in ofx (the add looks the folder up): a network share is
-  listed again every 5 s (`OFX_TEST_FAR_RELIST_MS` shortens it); a folder where inotify works (a
-  removable drive's, once plan.md step 10 D makes those far; `OFX_TEST_FAR_INOTIFY` takes a test's
-  stand-in share for one) is watched by `ofx-list --watch` (fs/farwatch.c), a child; with `--git`
+  listed again every 5 s (`OFX_TEST_FAR_RELIST_MS` shortens it); a removable drive's folder (where
+  inotify works; `OFX_TEST_FAR_INOTIFY` takes a test's stand-in share for one) is watched by
+  `ofx-list --watch` (fs/farwatch.c), a child; with `--git`
   its repository's index and HEAD too. Its git status comes from `ofx-list --git` (step 10 B2), and a
   preview to make there from `ofx-list --thumb` (step 10 B3, fs/farthumb.c): the child reads and
   decodes the file, or runs its thumbnailer, and writes the preview to `$XDG_CACHE_HOME/thumbnails`
@@ -163,7 +165,13 @@ shared state. Every test runs against fakes and scratch folders. Keep it that wa
   folder is walked by `ofx-list --search` (step 10 B4b, fs/farsearch.c; it links ui/ for the
   matching), its matches read by the search thread, under the same 5 s rule; a search from a local
   folder still never enters a far drive. A path reaching a far drive through local links is
-  judged by `far_real` (fs/list.c), which never looks past the far mount.
+  judged by `far_real` (fs/list.c), which never looks past the far mount. Step 10 D added the
+  rest a removable drive had in-process: its free space (`ofx-list --df`, gui/space.c), the sidebar
+  tree's subfolders (`--dirs`, gui/fartree.c), its trash for the trash view, the Trash icon and Empty
+  Trash (`--trash`, gui/fartrash.c; Restore by `--do restore`). Empty Trash's and the trash view's
+  deletes there are jobs, in ofx, as every far job is. ofx-clean judges removable drives as local
+  (it isn't a window). The unit tests set `OFX_TEST_SYSBLOCK` to an empty folder, so no mount list
+  there is judged by this machine's own drives; the `f16` group's f16t makes a stand-in card.
   run-script copies the `ofx-list` beside the binary among the fakes (the guard runs no other). The
   `f16` group stands a scratch folder in for a share through its mount list; `net` uses a real one.
 - **Connect to Server** (F16 step 4) runs `gio mount <address>` and `gio info <address>`, which on

@@ -527,9 +527,11 @@ static const MountEnt *mounts_at(const Mounts *ms, const char *path)
     return best;
 }
 
-// Whether path is on a local drive by the list (none holding it: local).
+// Whether path is on a local drive by the list (none holding it: local): not a network or FUSE one,
+// nor a removable one (plan.md step 10 D: a dying USB stick or SD card holds a read as a dead share
+// does, so ofx touches it only through ofx-list's children).
 static bool mounts_local(const Mounts *ms, const char *path)
 {
     const MountEnt *m = mounts_at(ms, path);
-    return !m || !m->far;
+    return !m || !(m->far || m->removable);
 }

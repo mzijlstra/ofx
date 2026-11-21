@@ -1,0 +1,31 @@
+# plan.md step 10 D: a removable drive is far (run.sh's f16t: a card on a USB reader by the run's
+# stand-in /sys). Read by ofx-list, watched by its inotify child (no test switch takes it for one),
+# its free space, tree, trash and deep count all through children: ofx never looks at it itself.
+settle
+wait-for 3000 faron=1 farloading=0 n=2 herelocal=0 farwatch=1 cwdavail=1 spacefar=1 spacefarstops=0
+# A change made from outside shows at once, by the watch; no timer relists it.
+sh touch "$OFX_DIR/b.txt"
+wait-for 3000 farloading=0 n=3
+sh rm "$OFX_DIR/b.txt"
+wait-for 3000 farloading=0 n=2
+expect farrelists=0
+# Its trash, by ofx-list --trash.
+wait-for 3000 trashfull=1 trashfar=1 trashfarstops=0
+# Properties of sub: counted on Count only, and said to be on a removable drive.
+key home
+expect sel=sub
+key ctrl-i
+wait-for 2000 props=1 propname=sub propdone=0 propcount=1 propsaid=not_counted_on_a_removable_drive
+char c
+wait-for 3000 propdone=1 propfar=1
+key esc
+# The tree: its subfolders from ofx-list --dirs.
+key f9
+expect sidemode=tree treecur=card:0 treefar=0
+key tab
+char l
+wait-for 3000 treecur=card:1 treesub=1 treefar=1
+key esc
+key f9
+key f9
+expect sidemode=places

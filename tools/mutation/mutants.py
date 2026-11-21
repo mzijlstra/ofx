@@ -806,7 +806,8 @@ MUTANTS += [
     # (dropped, step C: a line with no type is left out now, not given its parent's verdict)
     # Not a mutant: `>` for `>=` in clean_local is equivalent, as far is thumb_local's verdict on
     # the mount point, the same for every line on that point.
-    ('fs/paths.c', '    return !m || !m->far;', '    return !m || m->far;'),   # (retargeted, step C)
+    ('fs/paths.c', '    return !m || !(m->far || m->removable);', '    return !m || (m->far || m->removable);'),   # (retargeted, step C, step 10 D)
+    ('fs/paths.c', '    return !m || !(m->far || m->removable);', '    return !m || !m->far;'),   # (step 10 D: removable drives far)
     ('fs/clean.c', '        if (strcmp(ms->e[i].mp, dir) == 0) return true;', '        if (strncmp(ms->e[i].mp, dir, strlen(dir)) == 0) return true;'),   # (retargeted, step C)
     # (dropped, step C: clean_real's own walk is path_walk now, whose own mutants cover this step)
     # (dropped, step C: clean_real's own walk is path_walk now, whose own mutants cover this step)
@@ -3188,4 +3189,9 @@ MUTANTS += [
     ('fs/trash.c', '                    doomed[(*nd)++] = (TrashDoomed){ p, v[0] == 1 };', '                    doomed[(*nd)++] = (TrashDoomed){ p, false };'),
     ('fs/trash.c', '        for (struct dirent *e; dir && (e = readdir(dir));) files += strcmp(e->d_name, ".") != 0 && strcmp(e->d_name, "..") != 0;', ''),
     ('fs/trash.c', '    if (!trash_list(a, &d, true, (Sort){ 0 }, &l, &err))', '    if (!trash_list(a, &d, false, (Sort){ 0 }, &l, &err))'),
+]
+
+# plan.md step 10 D: removable drives far (the flip), ofx-clean still judging them
+MUTANTS += [
+    ('fs/clean.c', '    Mounts ms = mounts_parse_in(a, mountinfo, NULL);', '    Mounts ms = mounts_parse(a, mountinfo);'),
 ]

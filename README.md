@@ -124,6 +124,14 @@ the wheel scrolls a row per notch, a click on a column header sorts by it (again
 click on a place goes there, and the back and forward buttons walk the history. The list refreshes by itself when the folder changes, and the
 colours and icons follow a theme switch.
 
+Far drives: network shares, other FUSE mounts, and removable drives (a USB stick, an SD card or a
+USB disk, told by how the kernel attached it; an encrypted one is followed down to the disk under
+it). A read on one can hang for minutes when it dies, so ofx never reads one itself: child
+processes (`ofx-list`) list its folders and count their items, watch them (inotify on a removable
+drive; a share is listed again every 5 s), make its previews, run git, search it, count a folder's
+size in Properties (on Count), read the tree's subfolders, its free space and its trash, and do the
+renames, new folders and trashing. One that stops answering is said to, and the window goes on.
+
 The icon-only buttons (back, forward, up, location, search, the views, the sidebar's modes, eject,
 a tab's ×, the zoom's minus, plus and slider) show what they do and their key when the pointer rests on them.
 
@@ -142,9 +150,9 @@ picture in the icon's place, its shape kept, made on two threads while the windo
 are kept in the shared freedesktop cache, `~/.cache/thumbnails` (`normal` up to 128 device pixels,
 `large` to 256, `x-large` to 512), so ofx shows the previews Nemo made (PDFs, slides) and Nemo the
 ones ofx made. A file over 10 MiB gets none made; one that won't decode gets an entry in
-`fail/ofx/` and isn't tried again until it changes. The list view keeps its icons. On a network
-share or another FUSE drive, a child process (`ofx-list`) makes each, one at a time a drive, so a
-drive that stops answering holds none of ofx; `previews-far = off` turns them off there, and the
+`fail/ofx/` and isn't tried again until it changes. The list view keeps its icons. On a far drive
+(a network share, another FUSE mount, a removable drive), a child process (`ofx-list`) makes each,
+one at a time a drive, so a drive that stops answering holds none of ofx; `previews-far = off` turns them off there, and the
 status line says so. When the previews on screen take more than a moment, the footer says "Making
 previews 12/40" with a small bar. Videos, PDFs, office documents and the other types a program in `/usr/share/thumbnailers`
 knows (ffmpegthumbnailer, evince, papers, gsf-office, glycin, ...) get theirs from that program, as
@@ -339,10 +347,11 @@ command with its name and keys, yours in the accent colour; type a name to find 
 # with Nemo, is left as it is).
 #previews = on
 
-# Previews on a network share or another FUSE mount, as on any drive: on or
-# off. Each is made by a child process, one at a time a drive, so a drive
-# that stops answering holds none of ofx. Off, ofx makes and reads no
-# previews there, and the status line says so in the icon view.
+# Previews on a far drive (a network share, another FUSE mount, a USB stick
+# or SD card), as on any drive: on or off. Each is made by a child process,
+# one at a time a drive, so a drive that stops answering holds none of ofx.
+# Off, ofx makes and reads no previews there, and the status line says so
+# in the icon view.
 #previews-far = on
 
 # In a git repository, each file's state as VS Code shows it: a changed

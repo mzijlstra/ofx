@@ -1919,6 +1919,37 @@ static void test_mounts_removable(void)
         if (m->e[i].removable != want[i].rm) fprintf(stderr, "  removable %s: %d\n", want[i].mp, m->e[i].removable);
     }
     CHECK(m->e[9].far && !m->e[1].far);
+    // Far since the flip (step 10 D): a removable drive's files are never looked at in ofx.
+    CHECK(!mounts_local(m, "/mnt/sd/code/x") && !mounts_local(m, "/m/usb") && mounts_local(m, "/m/sata/x") && mounts_local(m, "/x"));
+    // ofx-clean's table judges none removable: the card's previews are cleaned as a local drive's.
+    {
+        static u8 mem[KiB(64)];
+        Arena ca;
+        arena_init(&ca, "clean mounts", mem, sizeof mem);
+        Mounts cm = mounts_parse_in(&ca, S("1 0 253:0 / / rw - ext4 /dev/mapper/root rw\n7 1 253:1 / /mnt/sd rw - ext4 /dev/mapper/sdcard_crypt rw\n"), NULL);
+        CHECK(cm.n == 2 && !cm.e[1].removable && mounts_local(&cm, "/mnt/sd/code/x"));
+    }
+    // A preview of a file gone from a removable drive: ofx-clean deletes it (step 10 D: it runs as
+    // its own process, from a timer, so it may read there; the window never does).
+    {
+        char pics[700], cache[700], mi[1600], gone[800], pv[PATH_MAX];
+        snprintf(pics, sizeof pics, "%s", at("rmclean/pics"));
+        snprintf(cache, sizeof cache, "%s", at("rmclean/cache/thumbnails"));
+        snprintf(gone, sizeof gone, "%s/gone.png", pics);
+        mkdirs(pics), put(gone, "g");
+        Arena ca;
+        arena_init(&ca, "clean test", clean_test_mem, sizeof clean_test_mem);
+        ops_guard(root);
+        i64 now = (i64)time(NULL);
+        preview_of(&ca, cache, "normal", gone, now - 86400, pv);
+        unlink(gone);
+        snprintf(mi, sizeof mi, "1 0 253:0 / / rw - ext4 /dev/mapper/root rw\n2 1 8:1 / %s rw - vfat /dev/sda1 rw\n", pics);
+        CHECK(!mounts_local(mt(str_from_c(mi)), gone));   // (far to the window)
+        CleanStats st;
+        CleanOpts o = { .now = now, .orphans = true };
+        clean_run(&ca, cache, str_from_c(mi), &o, &st);
+        CHECK(st.n[CR_ORPHAN] == 1 && access(pv, F_OK) != 0);
+    }
     // No stand-in under the guard: nothing is removable (never this machine's own drives).
     env_set("OFX_TEST_SYSBLOCK", NULL), env_set("OFX_GUI_ROOT", root);
     m = mt(S("2 1 8:1 / /m/usb rw - vfat /dev/sda1 rw\n"));

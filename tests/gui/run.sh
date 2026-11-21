@@ -6,7 +6,7 @@
 # printed whole, in order, once all are done; clip, keys and dnd share one (each starts a sway,
 # which takes the first free wayland-N).
 # The groups (one or more scripts on one tree): browse big gone watchgap f2 f3 f4 f5 f52 f53 f54
-# f6 (f6, f6b) usb f62 (f62, f62b, f62c) f63 (f63, f63b, f63c, f63d) f64 (f64, f64b, f64c, f64d, f64e) f7 (f7, f7b) f72 (f72, f72m) f73 (f73, f73b, f73c, f73d) f74 f75 (f75, f75b, f75c) f15 (f15, f15b) f16 (f16, f16b, f16c, f16d, f16e, f16f, f16g, f16h, f16q, f16r, f16s, f16v, f16w, f16x, f16y, f16z) net (net, netq, netc, netu, nets, netf, netn: the last only with the NFS test server) f8 (f8, f8b, f8c, f8d, f8e) f9 (f9, f9b) f10 (f10, f10b, f10c, f10d) f11 (f11, f11b, f11c, f11d, f11e, f11f, f11g, f11h, f11i, f11j, f11k, f11l, f11m, f11n, f11o, f11p, f11q, f11r, f11s, f11t) f12 (f12, f12b) f12g f12h f12i f13 (f13, f13b, f13c, f13d, f13e, f13f, f13g, f13h) clip (clip, copypath) keys dnd (dnd, dndb, dndc, dndd, dnde, dndf, dndg, dndh, dndi, dndj, dndk) (the three in sway) hang guard3 guard harness (harness, harnessb, harnessc, harnessd, harnesse, harnessf, harnessg). Named ones only, or all of them; a group
+# f6 (f6, f6b) usb f62 (f62, f62b, f62c) f63 (f63, f63b, f63c, f63d) f64 (f64, f64b, f64c, f64d, f64e) f7 (f7, f7b) f72 (f72, f72m) f73 (f73, f73b, f73c, f73d) f74 f75 (f75, f75b, f75c) f15 (f15, f15b) f16 (f16, f16b, f16c, f16d, f16e, f16f, f16g, f16h, f16q, f16r, f16s, f16t, f16v, f16w, f16x, f16y, f16z) net (net, netq, netc, netu, nets, netf, netn: the last only with the NFS test server) f8 (f8, f8b, f8c, f8d, f8e) f9 (f9, f9b) f10 (f10, f10b, f10c, f10d) f11 (f11, f11b, f11c, f11d, f11e, f11f, f11g, f11h, f11i, f11j, f11k, f11l, f11m, f11n, f11o, f11p, f11q, f11r, f11s, f11t) f12 (f12, f12b) f12g f12h f12i f13 (f13, f13b, f13c, f13d, f13e, f13f, f13g, f13h) clip (clip, copypath) keys dnd (dnd, dndb, dndc, dndd, dnde, dndf, dndg, dndh, dndi, dndj, dndk) (the three in sway) hang guard3 guard harness (harness, harnessb, harnessc, harnessd, harnesse, harnessf, harnessg). Named ones only, or all of them; a group
 # that fails says "== <script>: FAILED" or "<group>: FAILED" (tools/mutation/gui.py reads it).
 set -u
 par=1
@@ -508,6 +508,15 @@ fresh f16y; mkdir -p "$T/tree/share/sub/deep"; printf 'a\n' > "$T/tree/share/a.t
 ln "$T/tree/share/sub/x.txt" "$T/tree/share/sub/x2"; printf 'hi\n' > "$T/tree/share/sub/deep/y.txt"
 printf '1 0 0:1 / / rw - ext4 /dev/x rw\n2 1 0:2 / %s rw,nosuid,nodev - fuse.sshfs sshfs rw\n' "$T/tree/share" > "$T/mountinfo"
 rs f16y OFX_TEST_MOUNTINFO="$T/mountinfo" -- "$T/tree/share"
+# f16t (plan.md step 10 D): a removable drive is far. media/card is mounted from sda1, which the run's
+# stand-in /sys puts on a USB bus (a card reader's); it holds sub/ and a.txt, and a trashed t.txt.
+fresh f16t; mkdir -p "$T/media/card/sub" "$T/sys/devices/pci0/usb2/2-1/block/sda/sda1" "$T/sys/class/block"
+: > "$T/media/card/a.txt"; echo 8:1 > "$T/sys/devices/pci0/usb2/2-1/block/sda/sda1/dev"
+ln -s ../../devices/pci0/usb2/2-1/block/sda/sda1 "$T/sys/class/block/sda1"
+mkdir -p "$T/media/card/.Trash-$(id -u)/files" "$T/media/card/.Trash-$(id -u)/info"; : > "$T/media/card/.Trash-$(id -u)/files/t.txt"
+printf '[Trash Info]\nPath=t.txt\nDeletionDate=2026-11-20T10:00:00\n' > "$T/media/card/.Trash-$(id -u)/info/t.txt.trashinfo"
+printf '1 0 0:1 / / rw - ext4 /dev/x rw\n2 1 8:1 / %s rw - vfat /dev/sda1 rw\n' "$T/media/card" > "$T/mountinfo"
+rs f16t OFX_TEST_MEDIA="$T/media" OFX_TEST_MOUNTINFO="$T/mountinfo" OFX_TEST_SYSBLOCK="$T/sys/class/block" -- "$T/media/card"
 # f16z (plan.md step 10 B4b): a search started in a far folder, by ofx-list --search. tree/share (far
 # by the mount list): a.txt, sub/foo.md, sub/b.c, node_modules/foo.js.
 fresh f16z; mkdir -p "$T/tree/share/sub" "$T/tree/share/node_modules"; printf 'one\nfoo here\n' > "$T/tree/share/a.txt"
