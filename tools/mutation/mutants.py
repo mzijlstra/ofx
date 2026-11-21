@@ -3161,8 +3161,10 @@ MUTANTS += [
 
 # plan.md step 10 D: removable drives (fs/paths.c, sys_removable and mounts_removable)
 MUTANTS += [
-    ('fs/paths.c', '(link[n] = 0, strstr(link, "/usb") || strstr(link, "/mmc"))', '(link[n] = 0, strstr(link, "/mmc"))'),
-    ('fs/paths.c', '(link[n] = 0, strstr(link, "/usb") || strstr(link, "/mmc"))', '(link[n] = 0, strstr(link, "/usb"))'),
+    ('fs/paths.c', '    if (n > 0 && (link[n] = 0, strstr(link, "/usb"))) return true;', '    if (n > 0 && (link[n] = 0, false)) return true;'),   # (retargeted, step 10 D review)
+    ('fs/paths.c', '    if (n > 0 && strstr(link, "/mmc")) {', '    if (0) {'),   # (retargeted, step 10 D review)
+    ('fs/paths.c', '        return strcmp(w, "SD") == 0;', '        return true;'),   # (step 10 D review: eMMC isn't removable)
+    ('fs/paths.c', '        if (!w[0]) sys_word(sb, name, "../device/type", w, sizeof w);   // (a partition', '        if (0) sys_word(sb, name, "../device/type", w, sizeof w);   // (a partition'),
     ('fs/paths.c', '    sys_word(sb, name, "removable", w, sizeof w);\n    if (strcmp(w, "1") == 0) return true;', '    sys_word(sb, name, "removable", w, sizeof w);\n    if (0) return true;'),
     ('fs/paths.c', '    sys_word(sb, name, "../removable", w, sizeof w);\n    return strcmp(w, "1") == 0;', '    sys_word(sb, name, "../removable", w, sizeof w);\n    return false;'),
     ('fs/paths.c', '        if (any) return r;', '        if (0) return r;'),

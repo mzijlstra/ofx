@@ -105,7 +105,7 @@ MUTANTS = [
     ('gui/main.c', '    if (atomic_exchange(&watch.mounts_ready, false)) far_mounts_changed(), places_reload(), trash_state(), dirty = true;\n', ''),   # (retargeted, step C)
     ('gui/actions.c', '        if (app.ui.view == UI_VIEW_TRASH && str_eq(path_base(files), S("files")))\n            r->item[k++]', '        if (0)\n            r->item[k++]'),
     ('gui/actions.c', "        job_submit(r, JOB_DELETE, k);\n        r->trash = JOB_TRASH_EMPTY;", "        r->trash = JOB_TRASH_EMPTY;"),
-    ('gui/actions.c', "    case UA_RESTORE: trash_restore_targets(); break;\n", ""),
+    ('gui/actions.c', "    case UA_RESTORE: if (!too_many_marked()) trash_restore_targets(); break;", "    case UA_RESTORE: break;"),   # (retargeted, step 10 D review)
     ('gui/main.c', '    if (ui_input_acts(in) && ui_status_clears(app.status_bad, app.status_at, now_ms())) app.status[0] = 0;', ''),
     ('gui/actions.c', '        state_key("sidebar", SIDE_MODE_NAMES[app.ui.side_mode]);\n', ''),
     ('gui/main.c', '    if (have_state) {\n        State st', '    if (0) {\n        State st'),
@@ -1416,4 +1416,10 @@ MUTANTS += [
 MUTANTS += [
     ('gui/far.c', '    return m && m->removable;\n}', '    return false;\n}', 'f16'),
     ('gui/far.c', '    return m && m->removable ? "removable drive" : "network drive";', '    return "network drive";', 'f16'),
+]
+
+# step 10 D review: Restore of more than ofx takes at once
+MUTANTS += [
+    ('gui/actions.c', '    case UA_RESTORE: if (!too_many_marked()) trash_restore_targets(); break;', '    case UA_RESTORE: trash_restore_targets(); break;', 'f16'),
+    ('gui/actions.c', ' || rs.nfar == FAR_RESTORE_MAX) {', ') {', 'f16'),
 ]

@@ -348,7 +348,10 @@ static struct {
     Err   first;
     char  name[NAME_MAX + 1], far_name[NAME_MAX + 1];
 } rs;
-static const char *rs_args[4 * CLIP_PATHS_MAX + 2];   // (into the listing's items: the child has them by its start)
+// A far Restore's items an action: four paths each on its child's command line, which exec caps
+// (2 MiB here; 4,096 items of ~150-byte paths failed with E2BIG: step 10 D review).
+enum { FAR_RESTORE_MAX = 512 };
+static const char *rs_args[4 * FAR_RESTORE_MAX + 2];   // (into the listing's items: the child has them by its start)
 
 // The far restore answered (far_do_start's then): one field an item, empty when it was restored.
 static void restore_far_then(bool ok, const FarReply *r, const Err *err)
@@ -379,8 +382,8 @@ static void trash_restore_targets(void)
         Err err;
         if (jobs_refuse(e->trash->from)) continue;
         if (e->trash->top[0] && far_dir(e->trash->file)) {
-            if (far_top && strcmp(far_top, e->trash->top) != 0) {
-                left++, rs.n--;
+            if ((far_top && strcmp(far_top, e->trash->top) != 0) || rs.nfar == FAR_RESTORE_MAX) {
+                left++;   // (counted in n: said as not restored)
                 continue;
             }
             far_top = e->trash->top;
@@ -392,7 +395,7 @@ static void trash_restore_targets(void)
         else if (!rs.first.msg[0]) rs.first = err;
     }
     rs_args[k] = NULL;
-    if (left) err_set(&rs.first, "%td on another drive's trash: Restore them again", left);
+    if (left && !rs.first.msg[0]) err_set(&rs.first, "%td left (another drive's, or more than %d of a far drive's at once): Restore again", left, FAR_RESTORE_MAX);
     if (rs.n == 0) return;
     Err err;
     if (rs.nfar && far_do_start(app.exe, far_top, rs_args, 0, "Restoring", restore_far_then, &err)) return;   // (said once it answers)
@@ -1291,7 +1294,7 @@ static bool branch_switched(void)
 static void act(UiAction a)
 {
     switch (a.kind) {
-    case UA_RESTORE: trash_restore_targets(); break;
+    case UA_RESTORE: if (!too_many_marked()) trash_restore_targets(); break;   // (as Delete and Copy: a far drive's go to its child in one action, step 10 D review)
     case UA_EJECT:
         if (a.index >= 0 && a.index < app.places.n) place_unmount(&app.places.p[a.index], true);
         break;

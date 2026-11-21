@@ -1877,6 +1877,12 @@ static void test_mounts_removable(void)
     sys_dev(sb, "nvme0n1p2", "pci0/nvme/nvme0/nvme0n1/nvme0n1p2", "259:2\n", "");
     sys_dev(sb, "nvme0n1p3", "pci0/nvme/nvme0/nvme0n1/nvme0n1p3", "259:3\n", "");
     sys_dev(sb, "mmcblk0p1", "pci0/mmc_host/mmc0/mmc0:1/block/mmcblk0/mmcblk0p1", "179:1\n", "");
+    put(at("sys/devices/pci0/mmc_host/mmc0/mmc0:1/block/mmcblk0/device/type"), "SD\n");   // (a card in a slot)
+    sys_dev(sb, "mmcblk1", "pci0/mmc_host/mmc1/mmc1:1/block/mmcblk1", "179:8\n", "");
+    put(at("sys/devices/pci0/mmc_host/mmc1/mmc1:1/block/mmcblk1/device/type"), "SD\n");   // (a whole card)
+    sys_dev(sb, "mmcblk2p2", "pci0/mmc_host/mmc2/mmc2:1/block/mmcblk2/mmcblk2p2", "179:18\n", "");
+    put(at("sys/devices/pci0/mmc_host/mmc2/mmc2:1/block/mmcblk2/device/type"), "MMC\n");   // (soldered eMMC: a system drive)
+    sys_dev(sb, "mmcblk3p1", "pci0/mmc_host/mmc3/mmc3:1/block/mmcblk3/mmcblk3p1", "179:25\n", "");   // (no type said: not taken)
     sys_dev(sb, "sdb", "pci0/ata1/host1/block/sdb", "8:16\n", "1\n");   // (a hot-swap bay: flagged, not USB)
     sys_dev(sb, "sdb1", "pci0/ata1/host1/block/sdb/sdb1", "8:17\n", "");
     sys_dev(sb, "sdc1", "pci0/ata2/host2/block/sdc/sdc1", "8:33\n", "");   // (internal SATA)
@@ -1907,11 +1913,14 @@ static void test_mounts_removable(void)
                            "12 1 9:9 / /m/gone rw - ext4 /dev/x rw\n"
                            "13 1 0:30 / /m/btrfs rw - btrfs /dev/null rw\n"
                            "14 1 8:49 / /m/ssd rw - ext4 /dev/sdd1 rw\n"
-                           "15 1 8:16 / /m/whole rw - ext4 /dev/sdb rw\n"));
+                           "15 1 8:16 / /m/whole rw - ext4 /dev/sdb rw\n"
+                           "16 1 179:8 / /m/sdwhole rw - exfat /dev/mmcblk1 rw\n"
+                           "17 1 179:18 / /m/emmc rw - ext4 /dev/mmcblk2p2 rw\n"
+                           "18 1 179:25 / /m/mmcnone rw - ext4 /dev/mmcblk3p1 rw\n"));
     static const struct { const char *mp; bool rm; } want[] = {
         { "/", false }, { "/m/usb", true }, { "/m/sd", true }, { "/m/bay", true }, { "/m/sata", false }, { "/m/iso", false },
         { "/mnt/sd", true }, { "/m/lvm", true }, { "/m/raid", true }, { "/m/nas", false }, { "/m/usb2", true }, { "/m/gone", false },
-        { "/m/btrfs", false }, { "/m/ssd", true }, { "/m/whole", true },
+        { "/m/btrfs", false }, { "/m/ssd", true }, { "/m/whole", true }, { "/m/sdwhole", true }, { "/m/emmc", false }, { "/m/mmcnone", false },
     };
     CHECK(m->n == COUNT(want));
     for (int i = 0; i < COUNT(want) && i < m->n; i++) {

@@ -1,0 +1,26 @@
+# Step 10 D review: a removable card's trash holds 4,100 items (run.sh's f16u), more than ofx takes at
+# once. All of them selected, Restore is refused and said, as Delete is; nothing goes to its child.
+settle
+wait-for 3000 faron=1 farloading=0 n=1
+wait-for 5000 trashfull=1 trashfar=1 trashfarstops=0
+key tab
+key home
+char j
+expect place=Trash
+key enter
+key esc
+wait-for 5000 trash=1 n=4100
+key ctrl-a
+expect marked=4100
+char r
+expect statusbad=1 status=4100 fardos=0 fardoing=0 n=4100
+# 600 left: a far Restore takes 512 an action (its child's command line), the rest said, left.
+key alt-left
+wait-for 3000 faron=1 farloading=0 n=1
+sh t="$OFX_ROOT/media/card/.Trash-$(id -u)" && i=601 && while [ "$i" -le 4100 ]; do rm "$t/files/t$i" "$t/info/t$i.trashinfo"; i=$((i + 1)); done
+key alt-right
+wait-for 5000 trash=1 n=600
+key ctrl-a
+expect marked=600
+char r
+wait-for 5000 fardos=1 fardoing=0 statusbad=1 status=Restored n=88

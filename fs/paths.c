@@ -407,7 +407,12 @@ static bool sys_removable(const char *sb, const char *name, int depth)
     }
     snprintf(p, sizeof p, "%s/%s", sb, name);
     ssize_t n = readlink(p, link, sizeof link - 1);
-    if (n > 0 && (link[n] = 0, strstr(link, "/usb") || strstr(link, "/mmc"))) return true;
+    if (n > 0 && (link[n] = 0, strstr(link, "/usb"))) return true;
+    if (n > 0 && strstr(link, "/mmc")) {   // (an SD card, not soldered eMMC, which a small laptop boots from: its card's type; step 10 D review)
+        sys_word(sb, name, "device/type", w, sizeof w);
+        if (!w[0]) sys_word(sb, name, "../device/type", w, sizeof w);   // (a partition: its disk's)
+        return strcmp(w, "SD") == 0;
+    }
     sys_word(sb, name, "removable", w, sizeof w);
     if (strcmp(w, "1") == 0) return true;
     sys_word(sb, name, "../removable", w, sizeof w);
