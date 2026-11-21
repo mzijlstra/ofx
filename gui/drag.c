@@ -57,8 +57,9 @@ static bool drag_start(void)
 
 // Whether folder dir takes the files dragged: there, writable, neither one of them nor inside one
 // (as a paste refuses); *same_drive: on the first one's drive (Nemo's rule, ui_drop_op). A far one
-// (F16 step 3) isn't looked at: far_writable, as the menus, and never "the same drive" (a copy, the
-// safer guess).
+// (F16 step 3) isn't looked at: far_writable, as the menus; the same drive when the first one is on
+// the same far drive by the mount list (a share's folder under gvfs), else a copy, the safer guess
+// (plan.md step 10 D: a drag inside Michael's code card, far now, still moves).
 static bool drop_takes(const char *dir, bool *same_drive)
 {
     struct stat ds, fs;
@@ -69,7 +70,8 @@ static bool drop_takes(const char *dir, bool *same_drive)
         if (!far_writable(dir)) return false;
         for (isize i = 0; i < dragged.n; i++)
             if (dragged_real[i] && ui_under(str_from_c(real), str_from_c(dragged_real[i]))) return false;
-        return *same_drive = false, true;
+        char from[PATH_MAX], to[PATH_MAX];
+        return *same_drive = far_drive_of(dragged.path[0], from, sizeof from) && far_drive_of(dir, to, sizeof to) && strcmp(from, to) == 0, true;
     }
     if (stat(dir, &ds) != 0 || !S_ISDIR(ds.st_mode) || access(dir, W_OK) != 0) return false;
     for (isize i = 0; i < dragged.n; i++)

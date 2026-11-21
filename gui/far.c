@@ -243,7 +243,7 @@ static bool far_prog(const char *exe, Str name, char *prog, size_t cap, Err *err
     Err why;
     Str d = path_dir(str_from_c(exe));
     if (snprintf(prog, cap, "%.*s/ofx-list", STR_ARG(d)) < (int)cap && access(prog, X_OK) == 0 && ops_program_allowed(prog, &why)) return true;
-    if (!on_path("ofx-list")) return err_set(err, "%.*s is on a network drive, and reading it needs ofx-list, which isn't installed", STR_ARG(name)), false;
+    if (!on_path("ofx-list")) return err_set(err, "%.*s is on a network or removable drive, and reading it needs ofx-list, which isn't installed", STR_ARG(name)), false;
     snprintf(prog, cap, "ofx-list");
     return true;
 }
@@ -319,6 +319,23 @@ static bool far_drive_of(const char *path, char *out, size_t cap)
     char real[PATH_MAX];
     bool reaches, gvfs;
     return far_path(path, real, sizeof real, &reaches) && reaches && far_drive(far_mounts(), real, out, cap, &gvfs);
+}
+
+// The mount holding a far path (through local links: far_path), by the mount list; NULL when it
+// isn't on a far drive. Main thread.
+static const MountEnt *far_mount_of(const char *path)
+{
+    char real[PATH_MAX];
+    bool reaches;
+    return far_path(path, real, sizeof real, &reaches) && reaches ? mounts_at(far_mounts(), real) : NULL;
+}
+
+// What a far path's drive is called in what ofx says: a USB stick's or SD card's (step 10 D) is
+// removable, the rest network ones. Main thread.
+static const char *far_kind(const char *path)
+{
+    const MountEnt *m = far_mount_of(path);
+    return m && m->removable ? "removable drive" : "network drive";
 }
 
 // ofx-list for dir started (the last one dropped first). False, with the reason, when it can't
@@ -548,9 +565,7 @@ static void *far_watch_read(void *arg)
 static bool far_watchable(const char *dir)
 {
     if (getenv("OFX_TEST_FAR_INOTIFY")) return true;   // (a test's: its stand-in share is a local folder)
-    char real[PATH_MAX];
-    bool reaches;
-    const MountEnt *m = far_path(dir, real, sizeof real, &reaches) && reaches ? mounts_at(far_mounts(), real) : NULL;
+    const MountEnt *m = far_mount_of(dir);
     return m && m->removable;
 }
 

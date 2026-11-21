@@ -374,6 +374,14 @@ static void script_state(char *out, size_t cap)
             if (*c == ' ') *c = '_';
     char info[NAME_MAX + 64];
     status_info(info, sizeof info);
+    // (without its ", 42 GiB free": the run's drive's, which varies; cwdavail says whether it is
+    // there. Far folders have it too since step 10 D, by ofx-list --df.)
+    char *freew = strstr(info, " free");
+    if (freew) {
+        char *comma = freew;
+        while (comma > info && !(comma[0] == ',' && comma[1] == ' ')) comma--;
+        if (comma > info) memmove(comma, freew + 5, strlen(freew + 5) + 1);
+    }
     // The footer's git part (" · N changed"), as drawn: the free space before it varies (F12 step 5a review).
     char infogit[64] = "-";
     // The branch button and its menu (F12 step 5b): the label, the list as a|b|c.
@@ -844,6 +852,7 @@ static void script_state(char *out, size_t cap)
     sw(out, cap, &len, "searchkeys=%d ", app.ui.focus == UI_FOCUS_SEARCH);
     sw(out, cap, &len, "searchtext=%s ", searchtext);
     sw(out, cap, &len, "searchdone=%d ", app.search_done);
+    sw(out, cap, &len, "spacefar=%d spacefarstops=%d ", atomic_load(&space.far_runs) > 0, atomic_load(&space.far_stops));   // (step 10 D: whether any ofx-list --df child started; those stopped unanswered)
     sw(out, cap, &len, "searchfar=%d ", atomic_load(&search.far_runs));   // (step 10 B4b: ofx-list --search children)
     sw(out, cap, &len, "searchfarstops=%d ", atomic_load(&search.far_stops));
     sw(out, cap, &len, "searchlate=%d ", app.search_s.late);

@@ -461,7 +461,7 @@ static const char *props_counts(bool less_root)
     ui_size(sz, sizeof sz, props.sum.bytes);
     props_digits(b, sizeof b, props.sum.bytes);
     i64 dirs = props.sum.dirs - (less_root && props.sum.dirs > 0);
-    if (!props.local && !props.done && !props.walking) return "not counted on a network drive";
+    if (!props.local && !props.done && !props.walking) return arena_sprintf(&frame, "not counted on a %s", far_kind(props_path[0]));
     if (props.none) return "not counted: ofx-list didn't start";   // (the step 10 B4a review: not a count of zero)
     const char *more = !props.done ? " \xE2\x80\xA6 counting"
                      : props.late  ? arena_sprintf(&frame, ", stopped: %.*s isn't answering", STR_ARG(props_far_who()))

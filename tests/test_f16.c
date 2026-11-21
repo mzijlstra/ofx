@@ -559,7 +559,7 @@ static void test_search_far(void)
     CHECK(search_walk(&w, at("sf/top/nas")) && sw.n == 0 && w.s.far == 1 && w.s.folders == 0);
     char skipped[256];
     search_skips_text(&w.s, &SEARCH_SKIP_DEFAULT, skipped, sizeof skipped);
-    CHECK(strcmp(skipped, "skipped 1 network folder") == 0);
+    CHECK(strcmp(skipped, "skipped 1 network or removable folder") == 0);
     // No mount list: the share is entered, as any folder.
     w = sw_walk("a", (UiMatchOpts){ 0 }, false);
     CHECK(search_walk(&w, r) && sw_has("share|a.txt") && sw_has("share/inner|a.txt") && w.s.far == 0);

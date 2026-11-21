@@ -414,7 +414,7 @@ static void search_skips_text(const SearchSkips *s, const SearchSkipList *names,
     for (int i = 0; i < names->n; i++) SEARCH_PART(s->skip[i], names->name[i], names->name[i])
     SEARCH_PART(s->hidden, "hidden", "hidden")
     SEARCH_PART(s->drives, "other drive", "other drives")
-    SEARCH_PART(s->far, "network folder", "network folders")
+    SEARCH_PART(s->far, "network or removable folder", "network or removable folders")
     SEARCH_PART(s->links, "link to a folder", "links to folders")
     SEARCH_PART(s->unread, "unreadable folder", "unreadable folders")
     SEARCH_PART(s->binary, "binary", "binary")

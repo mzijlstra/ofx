@@ -234,7 +234,9 @@ static void clean_runs(int rfd, const char *root, const CleanOpts *o, CleanStats
 static void clean_run(Arena *a, const char *root, Str mountinfo, const CleanOpts *o, CleanStats *s)
 {
     *s = (CleanStats){ 0 };
-    Mounts ms = mounts_parse(a, mountinfo);
+    // (no drive judged removable: a removable drive's files are judged as a local one's, where
+    // most of Michael's previews are; a card that dies holds this run, not a window; step 10 D)
+    Mounts ms = mounts_parse_in(a, mountinfo, NULL);
     const char *dirs[CLEAN_DIRS_MAX];
     int fds[CLEAN_DIRS_MAX], nd = 0;
     int rfd = open(root, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);

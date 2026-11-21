@@ -10,6 +10,8 @@
 // ofx-list --du <root>...: the deep count of paths there (step 10 B4a, fs/fardu.c).
 // ofx-list --search <root> <flags> <text> <inside> [<skip>...]: a search started in a far folder
 // (step 10 B4b, fs/farsearch.c).
+// ofx-list --df <path>...: each path's drive's size and free space, "<size> <avail>" a line (0 0: not
+// read), as the sidebar shows them (plan.md step 10 D: statvfs on a far drive, never in ofx).
 // ofx-list --shares: the shares gvfs has mounted, as gvfs's FUSE folders show them (step 5,
 // fs/connect.c's gvfs_shares): ofx never reads those folders itself.
 #include "../base/base.c"
@@ -50,6 +52,14 @@ int main(int argc, char **argv)
         bool git = argc == 4 && git_top(argv[2], top, sizeof top);
         if (git) git_gitdir(top, gitdir, sizeof gitdir);
         return far_watch_serve(stdin, stdout, argv[2], git ? gitdir : NULL);
+    }
+    if (argc >= 3 && strcmp(argv[1], "--df") == 0) {
+        for (int i = 2; i < argc; i++) {
+            i64 size, avail;
+            fs_space(argv[i], &size, &avail);
+            printf("%lld %lld\n", (long long)size, (long long)avail);
+        }
+        return fflush(stdout) == 0 ? 0 : 1;
     }
     if (argc >= 2 && strcmp(argv[1], "--git") == 0) return far_git_serve(stdout, argc - 2, argv + 2, git_out, sizeof git_out, &git_br);
     if (argc >= 2 && strcmp(argv[1], "--thumb") == 0) {

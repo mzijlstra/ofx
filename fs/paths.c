@@ -475,8 +475,9 @@ static void mounts_removable(const char *sb, MountEnt *e, isize n)
 
 // The mount list's text parsed into a, in its order. A line with no type is left out (thumb_local's
 // rule; clean.c gave it the verdict of the mount holding it, the same answer). Never aborts: thousands
-// of mounts that don't fit give unknown and no entries (F11 review).
-static Mounts mounts_parse(Arena *a, Str text)
+// of mounts that don't fit give unknown and no entries (F11 review). sb: the block devices' folder
+// (sysblock_dir) the removable drives are judged by; NULL judges none removable.
+static Mounts mounts_parse_in(Arena *a, Str text, const char *sb)
 {
     isize at = 0, lines = 0;
     for (Str line; next_line(text, &at, &line);) lines++;
@@ -484,7 +485,6 @@ static Mounts mounts_parse(Arena *a, Str text)
     if (!e) return (Mounts){ NULL, 0, true };
     isize n = 0;
     at = 0;
-    const char *sb = sysblock_dir();
     for (Str line; next_line(text, &at, &line);) {
         char mp[PATH_MAX];
         Str type, src;
@@ -498,6 +498,12 @@ static Mounts mounts_parse(Arena *a, Str text)
     }
     mounts_removable(sb, e, n);
     return (Mounts){ e, n, false };
+}
+
+// The mount list's text parsed into a, removable drives judged by sysblock_dir (step 10 D).
+static Mounts mounts_parse(Arena *a, Str text)
+{
+    return mounts_parse_in(a, text, sysblock_dir());
 }
 
 // The mount list at path parsed into a, its text read into tmp and let go there: only the table is

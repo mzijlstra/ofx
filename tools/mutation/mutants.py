@@ -802,7 +802,7 @@ MUTANTS += [
     (CL, "            if (stat(path, &f) != 0) r =", "            if (lstat(path, &f) != 0) r ="),
     # (dropped, step C: clean_real's own walk is path_walk now, whose own mutants cover this step)
     # ---- the mount list parsed once a run (clean_mounts, clean_local)
-    ('fs/clean.c', '    Mounts ms = mounts_parse(a, mountinfo);', '    Mounts ms = mounts_parse(a, STR_EMPTY);'),   # (retargeted, step C)
+    ('fs/clean.c', '    Mounts ms = mounts_parse_in(a, mountinfo, NULL);', '    Mounts ms = mounts_parse_in(a, STR_EMPTY, NULL);'),   # (retargeted, step C, step 10 D)
     # (dropped, step C: a line with no type is left out now, not given its parent's verdict)
     # Not a mutant: `>` for `>=` in clean_local is equivalent, as far is thumb_local's verdict on
     # the mount point, the same for every line on that point.
@@ -2782,7 +2782,7 @@ MUTANTS += [
     ('fs/search.c', '            if (!w->line && w->match(w->ctx, name) && !w->found(', '            if (w->match(w->ctx, name) && !w->found('),
     ('fs/search.c', '    else if (!far_real(&w->mounts, root, w->root, sizeof w->root, &far) || far) {', '    else if (!far_real(&w->mounts, root, w->root, sizeof w->root, &far)) {'),   # (retargeted, step C)
     ('fs/search.c', '        if (far) w->s.far++;\n        else w->s.unread++;', '        w->s.unread++;'),
-    ('fs/search.c', '    SEARCH_PART(s->far, "network folder", "network folders")\n', ''),
+    ('fs/search.c', '    SEARCH_PART(s->far, "network or removable folder", "network or removable folders")\n', ''),   # (retargeted, step 10 D)
     ('ui/helpers.c', '    *was = other[--*no];', '    *was = other[*no - 1];'),
     # ---- F16 step 3b: ofx-list --do (fs/fardo.c)
     ('fs/fardo.c', '        fwrite(f[i].p, 1, (size_t)f[i].len, out);\n', ''),

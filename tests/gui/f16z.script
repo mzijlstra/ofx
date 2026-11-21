@@ -89,4 +89,4 @@ key ctrl-shift-f
 wait-for 2000 search=1
 type foo
 wait-for 5000 searchdue=0 searchdone=1 n=0
-expect searchinfo=0_found_·_skipped_1_network_folder searchfar=9
+expect searchinfo=0_found_·_skipped_1_network_or_removable_folder searchfar=9

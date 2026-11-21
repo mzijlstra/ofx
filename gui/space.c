@@ -14,18 +14,50 @@ static struct {
     pthread_cond_t  cv;
     bool            asked;                       // a request not taken by the thread yet
     char            req[SPACE_PATHS][PATH_MAX];
+    bool            req_far[SPACE_PATHS];        // asked of ofx-list --df (a far drive's, step 10 D)
     int             nreq;
     bool            ready;                       // an answer not taken by the main thread yet
     char            res[SPACE_PATHS][PATH_MAX];
     i64             size[SPACE_PATHS], avail[SPACE_PATHS];
     int             nres;
     int             delay_ms;   // OFX_TEST_SPACE_DELAY_MS: each answer takes that much longer (a hung drive)
+    const char     *exe;        // ofx's own binary (its ofx-list beside it)
+    atomic_int      far_runs, far_stops;   // ofx-list --df children started, and stopped unanswered
 } space = { .mu = PTHREAD_MUTEX_INITIALIZER, .cv = PTHREAD_COND_INITIALIZER };
+
+// A far drive's space waits for its ofx-list --df this long (and FAR_CHILD_SLACK_MS more for its
+// start), then the drive is taken as not answering; a statvfs there answers at once or not at all.
+enum { SPACE_FAR_MS = 1000 };
+
+static FarChildStop space_far_stop(const void *arg, char *buf, isize *len)
+{
+    (void)arg, (void)buf, (void)len;
+    pthread_mutex_lock(&space.mu);
+    bool quit = space.quit;
+    pthread_mutex_unlock(&space.mu);
+    return quit ? FC_QUIT : FC_GO;
+}
+
+// A far drive's size and free space, by ofx-list --df (plan.md step 10 D: the drive is never looked
+// at here; a statvfs on a dying card would hold this thread, and with it ofx's quit). Both 0 when it
+// didn't answer.
+static void space_far(const char *path, i64 *size, i64 *avail)
+{
+    const char *args[] = { "--df", path, NULL };
+    char buf[64];
+    isize len;
+    long long sz = 0, av = 0;
+    *size = *avail = 0;
+    if (far_child_run(space.exe, path, args, buf, sizeof buf - 1, &len, SPACE_FAR_MS, 0, space_far_stop, NULL, false, &space.far_runs, &space.far_stops) != FCE_ANSWERED) return;
+    buf[len] = 0;
+    if (sscanf(buf, "%lld %lld", &sz, &av) == 2 && sz >= 0 && av >= 0) *size = sz, *avail = av;
+}
 
 static void *space_loop(void *arg)
 {
     (void)arg;
     static char path[SPACE_PATHS][PATH_MAX];
+    static bool is_far[SPACE_PATHS];
     static i64 size[SPACE_PATHS], avail[SPACE_PATHS];
     pthread_mutex_lock(&space.mu);
     for (;;) {
@@ -33,10 +65,14 @@ static void *space_loop(void *arg)
         if (space.quit) break;
         int n = space.nreq;
         memcpy(path, space.req, sizeof path[0] * (size_t)n);
+        memcpy(is_far, space.req_far, sizeof is_far[0] * (size_t)n);
         space.asked = false;
         pthread_mutex_unlock(&space.mu);
         if (space.delay_ms > 0) nanosleep(&(struct timespec){ space.delay_ms / 1000, (space.delay_ms % 1000) * 1000000L }, NULL);
-        for (int i = 0; i < n; i++) fs_space(path[i], &size[i], &avail[i]);
+        for (int i = 0; i < n; i++)
+            if (!is_far[i]) fs_space(path[i], &size[i], &avail[i]);
+        for (int i = 0; i < n; i++)   // (after the local ones: a far drive that doesn't answer holds them back no more)
+            if (is_far[i]) space_far(path[i], &size[i], &avail[i]);
         pthread_mutex_lock(&space.mu);
         memcpy(space.res, path, sizeof path[0] * (size_t)n);
         memcpy(space.size, size, sizeof size[0] * (size_t)n);
@@ -48,8 +84,9 @@ static void *space_loop(void *arg)
     return NULL;
 }
 
-static void space_start(void)
+static void space_start(const char *exe)
 {
+    space.exe = exe;
     space.delay_ms = env_int("OFX_TEST_SPACE_DELAY_MS", 0, 0, 30000);   // f6b: 30 s
     space.started = pthread_create(&space.thread, NULL, space_loop, NULL) == 0;
 }
@@ -69,13 +106,17 @@ static void space_join(const struct timespec *until)
 // The space of each drive in pl and of cwd, asked for.
 static void space_ask(const Places *pl, const char *cwd)
 {
-    // Not a far drive's (F16): statvfs there can block the thread, and a blocked thread holds ofx.
+    // A far drive's (F16) through ofx-list --df, never statvfs here: there it can block the thread,
+    // and a blocked thread holds ofx (step 10 D). Not one whose drive isn't answering (far_stuck).
     const Mounts *mi = far_mounts();
-    pthread_mutex_lock(&space.mu);
+    bool is_far[SPACE_PATHS];
+    const char *want[SPACE_PATHS];
     int n = 0;
     for (int i = 0; i < pl->n && n < SPACE_PATHS - 1; i++)
-        if (place_is_drive(pl->p[i].kind) && mounts_local(mi, pl->p[i].path)) snprintf(space.req[n++], PATH_MAX, "%s", pl->p[i].path);
-    if (cwd[0] == '/' && mounts_local(mi, cwd)) snprintf(space.req[n++], PATH_MAX, "%s", cwd);
+        if (place_is_drive(pl->p[i].kind)) want[n] = pl->p[i].path, is_far[n] = !mounts_local(mi, want[n]), n += !is_far[n] || !far_stuck(want[n]);
+    if (cwd[0] == '/') want[n] = cwd, is_far[n] = far_dir(cwd), n += !is_far[n] || !far_stuck(cwd);
+    pthread_mutex_lock(&space.mu);
+    for (int i = 0; i < n; i++) snprintf(space.req[i], PATH_MAX, "%s", want[i]), space.req_far[i] = is_far[i];
     space.nreq = n, space.asked = n > 0;
     if (space.asked) pthread_cond_signal(&space.cv);
     pthread_mutex_unlock(&space.mu);

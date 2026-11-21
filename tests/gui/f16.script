@@ -7,8 +7,8 @@ expect sel=share
 key enter
 wait-for 3000 faron=1 farloading=0 n=2 sel=sub canwrite=1 farnote=- statusbad=0
 # The count of sub: asked of the lister for the row on screen (not the count thread: it would read
-# the share itself). No free space said: statvfs there could hold ofx.
-wait-for 3000 sizecell=3_items farasked=1
+# the share itself). Its free space from ofx-list --df (step 10 D; statvfs here could hold ofx).
+wait-for 3000 sizecell=3_items farasked=1 cwdavail=1 spacefar=1 spacefarstops=0
 expect info=2_items_(1_hidden)
 # Its lister's errors go to /dev/null, not ofx's stderr: one that outlives ofx in D would hold a
 # pipe there open (step 2a review).

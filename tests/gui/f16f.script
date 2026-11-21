@@ -77,13 +77,13 @@ key esc
 sh chmod u+w "$OFX_DIR"
 key ctrl-r
 wait-for 3000 farloading=0 canwrite=1
-# (The control: written again, the same drop is taken.)
+# (The control: written again, the same drop is taken: a move, the same far drive, step 10 D.)
 point-ui row 1
 press-here
 move-by 0 10
 point-ui list
 move-here
-expect drop=list:-1 dropok=1 dropop=copy
+expect drop=list:-1 dropok=1 dropop=move
 key esc
 # A far folder dragged onto itself: refused, as a paste into itself is (resolved by far_path); onto
 # another folder, taken.

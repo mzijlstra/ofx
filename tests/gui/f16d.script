@@ -5,6 +5,8 @@
 # start doesn't read it (its lister does; realpath would fail on none).
 settle
 wait-for 3000 faron=1 farloading=0 n=2 sel=sub
+# Its drive's free space from ofx-list --df, never a statvfs in ofx (step 10 D).
+wait-for 3000 cwdavail=1 spacefar=1 spacefarstops=0
 # media/nas, a far drive, holds an item in its trash: never looked at, so the Trash stays empty.
 expect trashfull=0
 # Up: the share's real folder, tree (the start was resolved, never past the share).
@@ -77,6 +79,21 @@ expect sel=chain
 wait-for 2000 sizecell=?
 key enter
 wait-for 3000 faron=1 farloading=0 n=1 sel=x.txt
+# A drop onto another share under gvfs: a copy (step 10 D; here gvfs's mount is tree/share, so
+# its sub3 and x.txt are two shares by far_drive's rule). f16f has one far drive's move.
+sh mkdir "$OFX_DIR/sub3"
+key ctrl-r
+wait-for 3000 faron=1 farloading=0 n=2
+point-ui row 1
+press-here
+move-by 0 -10
+point-ui row 0
+move-here
+expect drop=row:0 dropok=1 dropop=copy
+key esc
+sh rmdir "$OFX_DIR/sub3"
+key ctrl-r
+wait-for 3000 faron=1 farloading=0 n=1 sel=x.txt
 # x.txt dragged from the share to Home (local): a copy, the share's file never looked at for its drive.
 point-ui row 0
 press-here
@@ -94,7 +111,7 @@ key ctrl-shift-f
 wait-for 2000 search=1
 type a
 wait-for 3000 searchdue=0 searchdone=1 n=3
-expect searchinfo=3_found_·_skipped_2_network_folders,_1_link_to_a_folder
+expect searchinfo=3_found_·_skipped_2_network_or_removable_folders,_1_link_to_a_folder
 # viaghost among them: a far link (a folder, its count not asked), not a broken one (its target not
 # followed, where none/.. would fail).
 key enter

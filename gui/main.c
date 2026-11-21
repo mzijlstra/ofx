@@ -777,7 +777,7 @@ static void app_start(void)
     search_start(app.exe);
     thumbs_start(&scratch, app.exe);
     git_start();
-    space_start();
+    space_start(app.exe);
     timer_start();
     places_reload();
     trash_state();

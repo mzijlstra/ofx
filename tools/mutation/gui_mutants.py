@@ -988,7 +988,7 @@ MUTANTS = [
     ('gui/folder.c', '    if (app.far_on && !on_far) far_drop(), app.far_loading', '    if (0) far_drop(), app.far_loading', 'f16'),
     ('gui/folder.c', '        if (!on_far) atomic_store(&watch.list_ready, true), glfwPostEmptyEvent();', '        atomic_store(&watch.list_ready, true), glfwPostEmptyEvent();', 'f16'),
     # (dropped, step G: git's two far checks are one rule now (git_may): #795)
-    ('gui/space.c', "    if (cwd[0] == '/' && mounts_local(mi, cwd)) snprintf", "    if (cwd[0] == '/') snprintf", 'f16'),   # (retargeted, step C)
+    ('gui/space.c', "    if (cwd[0] == '/') want[n] = cwd, is_far[n] = far_dir(cwd),", "    if (cwd[0] == '/') want[n] = cwd, is_far[n] = false,", 'f16'),   # (retargeted, step C; step 10 D: far through ofx-list --df)
     ('gui/actions.c', '    if (far_dir(path)) {\n        if (!go_to_then(path, STR_EMPTY, 0, FAR_THEN_SELECT)) return;', '    if (0) {\n        if (!go_to_then(path, STR_EMPTY, 0, FAR_THEN_SELECT)) return;', 'net'),   # (retargeted, step D)
     ('gui/frame.c', '           : far_word                   ? (app.far_note[0] ? app.far_note : "Opening\\xE2\\x80\\xA6")\n', '', 'f16'),
     ('gui/footer.c', '.opening = (app.far_on && app.far_loading && !app.list.n) || network_busy(),', '.opening = network_busy(),', 'f16'),   # (retargeted, 7e code-health C; step 10 C)
@@ -1041,7 +1041,7 @@ MUTANTS = [
     ('gui/actions.c', '    if (!far_path(path, real, sizeof real, &reaches)) {', '    if (!realpath(path, real)) {', 'f16'),
     ('gui/drag.c', '    if (reaches) {\n        if (!far_writable(dir))', '    if (0) {\n        if (!far_writable(dir))', 'f16'),   # (retargeted, step D)
     ('gui/drag.c', '        if (!far_writable(dir)) return false;\n', '', 'f16'),   # (retargeted, step D)
-    ('gui/drag.c', '            if (dragged_real[i] && ui_under(str_from_c(real), str_from_c(dragged_real[i]))) return false;\n        return *same_drive = false, true;', '        return *same_drive = false, true;', 'f16'),
+    ('gui/drag.c', '            if (dragged_real[i] && ui_under(str_from_c(real), str_from_c(dragged_real[i]))) return false;\n        char from[PATH_MAX], to[PATH_MAX];', '        char from[PATH_MAX], to[PATH_MAX];', 'f16'),   # (retargeted, step 10 D)
     ('gui/drag.c', '    *same_drive = !far_dir(dragged.path[0]) && lstat(', '    *same_drive = lstat(', 'f16'),
     # ---- F16 step 3b: the actions on a far folder, by ofx-list --do
     # (Dropped, step 3: six guards that only a share that hangs tells from the look they stand in
@@ -1347,7 +1347,7 @@ MUTANTS = [
     ('gui/main.c', ' dirty = true, app.ui.prop_count |= props.late || props.none;', ' dirty = true;', 'f16'),   # (step 10 B4a: Count again once stopped)
     ('gui/panels.c', '    app.ui.prop_count = props.far_dir;\n', '', 'f16'),   # (step 10 B4a: Count offered)
     ('gui/panels.c', 'props.walking = true, app.ui.prop_count = false;', 'props.walking = true;', 'f16'),   # (step 10 B4a)
-    ('gui/panels.c', '    if (!props.local && !props.done && !props.walking) return "not counted on a network drive";', '    if (!props.local && !props.done) return "not counted on a network drive";', 'f16'),   # (step 10 B4a: counting shown)
+    ('gui/panels.c', '    if (!props.local && !props.done && !props.walking) return arena_sprintf', '    if (!props.local && !props.done) return arena_sprintf', 'f16'),   # (step 10 B4a: counting shown; retargeted D)
     # plan.md step 10 B4b: a search in a far folder, by ofx-list --search.
     ('gui/search.c', '        if (w.mounts.n && far_real(&w.mounts, search_root, real, sizeof real, &on_far) && on_far) search_far_run(', '        if (false) search_far_run(', 'f16'),   # (step 10 B4b: else not searched)
     ('gui/search.c', "        else if (m.type == 'K') w->s = m.s, w->s.full |= search_far_full;", "        else if (m.type == 'K') {}", 'f16'),   # (step 10 B4b: what it left out)
@@ -1381,4 +1381,12 @@ MUTANTS = [
     ('gui/frame.c', 'const char *cue = thumbs_cue() && app.ui.grid ?', 'const char *cue = false ?', 'f64'),
     ('gui/footer.c', '    if (app.list.n && app.ui.grid && !app.here_local && app.conf.previews', '    if (false && app.ui.grid && !app.here_local && app.conf.previews', 'f64'),   # (step 10 C: the search's note)
     ('gui/footer.c', '    if (app.list.n && app.ui.grid && !app.here_local', '    if (app.list.n && !app.here_local', 'f64'),
+]
+
+# plan.md step 10 D: far drives' space by ofx-list --df, a drag inside one far drive moves
+MUTANTS += [
+    ('gui/space.c', '            if (is_far[i]) space_far(path[i], &size[i], &avail[i]);', '            if (0) space_far(path[i], &size[i], &avail[i]);', 'f16'),
+    ('gui/space.c', '    if (sscanf(buf, "%lld %lld", &sz, &av) == 2 && sz >= 0 && av >= 0) *size = sz, *avail = av;', '    (void)sz, (void)av;', 'f16'),
+    ('gui/drag.c', '&& far_drive_of(dir, to, sizeof to) && strcmp(from, to) == 0, true;', ', true;', 'f16'),
+    ('gui/drag.c', '        return *same_drive = far_drive_of(dragged.path[0], from, sizeof from) && ', '        return *same_drive = false && ', 'f16'),
 ]

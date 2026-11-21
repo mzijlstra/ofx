@@ -858,7 +858,7 @@ static bool undo_by_far(const char *what, const char *back)
     static const char *args[3 + 3 * UNDO_FAR_MAX];
     char kind[8];
     Err err;
-    if (undo.n > UNDO_FAR_MAX) return set_status(true, "%td items on a network drive is more than ofx undoes at once", undo.n), false;
+    if (undo.n > UNDO_FAR_MAX) return set_status(true, "%td items on a %s is more than ofx undoes at once", undo.n, far_kind(undo.it[0].to ? undo.it[0].to : undo.it[0].from)), false;
     if (!undo_fara.base) arena_init(&undo_fara, "far undo", undo_far_mem, sizeof undo_far_mem);
     arena_reset(&undo_fara);
     snprintf(kind, sizeof kind, "%d", (int)undo.kind);
