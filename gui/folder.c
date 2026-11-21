@@ -758,6 +758,7 @@ static void tree_refresh(bool follow, int fallback)
     if (follow) tree_follow(&tree, app.cwd);
     arena_reset(&treea);
     tree.mounts = mounts_parse(&treea, read_file(&treea, mountinfo_path()));
+    tree.far_dirs = ft_names;   // (a far folder's subfolders: its ofx-list --dirs', step 10 D)
     tree_build(&treea, &tree, S("/"), app.show_hidden);
     int sel = tree_find(&tree, str_from_c(follow ? app.cwd : keep));
     if (sel < 0) sel = fallback < tree.n ? fallback : 0;

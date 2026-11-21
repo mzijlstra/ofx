@@ -1390,3 +1390,12 @@ MUTANTS += [
     ('gui/drag.c', '&& far_drive_of(dir, to, sizeof to) && strcmp(from, to) == 0, true;', ', true;', 'f16'),
     ('gui/drag.c', '        return *same_drive = far_drive_of(dragged.path[0], from, sizeof from) && ', '        return *same_drive = false && ', 'f16'),
 ]
+
+# plan.md step 10 D: the tree's far folders by ofx-list --dirs (gui/fartree.c)
+MUTANTS += [
+    ('gui/folder.c', '    tree.far_dirs = ft_names;', '    tree.far_dirs = NULL;', 'f16'),
+    ('gui/main.c', '    if (atomic_exchange(&ftree.ready, false)) tree_refresh(false, app.ui.side.sel), dirty = true;', '    if (atomic_exchange(&ftree.ready, false)) dirty = true;', 'f16'),
+    ('gui/fartree.c', '    if (e && !e->asked && !stuck && ftree.started && (!e->at || now - e->at >= FT_FRESH_MS))', '    if (e && !e->asked && !stuck && ftree.started)', 'f16'),
+    ('gui/fartree.c', '            names[k++] = (Str){ p, i - from }, from = i + 1;', '            names[k++] = (Str){ p, i - from };', 'f16'),
+    ('gui/fartree.c', '        if (end != FCE_ANSWERED || (len == sizeof ft_buf)) continue;', '        if (len == sizeof ft_buf) continue;', 'f16'),
+]

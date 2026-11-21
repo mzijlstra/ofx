@@ -12,6 +12,8 @@
 // (step 10 B4b, fs/farsearch.c).
 // ofx-list --df <path>...: each path's drive's size and free space, "<size> <avail>" a line (0 0: not
 // read), as the sidebar shows them (plan.md step 10 D: statvfs on a far drive, never in ofx).
+// ofx-list --dirs <folder> [--hidden]: its subfolders for the sidebar tree, sorted, NUL-ended (step
+// 10 D, fs/tree.c).
 // ofx-list --shares: the shares gvfs has mounted, as gvfs's FUSE folders show them (step 5,
 // fs/connect.c's gvfs_shares): ofx never reads those folders itself.
 #include "../base/base.c"
@@ -52,6 +54,11 @@ int main(int argc, char **argv)
         bool git = argc == 4 && git_top(argv[2], top, sizeof top);
         if (git) git_gitdir(top, gitdir, sizeof gitdir);
         return far_watch_serve(stdin, stdout, argv[2], git ? gitdir : NULL);
+    }
+    if ((argc == 3 || (argc == 4 && strcmp(argv[3], "--hidden") == 0)) && strcmp(argv[1], "--dirs") == 0) {
+        Arena a;
+        arena_init(&a, "ofx-list --dirs", thumb_mem, sizeof thumb_mem);   // (its names: as many as a folder has)
+        return tree_dirs_serve(stdout, &a, argv[2], argc == 4);
     }
     if (argc >= 3 && strcmp(argv[1], "--df") == 0) {
         for (int i = 2; i < argc; i++) {

@@ -27,6 +27,9 @@ typedef struct {
     char    open[TREE_OPEN_MAX][PATH_MAX];  // the folders open, oldest first
     int     nopen;
     Mounts  mounts;                         // the mount list (mounts_parse): a far drive's folders aren't read (F16)
+    // A far folder's subfolders, sorted, into *names from a, as its ofx-list --dirs last said them
+    // (gui/fartree.c, plan.md step 10 D); NULL: shown without them.
+    isize (*far_dirs)(const char *dir, bool hidden, Arena *a, Str **names);
 } Tree;
 
 
@@ -121,24 +124,19 @@ static bool tree_is_dir(int dirfd, const char *dir, const Mounts *ms, const stru
 
 static void tree_add(Arena *a, Tree *t, Str path, int depth, bool hidden);
 
-// The subfolders of path, sorted, each added at depth (with its own when open).
-static void tree_children(Arena *a, Tree *t, Str path, int depth, bool hidden)
+// The subfolders of dir, sorted, into *out from a; their count. at: dir's real path, for the far
+// checks with ms (a link into a far drive is a folder, never followed); ms NULL: none far (ofx-list
+// --dirs, on the far drive itself).
+static isize tree_read(Arena *a, const char *dir, const char *at, const Mounts *ms, bool hidden, Str **out)
 {
-    char dir[PATH_MAX];
-    snprintf(dir, sizeof dir, "%.*s", STR_ARG(path));
-    // On a far drive, by its real path (a link into one, or through one, F16 step 3): open, but shown
-    // without its subfolders, a dead share would hold the window. Its far checks from that path too.
-    char real[PATH_MAX];
-    bool far = false;
-    if (t->mounts.n && (!far_real(&t->mounts, dir, real, sizeof real, &far) || far)) return;
-    const char *at = t->mounts.n ? real : dir;
+    *out = NULL;
     DIR *d = opendir(dir);
-    if (!d) return;
+    if (!d) return 0;
     isize cap = 64, n = 0;
     Str *names = arena_try_new(a, Str, cap);
     for (struct dirent *de; names && (de = readdir(d));) {
         const char *nm = de->d_name;
-        if (strcmp(nm, ".") == 0 || strcmp(nm, "..") == 0 || (nm[0] == '.' && !hidden) || !tree_is_dir(dirfd(d), at, &t->mounts, de)) continue;
+        if (strcmp(nm, ".") == 0 || strcmp(nm, "..") == 0 || (nm[0] == '.' && !hidden) || !tree_is_dir(dirfd(d), at, ms, de)) continue;
         if (n == cap) {
             Str *grown = arena_try_new(a, Str, cap * 2);
             if (!grown) break;
@@ -151,8 +149,30 @@ static void tree_children(Arena *a, Tree *t, Str path, int depth, bool hidden)
         names[n++] = str_from_c(copy);
     }
     closedir(d);
-    if (!names) return;
+    if (!names) return 0;
     qsort(names, (size_t)n, sizeof *names, tree_name_cmp);
+    *out = names;
+    return n;
+}
+
+// The subfolders of path, sorted, each added at depth (with its own when open).
+static void tree_children(Arena *a, Tree *t, Str path, int depth, bool hidden)
+{
+    char dir[PATH_MAX];
+    snprintf(dir, sizeof dir, "%.*s", STR_ARG(path));
+    // On a far drive, by its real path (a link into one, or through one, F16 step 3): never read
+    // here, a dead share would hold the window; its subfolders as its ofx-list --dirs last said
+    // them (step 10 D), else none. Its far checks from that path too.
+    char real[PATH_MAX];
+    bool far = false;
+    Str *names;
+    isize n;
+    if (t->mounts.n && (!far_real(&t->mounts, dir, real, sizeof real, &far) || far)) {
+        if (!far || !t->far_dirs) return;
+        n = t->far_dirs(dir, hidden, a, &names);
+    } else {
+        n = tree_read(a, dir, t->mounts.n ? real : dir, &t->mounts, hidden, &names);
+    }
     for (isize i = 0; i < n; i++) {
         bool root = path.len == 1;
         char *p = arena_try_push(a, path.len + names[i].len + 2, 1);
@@ -160,6 +180,19 @@ static void tree_children(Arena *a, Tree *t, Str path, int depth, bool hidden)
         int len = snprintf(p, (size_t)(path.len + names[i].len + 2), "%.*s%s%.*s", STR_ARG(path), root ? "" : "/", STR_ARG(names[i]));
         tree_add(a, t, (Str){ p, len }, depth, hidden);
     }
+}
+
+// ofx-list --dirs <folder> [--hidden]: the tree's subfolders of a folder on a far drive, read in the
+// child (step 10 D), sorted, each name ended by a NUL. 1 when it can't be read.
+static int tree_dirs_serve(FILE *o, Arena *a, const char *dir, bool hidden)
+{
+    DIR *d = opendir(dir);
+    if (!d) return 1;
+    closedir(d);
+    Str *names;
+    isize n = tree_read(a, dir, dir, NULL, hidden, &names);
+    for (isize i = 0; i < n; i++) fwrite(names[i].p, 1, (size_t)names[i].len, o), fputc(0, o);
+    return fflush(o) == 0 ? 0 : 1;
 }
 
 static void tree_add(Arena *a, Tree *t, Str path, int depth, bool hidden)

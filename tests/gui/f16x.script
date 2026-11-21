@@ -3,6 +3,19 @@
 # for one). tree/share holds sub/ and a.txt; tree is local.
 settle
 wait-for 3000 faron=1 farloading=0 n=2 farwatch=1
+# The sidebar tree (step 10 D): the share's subfolders come from ofx-list --dirs, never read here.
+# Opened, it has none until its child answers; then sub, which Right goes to.
+key f9
+expect sidemode=tree treehere=1 treecur=share:0 treesub=0 treefar=0
+key tab
+char l
+wait-for 3000 treecur=share:1 treesub=1 treefar=1 treefarstops=0
+char l
+expect treecur=sub:0
+key esc
+key f9
+key f9
+expect sidemode=places
 # A change made from outside shows at once, without Ctrl+R; no timer relists a watched folder (run.sh's
 # relist knob is a second: none in a second and a half).
 sh touch "$OFX_DIR/b.txt"

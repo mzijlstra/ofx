@@ -2738,7 +2738,7 @@ MUTANTS += [
     ('fs/farlist.c', 'if (n < 0 || (size_t)n + (size_t)name.len > cap || name.len < 1 || name.len > NAME_MAX) return 0;', 'if (n < 0 || name.len < 1 || name.len > NAME_MAX) return 0;'),
     ('fs/farlist.c', 'if (n < 0 || (size_t)n + (size_t)name.len > cap || name.len < 1 || name.len > NAME_MAX) return 0;', 'if (n < 0 || (size_t)n + (size_t)name.len > cap || name.len > NAME_MAX) return 0;'),
     ('fs/farlist.c', 'if (n < 0 || (size_t)n + (size_t)name.len > cap || name.len < 1 || name.len > NAME_MAX) return 0;', 'if (n < 0 || (size_t)n + (size_t)name.len > cap || name.len < 1) return 0;'),
-    ('fs/tree.c', '    if (t->mounts.n && (!far_real(&t->mounts, dir, real, sizeof real, &far) || far)) return;', ''),   # (retargeted, step C)
+    ('fs/tree.c', '        if (!far || !t->far_dirs) return;\n        n = t->far_dirs(dir, hidden, a, &names);', '        n = tree_read(a, dir, real, &t->mounts, hidden, &names);'),   # (retargeted, step C; step 10 D: a far one read here)
     ('ui/helpers.c', '    if (in->opening) {\n        snprintf(buf, cap, in->rows == UI_ROWS_SERVERS ? "Searching the network\\xE2\\x80\\xA6" : "Opening\\xE2\\x80\\xA6");   // (Browse Network\'s: the last rows shown meanwhile)\n        return;\n    }\n', ''),   # (retargeted, 7e code-health C)
     ('fs/spawn.c', '    if (in >= 0) posix_spawn_file_actions_adddup2(&fa, in, 0);\n    else posix_spawn_file_actions_addopen', '    posix_spawn_file_actions_addopen'),
     ('fs/spawn.c', '    else if (errs == SPAWN_ERR_NULL) posix_spawn_file_actions_addopen(&fa, 2, "/dev/null", O_WRONLY, 0);\n', ''),
@@ -2752,11 +2752,11 @@ MUTANTS += [
     ('fs/list.c', "            while (o > 0 && out[o - 1] != '/') o--;\n            if (o > 0) o--;\n", "            while (o > 0 && out[o - 1] != '/') o--;\n"),
     ('fs/list.c', '        if (o + 1 + len + 1 > cap) return false;', '        if (o + 1 + len > cap) return false;'),
     ('fs/list.c', "    if (o == 0) out[o++] = '/';\n", ''),
-    ('fs/tree.c', '    if (t->mounts.n && (!far_real(&t->mounts, dir, real, sizeof real, &far) || far)) return;', '    if (t->mounts.n && !far_real(&t->mounts, dir, real, sizeof real, &far)) return;'),   # (retargeted, step C)
+    ('fs/tree.c', '    if (t->mounts.n && (!far_real(&t->mounts, dir, real, sizeof real, &far) || far)) {', '    if (t->mounts.n && !far_real(&t->mounts, dir, real, sizeof real, &far)) {'),   # (retargeted, step C, step 10 D)
     ('fs/tree.c', '    return kind_is_dir(kind_of_far(dirfd, dir, de->d_name, ms, &st, &far));', '    return kind_is_dir(kind_of_far(dirfd, dir, de->d_name, NULL, &st, &far));'),   # (retargeted, step C)
     # (the step 2b review: the far checks from the folder's real path)
     ('fs/list.c', '    const char *at = ms && ms->n && far_real(ms, dir, real, sizeof real, &f) ? real : dir;', '    const char *at = dir;'),   # (retargeted, step C)
-    ('fs/tree.c', '    const char *at = t->mounts.n ? real : dir;', '    const char *at = dir;'),   # (retargeted, step C)
+    ('fs/tree.c', '        n = tree_read(a, dir, t->mounts.n ? real : dir, &t->mounts, hidden, &names);', '        n = tree_read(a, dir, dir, &t->mounts, hidden, &names);'),   # (retargeted, step C, step 10 D)
     # ---- F16 step 3: far_real, the search walk
     ('fs/list.c', '    if (path[0] != \'/\' && !getcwd(cwd, sizeof cwd)) return false;', '    if (0) return false;'),
     ('fs/list.c', '        if (len == 0 || (len == 1 && seg[0] == \'.\')) continue;\n        if (len == 2 && seg[0] == \'.\' && seg[1] == \'.\') {   // (res is real', '        if (len == 0) continue;\n        if (len == 2 && seg[0] == \'.\' && seg[1] == \'.\') {   // (res is real'),
@@ -3172,4 +3172,9 @@ MUTANTS += [
     ('fs/paths.c', '    return t && t[0] ? t : getenv("OFX_GUI_ROOT") ? NULL : "/sys/class/block";', '    return t && t[0] ? t : "/sys/class/block";'),
     ('fs/paths.c', '    if (sp > 0 && sp < (isize)sizeof num) memcpy(num, f.p, (size_t)sp), num[sp] = 0, sscanf(num, "%u:%u", &maj, &min);', '    (void)sp;'),
     ('fs/paths.c', '    for (int k = 0; k < 2; k++) {\n        isize sp = str_find(f, \' \');', '    for (int k = 0; k < 1; k++) {\n        isize sp = str_find(f, \' \');'),
+]
+
+# plan.md step 10 D: the tree's far folders (fs/tree.c's far_dirs hook)
+MUTANTS += [
+    ('fs/tree.c', '        if (!far || !t->far_dirs) return;', '        if (!t->far_dirs) return;'),
 ]

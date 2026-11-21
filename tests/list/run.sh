@@ -29,5 +29,13 @@ do_ rename "$D" keep gone
 head -1 "$T/out" | grep -q '^no ' || fail "rename in the decoy: not refused"
 [ -e "$D/keep" ] && [ ! -e "$D/gone" ] || fail "rename in the decoy: done"
 [ -z "$(ls "$D" | grep -v '^keep$')" ] || fail "the decoy: $(ls "$D")"
+# --dirs (step 10 D): the subfolders only, sorted, NUL-ended; a link to a folder is one; hidden ones
+# with --hidden; a folder that can't be read: 1.
+mkdir -p "$T/dirs/b2" "$T/dirs/B10" "$T/dirs/a" "$T/dirs/.h"; : > "$T/dirs/f"; ln -s a "$T/dirs/la"; ln -s f "$T/dirs/lf"
+[ "$("$bin" --dirs "$T/dirs" | tr '\0' '|')" = "a|b2|B10|la|" ] || fail "--dirs: $("$bin" --dirs "$T/dirs" | tr '\0' '|')"
+[ "$("$bin" --dirs "$T/dirs" --hidden | tr '\0' '|')" = ".h|a|b2|B10|la|" ] || fail "--dirs --hidden: $("$bin" --dirs "$T/dirs" --hidden | tr '\0' '|')"
+"$bin" --dirs "$T/none" > /dev/null 2>&1 && fail "--dirs on no folder: 0"
+# --df (step 10 D): a line of two numbers a path, the size first; 0 0 for one not there.
+"$bin" --df "$T" "$T/none" | awk 'NR == 1 && $1 > 0 && $2 > 0 && $1 >= $2 { a = 1 } NR == 2 && $0 == "0 0" { b = 1 } END { exit !(a && b && NR == 2) }' || fail "--df: $("$bin" --df "$T" "$T/none")"
 echo "list: $fails failed"
 [ "$fails" -eq 0 ]
