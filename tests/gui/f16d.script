@@ -7,8 +7,34 @@ settle
 wait-for 3000 faron=1 farloading=0 n=2 sel=sub
 # Its drive's free space from ofx-list --df, never a statvfs in ofx (step 10 D).
 wait-for 3000 cwdavail=1 spacefar=1 spacefarstops=0
-# media/nas, a far drive, holds an item in its trash: never looked at, so the Trash stays empty.
-expect trashfull=0
+# media/nas, a far drive (nfs), holds an item in its trash: read by ofx-list --trash, never here
+# (step 10 D; until then it was never looked at, the Trash empty). Restored by its ofx-list too.
+wait-for 3000 trashfull=1 trashfar=1 trashfarstops=0
+key tab
+key home
+char j
+expect place=Trash
+key enter
+key esc
+wait-for 3000 trash=1 n=1 sel=old
+char r
+wait-for 3000 status=Restored n=0 trashfull=0
+# (the sh lines from the folder: the trash view's is outside the guard's root)
+key alt-left
+wait-for 3000 faron=1 farloading=0 n=2 sel=sub
+sh test -f "$OFX_ROOT/media/nas/old" && test ! -e "$OFX_ROOT/media/nas/.Trash-$(id -u)/info/old.trashinfo"
+# Another put there from outside: shown at the next look; Empty Trash takes it.
+sh t="$OFX_ROOT/media/nas/.Trash-$(id -u)" && : > "$t/files/y" && printf '[Trash Info]\nPath=y\n' > "$t/info/y.trashinfo"
+key alt-right
+wait-for 3000 trash=1 n=1 sel=y trashfull=1
+point-ui trash-empty
+click-here
+expect modal=empty
+char y
+wait-for 4000 n=0 job=- trashfull=0
+key alt-left
+wait-for 3000 faron=1 farloading=0 n=2 sel=sub
+sh t="$OFX_ROOT/media/nas/.Trash-$(id -u)" && test -z "$(find "$t/files" "$t/info" -mindepth 1)"
 # Up: the share's real folder, tree (the start was resolved, never past the share).
 key backspace
 wait-for 3000 faron=0 n=3 sel=share

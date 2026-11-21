@@ -133,6 +133,17 @@ static int far_do_serve(FILE *out, int argc, char **argv)
         if (!trash_put(argv[1], &t, &err)) return far_reply_err(out, err.msg), 0;
         Str f[3] = { str_from_c(t.from), str_from_c(t.file), str_from_c(t.info) };
         far_reply(out, true, 3, f);
+    } else if (strcmp(op, "restore") == 0) {   // (items of a far drive's trash, 4 paths each: step 10 D)
+        if (argc < 5 || (argc - 1) % 4 != 0 || (argc - 1) / 4 > FAR_DO_FIELDS) return far_reply_err(out, "ofx-list --do: wrong arguments"), 2;
+        static Str f[FAR_DO_FIELDS];
+        static char why[FAR_DO_FIELDS][sizeof ((Err){ 0 }).msg];
+        for (int i = 1, k = 0; i + 3 < argc; i += 4, k++) {
+            TrashItem t = { argv[i], argv[i + 1], argv[i + 2], argv[i + 3] };
+            Err e;
+            snprintf(why[k], sizeof why[k], "%s", trash_restore_item(&t, &e) ? "" : e.msg[0] ? e.msg : "not restored");
+            f[k] = str_from_c(why[k]);
+        }
+        far_reply(out, true, (argc - 1) / 4, f);
     } else if (strcmp(op, "kinds") == 0) {
         if (argc < 2 || argc - 1 > FAR_DO_FIELDS) return far_reply_err(out, "ofx-list --do: wrong arguments"), 2;
         static Str f[FAR_DO_FIELDS];

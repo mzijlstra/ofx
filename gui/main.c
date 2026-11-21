@@ -156,6 +156,7 @@ static void timer_stop(void)
 #include "thumbs.c"
 #include "space.c"
 #include "fartree.c"   // (step 10 D: the tree's subfolders on a far drive, by ofx-list --dirs)
+#include "fartrash.c"  // (step 10 D: a far drive's trash, by ofx-list --trash)
 #include "walk.c"
 #include "search.c"
 
@@ -618,9 +619,9 @@ static void theme_apply(void)
 // review). The clipboard's thread is told with them and joined last (clip_close).
 static void quit_workers(void)
 {
-    jobs_quit(), clip_quit(), count_quit(), walk_quit(), search_quit(), thumbs_quit(), space_quit(), ft_quit(), git_quit(), far_quit(), connect_quit();
+    jobs_quit(), clip_quit(), count_quit(), walk_quit(), search_quit(), thumbs_quit(), space_quit(), ft_quit(), ftr_quit(), git_quit(), far_quit(), connect_quit();
     struct timespec until = deadline_in(QUIT_WAIT_MS), jobs_until = deadline_in(QUIT_JOBS_MS), connect_until = deadline_in(CONNECT_QUIT_MS);
-    count_join(&until), walk_join(&until), search_join(&until), thumbs_join(&until), space_join(&until), ft_join(&until), git_join(&until), far_join(&until);
+    count_join(&until), walk_join(&until), search_join(&until), thumbs_join(&until), space_join(&until), ft_join(&until), ftr_join(&until), git_join(&until), far_join(&until);
     jobs_join(&jobs_until), clear_join(&until), connect_join(&connect_until);
     clip_close();
     dnd_close();
@@ -780,6 +781,7 @@ static void app_start(void)
     git_start();
     space_start(app.exe);
     ft_start(app.exe);
+    ftr_start(app.exe);
     timer_start();
     places_reload();
     trash_state();
@@ -872,6 +874,10 @@ static bool poll_workers(void)
     if (gtype_take(&tg, ty, sizeof ty) && (ow_type_take(tg, ty) | props_type_take(tg, ty))) dirty = true;   // (a file's type from gio)
     if (space_take(&app.places, app.cwd, &app.cwd_avail)) dirty = true;
     if (atomic_exchange(&ftree.ready, false)) tree_refresh(false, app.ui.side.sel), dirty = true;   // (a far folder's subfolders came: step 10 D)
+    if (atomic_exchange(&ftrash.ready, false)) {   // (a far drive's trash changed: step 10 D; not asked again)
+        trash_state_as(false), dirty = true;
+        if (app.ui.view == UI_VIEW_TRASH) reload();
+    }
     if (eject_take()) dirty = true;
     if (connect_take()) dirty = true;
     if (atomic_exchange(&gvfsw.held_moved, false)) dirty = true;   // (a share lister held or let go: F16 step 5)

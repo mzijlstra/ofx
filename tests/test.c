@@ -1956,7 +1956,7 @@ int main(void)
     if (fast) test_crumbs_share();
     if (fast) test_gvfs_shares();
     if (fast) test_share_poll(), test_browse_ui();
-    if (fast) test_mounts_removable();
+    if (fast) test_mounts_removable(), test_trash_far(), test_tree_dirs_serve();
     if (fast) test_wheel_under_question();
     if (fast) test_ui_age();
     if (fast) test_branch_panel();

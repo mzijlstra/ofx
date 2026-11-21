@@ -45,7 +45,7 @@ sh rm "$OFX_ROOT/udisks-fail"
 key ctrl-l
 type ../big.bin
 key enter
-expect sel=big.bin cwdavail=1
+wait-for 2000 sel=big.bin cwdavail=1
 key ctrl-c
 key ctrl-l
 type media/OFXUSB

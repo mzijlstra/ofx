@@ -51,15 +51,32 @@ static void icon_slots_reset(void);
 static TrashDirs trashd;   // the trash folders the trash view shows (F6)
 
 // The trash folders there are now: the home trash, and each drive's but a far one's (F16 step 3: a
-// dead share's would hold the window on every look at the trash, from any folder).
-static void trash_scan(void)
+// dead share's would hold the window on every look at the trash, from any folder); a far drive's is
+// its ofx-list --trash's (fartrash.c, step 10 D), asked again when ask. gvfs's shares have none.
+static void trash_scan(bool ask)
 {
-    const char *mp[PLACES_MAX];
-    int n = 0;
+    const char *mp[PLACES_MAX], *farm[PLACES_MAX];
+    int n = 0, nf = 0;
     const Mounts *mi = far_mounts();
-    for (int i = 0; i < app.places.n; i++)
-        if (place_is_drive(app.places.p[i].kind) && mounts_local(mi, app.places.p[i].path)) mp[n++] = app.places.p[i].path;
+    for (int i = 0; i < app.places.n; i++) {
+        const char *p = app.places.p[i].path;
+        if (!place_is_drive(app.places.p[i].kind)) continue;
+        if (mounts_local(mi, p)) mp[n++] = p;
+        else if (!far_no_trash(p)) farm[nf++] = p;
+    }
     trash_dirs(&trashd, mp, n);
+    ftr_set(farm, nf, ask);
+}
+
+// The items in the far drives' trashes, as their children last said (0 before any did).
+static isize trash_far_files(void)
+{
+    ArenaMark m = arena_mark(&scratch);
+    isize nd, files;
+    bool more;
+    ftr_read(&scratch, false, NULL, NULL, 0, &nd, &files, &more);
+    arena_restore(&scratch, m);
+    return files;
 }
 
 // Whether any trash folder trash_scan found holds something (trash_state's, for the Trash icon and
@@ -70,7 +87,7 @@ static bool trash_any(void)
         char files[PATH_MAX];
         if (snprintf(files, sizeof files, "%s/files", trashd.dir[i]) < (int)sizeof files && !dir_empty(files)) return true;
     }
-    return false;
+    return trash_far_files() > 0;
 }
 
 // How many items the trash folders hold (each trash's files/), for the Empty Trash question: counted
@@ -78,8 +95,8 @@ static bool trash_any(void)
 // showed how much goes).
 static isize trash_count(void)
 {
-    isize n = 0;
-    trash_scan();
+    trash_scan(false);
+    isize n = trash_far_files();
     for (int i = 0; i < trashd.n; i++) {
         char files[PATH_MAX];
         if (snprintf(files, sizeof files, "%s/files", trashd.dir[i]) >= (int)sizeof files) continue;
@@ -95,14 +112,20 @@ static isize trash_count(void)
 // yet), after ofx's own trashing and jobs (the first one makes the home trash's info/), and when a
 // trash folder's watch says something changed there; the watches follow the folders found. True
 // when it changed.
-static bool trash_state(void)
+static bool trash_state_as(bool ask)
 {
-    trash_scan();
+    trash_scan(ask);
     watch_trashes(&trashd);   // armed before the look, so a change after it is an event (a review)
     bool full = trash_any();
     bool changed = full != app.trash_full;
     app.trash_full = full;
     return changed;
+}
+
+// trash_state, the far drives' trashes asked again (fartrash.c).
+static bool trash_state(void)
+{
+    return trash_state_as(true);
 }
 
 // The search an address names, with the toggles and hidden files as they are now (root: its
@@ -166,7 +189,16 @@ static UiView view_of(const char *dir)
 static bool view_list(UiView v, Arena *a, const char *dir, Listing *l, Err *err)
 {
     switch (v) {
-    case UI_VIEW_TRASH: trash_state(); return trash_list(a, &trashd, app.show_hidden, app.ui.sort, l, err);
+    case UI_VIEW_TRASH: {
+        trash_state();
+        if (!trash_list(a, &trashd, app.show_hidden, app.ui.sort, l, err)) return false;
+        isize nd, files;
+        bool more;
+        isize had = l->n;
+        ftr_read(a, app.show_hidden, l, NULL, 0, &nd, &files, &more);   // (the far drives' items, as their children last said: step 10 D)
+        if (l->n > had) fs_sort(l, app.ui.sort);
+        return true;
+    }
     case UI_VIEW_SEARCH: return search_list(a, dir, l, err);
     case UI_VIEW_NETWORK: return browse_list(a, dir, app.ui.sort, l, err);
     case UI_VIEW_FOLDER: break;

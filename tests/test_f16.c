@@ -1930,3 +1930,75 @@ static void test_mounts_removable(void)
     CHECK(m->n == 1 && m->e[0].removable);   // (dm-1 under it still says so)
     env_restore();
 }
+
+// ofx-list --trash (trash_far_serve) read back by trash_far_parse: a far drive's trash as ofx shows
+// it, what Empty Trash deletes there, and the count; a cut or malformed answer gives nothing.
+static void test_trash_far(void)
+{
+    char mount[600], dir[700];
+    snprintf(mount, sizeof mount, "%s", at("ftd/drive"));
+    snprintf(dir, sizeof dir, "%s/.Trash-%u", mount, (unsigned)getuid());
+    mkdirs(arena_sprintf(&ta, "%s/files", dir)), mkdirs(arena_sprintf(&ta, "%s/info", dir));
+    put(arena_sprintf(&ta, "%s/files/a.txt", dir), "aaaa");
+    put(arena_sprintf(&ta, "%s/info/a.txt.trashinfo", dir), "[Trash Info]\nPath=sub/a.txt\nDeletionDate=2026-11-20T10:00:00\n");
+    put(arena_sprintf(&ta, "%s/files/.dot", dir), "");
+    put(arena_sprintf(&ta, "%s/info/.dot.trashinfo", dir), "[Trash Info]\nPath=.dot\nDeletionDate=2026-11-20T10:00:00\n");
+    put(arena_sprintf(&ta, "%s/files/lone", dir), "");   // (no .trashinfo: not shown, but Empty Trash takes it)
+    put(arena_sprintf(&ta, "%s/info/gone.trashinfo", dir), "[Trash Info]\nPath=gone\n");   // (no item)
+    char *buf = NULL;
+    size_t len = 0;
+    FILE *o = open_memstream(&buf, &len);
+    ArenaMark m = arena_mark(&ta);
+    CHECK(trash_far_serve(o, &ta, mount) == 0);
+    fclose(o);
+    arena_restore(&ta, m);
+    Str b = { buf, (isize)len };
+    Listing l;
+    static TrashDoomed d[16];
+    isize nd, files;
+    bool more;
+    CHECK(trash_far_parse(&ta, b, false, &l, d, COUNT(d), &nd, &files, &more));
+    CHECK(l.n == 1 && l.hidden == 1 && files == 3 && !more && nd == 6);
+    if (l.n == 1) {
+        CHECK(str_eq(l.e[0].name, S("a.txt")) && l.e[0].size == 4 && l.e[0].kind == K_FILE && l.e[0].trash);
+        CHECK(l.e[0].trash && strcmp(l.e[0].trash->from, arena_sprintf(&ta, "%s/sub/a.txt", mount)) == 0 && strcmp(l.e[0].trash->top, mount) == 0);
+        CHECK(l.e[0].trash && strcmp(l.e[0].trash->file, arena_sprintf(&ta, "%s/files/a.txt", dir)) == 0 && strcmp(l.e[0].trash->info, arena_sprintf(&ta, "%s/info/a.txt.trashinfo", dir)) == 0);
+    }
+    int after = 0, gone = 0;
+    for (isize i = 0; i < nd; i++) after += d[i].after_ok, gone += str_ends_with(str_from_c(d[i].path), S("/info/gone.trashinfo"));
+    CHECK(after == 2 && gone == 1);
+    CHECK(trash_far_parse(&ta, b, true, &l, NULL, 0, &nd, &files, &more) && l.n == 2 && l.hidden == 1 && nd == 0);
+    // Too few places for what Empty Trash deletes: nothing.
+    CHECK(!trash_far_parse(&ta, b, false, &l, d, 3, &nd, &files, &more) && nd == 0 && files == 0);
+    // Cut anywhere before its end, or a T without its E: nothing.
+    for (size_t cut = 0; cut + 1 < len; cut += 7) CHECK(!trash_far_parse(&ta, (Str){ buf, (isize)cut }, false, &l, d, COUNT(d), &nd, &files, &more));
+    CHECK(!trash_far_parse(&ta, S("T 1 1 1 1\nabcdN 0\nL\n"), false, &l, NULL, 0, &nd, &files, &more));
+    CHECK(trash_far_parse(&ta, S("M 9\nL\n"), false, &l, NULL, 0, &nd, &files, &more) && l.n == 0 && files == 9 && more);
+    free(buf);
+    // A drive with no trash: none, and nothing to delete.
+    mkdirs(at("ftd/bare"));
+    o = open_memstream(&buf, &len);
+    CHECK(trash_far_serve(o, &ta, at("ftd/bare")) == 0);
+    fclose(o);
+    CHECK(trash_far_parse(&ta, (Str){ buf, (isize)len }, true, &l, d, COUNT(d), &nd, &files, &more) && l.n == 0 && nd == 0 && files == 0);
+    free(buf);
+}
+
+// ofx-list --dirs (tree_dirs_serve): the subfolders, sorted, NUL-ended; a link to a folder is one.
+static void test_tree_dirs_serve(void)
+{
+    mkdirs(at("tds/b2")), mkdirs(at("tds/B10")), mkdirs(at("tds/.h")), put(at("tds/f"), "");
+    CHECK(symlink("b2", at("tds/lb")) == 0);
+    char *buf = NULL;
+    size_t len = 0;
+    FILE *o = open_memstream(&buf, &len);
+    CHECK(tree_dirs_serve(o, &ta, at("tds"), false) == 0);
+    fclose(o);
+    CHECK(len == 10 && memcmp(buf, "b2\0B10\0lb\0", 10) == 0);
+    free(buf);
+    o = open_memstream(&buf, &len);
+    CHECK(tree_dirs_serve(o, &ta, at("tds/none"), false) == 1);
+    fclose(o);
+    CHECK(len == 0);
+    free(buf);
+}

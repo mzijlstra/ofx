@@ -892,6 +892,7 @@ static void script_state(char *out, size_t cap)
     if (se && !entry_unknown(se)) ui_perms(selperms, sizeof selperms, se->mode);
     sw(out, cap, &len, "selowner=%s selperms=%s ", se && !entry_unknown(se) ? id_name(false, se->uid) : "-", selperms);
     sw(out, cap, &len, "trashfull=%d ", app.trash_full);
+    sw(out, cap, &len, "trashfar=%d trashfarstops=%d ", atomic_load(&ftrash.runs) > 0, atomic_load(&ftrash.stops));   // (step 10 D: ofx-list --trash children: any started; stopped unanswered)
     sw(out, cap, &len, "trashicon=%s ", trashicon);
     sw(out, cap, &len, "spawned=%d ", spawn_started);
     sw(out, cap, &len, "closingall=%d ", closing_all);

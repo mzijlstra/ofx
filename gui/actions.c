@@ -317,9 +317,11 @@ static void trash_empty(void)
     static u8 empty_mem[MiB(4)];
     static Arena emptya;
     arena_init(&emptya, "empty", empty_mem, sizeof empty_mem);
-    trash_scan();
-    isize n;
-    bool all = trash_empty_items(&emptya, &trashd, doomed_all, EMPTY_MAX, &n);
+    trash_scan(false);
+    isize n, nf, files;
+    bool all = trash_empty_items(&emptya, &trashd, doomed_all, EMPTY_MAX, &n), more;
+    ftr_read(&emptya, false, NULL, doomed_all + n, EMPTY_MAX - n, &nf, &files, &more);   // (a far drive's: its child's list, step 10 D)
+    n += nf, all = all && !more;
     if (n == 0) {
         set_status(false, "The trash is empty");
         return;
@@ -339,24 +341,63 @@ static void trash_empty(void)
     if (!all) set_status(true, "More in the trash than ofx empties at once: Empty Trash again for the rest");
 }
 
-// Restore (F6): the marked items, or the cursor's, back where they came from.
+// A far drive's items restored by its ofx-list --do restore (step 10 D): what the local ones did, kept
+// for the line said once it answers.
+static struct {
+    isize n, ok, nfar;
+    Err   first;
+    char  name[NAME_MAX + 1], far_name[NAME_MAX + 1];
+} rs;
+static const char *rs_args[4 * CLIP_PATHS_MAX + 2];   // (into the listing's items: the child has them by its start)
+
+// The far restore answered (far_do_start's then): one field an item, empty when it was restored.
+static void restore_far_then(bool ok, const FarReply *r, const Err *err)
+{
+    for (int i = 0; i < rs.nfar; i++) {
+        bool done = ok && i < r->n && r->f[i].len == 0;
+        if (done) rs.ok++, snprintf(rs.name, sizeof rs.name, "%s", rs.far_name);
+        else if (!rs.first.msg[0]) err_set(&rs.first, "%.*s", (int)(ok && i < r->n ? r->f[i].len : (isize)strlen(err->msg)), ok && i < r->n ? r->f[i].p : err->msg);
+    }
+    say_done("Restored", rs.ok, rs.n, rs.name, rs.first.msg[0] ? rs.first.msg : "a job is using it");
+    trash_state(), reload();
+}
+
+// Restore (F6): the marked items, or the cursor's, back where they came from. A far drive's (step
+// 10 D) by its ofx-list, never here: those of the first far drive met, one action; any other far
+// drive's are left, said.
 static void trash_restore_targets(void)
 {
-    isize n = 0, ok = 0;
-    Err first = { 0 };
-    char name[NAME_MAX + 1] = "";
+    rs.n = rs.ok = rs.nfar = 0, rs.first = (Err){ 0 }, rs.name[0] = 0;
+    const char *far_top = NULL;
+    isize k = 0, left = 0;
+    rs_args[k++] = "restore";
     for (isize i = 0; app.have_list && i < app.list.n; i++) {
         if (app.ui.marked ? !app.ui.mark[i] : i != app.ui.list.sel) continue;
         const Entry *e = &app.list.e[i];
         if (!e->trash) continue;
-        n++;
+        rs.n++;
         Err err;
         if (jobs_refuse(e->trash->from)) continue;
-        if (trash_restore_item(e->trash, &err)) ok++, snprintf(name, sizeof name, "%.*s", STR_ARG(e->name));
-        else if (!first.msg[0]) first = err;
+        if (e->trash->top[0] && far_dir(e->trash->file)) {
+            if (far_top && strcmp(far_top, e->trash->top) != 0) {
+                left++, rs.n--;
+                continue;
+            }
+            far_top = e->trash->top;
+            rs_args[k++] = e->trash->file, rs_args[k++] = e->trash->info, rs_args[k++] = e->trash->from, rs_args[k++] = e->trash->top;
+            rs.nfar++, snprintf(rs.far_name, sizeof rs.far_name, "%.*s", STR_ARG(e->name));
+            continue;
+        }
+        if (trash_restore_item(e->trash, &err)) rs.ok++, snprintf(rs.name, sizeof rs.name, "%.*s", STR_ARG(e->name));
+        else if (!rs.first.msg[0]) rs.first = err;
     }
-    if (n == 0) return;
-    say_done("Restored", ok, n, name, first.msg[0] ? first.msg : "a job is using it");
+    rs_args[k] = NULL;
+    if (left) err_set(&rs.first, "%td on another drive's trash: Restore them again", left);
+    if (rs.n == 0) return;
+    Err err;
+    if (rs.nfar && far_do_start(app.exe, far_top, rs_args, 0, "Restoring", restore_far_then, &err)) return;   // (said once it answers)
+    if (rs.nfar && !rs.first.msg[0]) rs.first = err;
+    say_done("Restored", rs.ok, rs.n, rs.name, rs.first.msg[0] ? rs.first.msg : "a job is using it");
     reload();
 }
 

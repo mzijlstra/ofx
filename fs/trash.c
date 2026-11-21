@@ -216,6 +216,18 @@ static void trash_dirs_add(TrashDirs *d, const char *dir, const char *top, int k
     snprintf(d->top[d->n++], PATH_MAX, "%s", top);
 }
 
+// A drive's trash folders (mp its mount point), the ones there are, added to d.
+static void trash_dirs_mount(TrashDirs *d, const char *mp)
+{
+    unsigned uid = (unsigned)getuid();
+    const char *sep = strcmp(mp, "/") == 0 ? "" : "/";
+    char dir[PATH_MAX + 32];
+    snprintf(dir, sizeof dir, "%s%s.Trash/%u", mp, sep, uid);
+    trash_dirs_add(d, dir, mp, TRASH_ADMIN);
+    snprintf(dir, sizeof dir, "%s%s.Trash-%u", mp, sep, uid);
+    trash_dirs_add(d, dir, mp, TRASH_USER);
+}
+
 // The trash folders there are: the home trash, then each mount point's (the drives in pl, or
 // the tests' own list), the ones that hold an info/ folder.
 static void trash_dirs(TrashDirs *d, const char *const *mounts, int nmounts)
@@ -223,16 +235,7 @@ static void trash_dirs(TrashDirs *d, const char *const *mounts, int nmounts)
     d->n = 0;
     char home[PATH_MAX];
     if (trash_home(home, sizeof home)) trash_dirs_add(d, home, "", TRASH_HOME);
-    unsigned uid = (unsigned)getuid();
-    for (int i = 0; i < nmounts; i++) {
-        const char *mp = mounts[i];
-        const char *sep = strcmp(mp, "/") == 0 ? "" : "/";
-        char dir[PATH_MAX + 32];
-        snprintf(dir, sizeof dir, "%s%s.Trash/%u", mp, sep, uid);
-        trash_dirs_add(d, dir, mp, TRASH_ADMIN);
-        snprintf(dir, sizeof dir, "%s%s.Trash-%u", mp, sep, uid);
-        trash_dirs_add(d, dir, mp, TRASH_USER);
-    }
+    for (int i = 0; i < nmounts; i++) trash_dirs_mount(d, mounts[i]);
 }
 
 // Where a trashed item is, kept with its entry.
@@ -447,4 +450,140 @@ static bool trash_empty_items(Arena *a, const TrashDirs *d, TrashDoomed *out, is
         }
     }
     return true;
+}
+
+// ---- a far drive's trash (plan.md step 10 D) ---------------------------------------------------
+//
+// A far drive's trash (Michael's code card is far since step 10 D, its trash where he trashes most)
+// is read by `ofx-list --trash <mount point>`, never by ofx: each item as a folder listing's E line
+// (far_put_entry), its name the one it is shown by, then
+//   T <flen> <ilen> <frlen> <tlen>\n<file><info><from><top>      where it is (TrashItem)
+// then what Empty Trash deletes there (trash_empty_items), each
+//   D <after_ok> <len>\n<path>
+// then `N <items in its files/>` (or `M <items>`: more than Empty Trash takes at once) and `L`.
+
+enum { TRASH_FAR_DOOMED = 8 * 512 };   // (gui/actions.c's EMPTY_MAX: 8 x CLIP_PATHS_MAX)
+
+static int trash_far_serve(FILE *o, Arena *a, const char *mount)
+{
+    static TrashDirs d;
+    static TrashDoomed doomed[TRASH_FAR_DOOMED];
+    d.n = 0;
+    trash_dirs_mount(&d, mount);
+    Listing l;
+    Err err;
+    if (!trash_list(a, &d, true, (Sort){ 0 }, &l, &err)) return fprintf(o, "X 12: %s\n", err.msg), 1;
+    for (isize i = 0; i < l.n; i++) {
+        const TrashItem *t = l.e[i].trash;
+        far_put_entry(o, &l.e[i]);
+        fprintf(o, "T %zu %zu %zu %zu\n", strlen(t->file), strlen(t->info), strlen(t->from), strlen(t->top));
+        fputs(t->file, o), fputs(t->info, o), fputs(t->from, o), fputs(t->top, o);
+    }
+    isize n;
+    bool all = trash_empty_items(a, &d, doomed, TRASH_FAR_DOOMED, &n);
+    for (isize i = 0; i < n; i++) fprintf(o, "D %d %zu\n%s", doomed[i].after_ok, strlen(doomed[i].path), doomed[i].path);
+    isize files = 0;
+    for (int k = 0; k < d.n; k++) {
+        char f[PATH_MAX + 8];
+        snprintf(f, sizeof f, "%s/files", d.dir[k]);
+        DIR *dir = opendir(f);
+        for (struct dirent *e; dir && (e = readdir(dir));) files += strcmp(e->d_name, ".") != 0 && strcmp(e->d_name, "..") != 0;
+        if (dir) closedir(dir);
+    }
+    fprintf(o, "%c %td\nL\n", all ? 'N' : 'M', files);
+    return fflush(o) == 0 ? 0 : 1;
+}
+
+// s copied into a, NUL-ended; NULL when a is full.
+static char *trash_far_cstr(Arena *a, Str s)
+{
+    char *p = arena_try_push(a, s.len + 1, 1);
+    if (p) memcpy(p, s.p, (size_t)s.len), p[s.len] = 0;
+    return p;
+}
+
+// What a far trash's child said (trash_far_serve), read from b. Items into items (from a, each with
+// its TrashItem; dot-named ones counted in hidden and left out unless show_hidden), what Empty Trash
+// deletes into doomed (at most max; NULL: not wanted) and *nd, the items in its files/ into *files,
+// *more when Empty Trash can't take them all. False when b isn't all there or is malformed, or a or
+// max is full (then nothing is kept).
+static bool trash_far_parse(Arena *a, Str b, bool show_hidden, Listing *items, TrashDoomed *doomed, isize max, isize *nd, isize *files, bool *more)
+{
+    ArenaMark mark = arena_mark(a);
+    isize at = 0, cap = 64, n = 0, hidden = 0;
+    *nd = *files = 0, *more = false;
+    Entry *e = items ? arena_try_new(a, Entry, cap) : NULL;
+    if (items && !e) return false;
+    bool have = false, shown = false;   // (an E waits for its T; the last E is shown)
+    for (;;) {
+        if (at >= b.len) goto bad;
+        char t = b.p[at];
+        if (t == 'T' || t == 'D' || t == 'N' || t == 'M') {
+            isize nl = at;
+            while (nl < b.len && b.p[nl] != '\n') nl++;
+            if (nl == b.len) goto bad;
+            Str line = { b.p + at, nl - at };
+            i64 v[4];
+            int nv = t == 'T' ? 4 : t == 'D' ? 2 : 1;
+            if (!far_nums(line, v, nv, 0, INT64_MAX)) goto bad;
+            at = nl + 1;
+            if (t == 'N' || t == 'M') {
+                *files = v[0], *more = t == 'M';
+                if (at < b.len && b.p[at] == 'L' && at + 1 < b.len && b.p[at + 1] == '\n') break;
+                goto bad;
+            }
+            if (t == 'D') {
+                if (v[0] > 1 || v[1] < 1 || v[1] >= PATH_MAX || b.len - at < v[1]) goto bad;
+                if (doomed) {
+                    if (*nd == max) goto bad;
+                    char *p = trash_far_cstr(a, (Str){ b.p + at, v[1] });
+                    if (!p) goto bad;
+                    doomed[(*nd)++] = (TrashDoomed){ p, v[0] == 1 };
+                }
+                at += v[1];
+                continue;
+            }
+            isize sum = v[0] + v[1] + v[2] + v[3];
+            if (!have || v[0] < 1 || v[1] < 1 || v[2] < 1 || v[0] >= PATH_MAX || v[1] >= PATH_MAX || v[2] >= PATH_MAX || v[3] >= PATH_MAX || b.len - at < sum) goto bad;
+            have = false;
+            if (shown && items) {
+                TrashItem *ti = arena_try_new(a, TrashItem, 1);
+                if (!ti) goto bad;
+                const char *p = b.p + at;
+                const char *f[4];
+                for (int k = 0; k < 4; k++) f[k] = trash_far_cstr(a, (Str){ p, v[k] }), p += v[k];
+                if (!f[0] || !f[1] || !f[2] || !f[3]) goto bad;
+                *ti = (TrashItem){ f[0], f[1], f[2], f[3] };
+                e[n - 1].trash = ti;
+            }
+            at += sum;
+            continue;
+        }
+        FarMsg m;
+        if (have || far_next(b, &at, &m) != 1 || m.type != 'E') goto bad;   // (an E without its T)
+        have = true, shown = false;
+        if (!items) continue;
+        if (m.name.p[0] == '.') {
+            hidden++;
+            if (!show_hidden) continue;
+        }
+        if (n == cap) {
+            Entry *grown = arena_try_new(a, Entry, cap * 2);
+            if (!grown) goto bad;
+            memcpy(grown, e, sizeof *e * (size_t)n);
+            e = grown, cap *= 2;
+        }
+        char *name = trash_far_cstr(a, m.name), *target = m.target.len ? trash_far_cstr(a, m.target) : NULL;
+        if (!name || (m.target.len && !target)) goto bad;
+        e[n++] = (Entry){ .name = { name, m.name.len }, .kind = (Kind)m.v[0], .size = m.v[1], .mtime = m.v[2], .mode = (u32)m.v[3],
+                          .uid = (u32)m.v[4], .gid = (u32)m.v[5], .target = target ? (Str){ target, m.target.len } : STR_EMPTY };
+        shown = true;
+    }
+    if (have) goto bad;
+    if (items) *items = (Listing){ .e = e, .n = n, .hidden = hidden };
+    return true;
+bad:
+    arena_restore(a, mark);
+    *nd = *files = 0, *more = false;
+    return false;
 }

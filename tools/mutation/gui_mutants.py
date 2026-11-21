@@ -586,8 +586,8 @@ MUTANTS = [
     # The views in gui/folder.c (2026-10-28): listing, watching, Up, what changes prune, the table.
     ('gui/folder.c', '    return strcmp(dir, TRASH_URI) == 0 ? UI_VIEW_TRASH : strncmp(dir, NETWORK_URI', '    return 0 ? UI_VIEW_TRASH : strncmp(dir, NETWORK_URI', 'f6'),   # (retargeted, F16 7e part 3)
     ('gui/folder.c', 'is_search(dir) ? UI_VIEW_SEARCH : UI_VIEW_FOLDER;', 'UI_VIEW_FOLDER;', 'f9'),
-    ('gui/folder.c', '    case UI_VIEW_TRASH: trash_state(); return', '    case UI_VIEW_TRASH: return', 'f6'),
-    ('gui/folder.c', '    case UI_VIEW_TRASH: trash_state(); return', '    case UI_VIEW_TRASH: trash_scan(); return', 'f6'),
+    ('gui/folder.c', '    case UI_VIEW_TRASH: {\n        trash_state();', '    case UI_VIEW_TRASH: {\n', 'f6'),   # (retargeted, step 10 D)
+    ('gui/folder.c', '    case UI_VIEW_TRASH: {\n        trash_state();', '    case UI_VIEW_TRASH: {\n        trash_scan(true);', 'f6'),   # (retargeted, step 10 D)
     # Unmounted drives, mounted by a click (2026-10-30). Not run: the dimmed label (drawn only; the
     # shot usb-unmounted.png shows it), and the guard's NULL folders (no test runs without its own).
     ('gui/watch.c', "        if (e->wd == watch.udev_wd && e->len && e->name[0] == 'b') *mounts = true;", '', 'usb'),
@@ -1031,7 +1031,7 @@ MUTANTS = [
     ('gui/actions.c', '    if (!go_to_in(t->dir, str_from_c(t->sel), t->row, (GoHow){ .stepping = true, .then = FAR_THEN_UP })) {', '    if (!go_to_in(t->dir, str_from_c(t->sel), t->row, (GoHow){ .stepping = true })) {', 'f16'),   # (retargeted, step D)
     ('gui/actions.c', '        if (!go_to_then(path, STR_EMPTY, 0, FAR_THEN_SELECT)) return;', '        if (!go_to_then(path, STR_EMPTY, 0, FAR_THEN_SHOW)) return;', 'f16'),   # (retargeted, step D)
     ('gui/folder.c', '    app.here_local = !on_far && mounts_local(', '    app.here_local = mounts_local(', 'f16'),   # (retargeted, step C)
-    ('gui/folder.c', '        if (place_is_drive(app.places.p[i].kind) && mounts_local(mi, app.places.p[i].path)) mp[n++]', '        if (place_is_drive(app.places.p[i].kind)) mp[n++]', 'f16'),   # (retargeted, step C)
+    ('gui/folder.c', '        if (mounts_local(mi, p)) mp[n++] = p;', '        mp[n++] = p;', 'f16'),   # (retargeted, step C, step 10 D)
     ('gui/search.c', '        w.mounts = mounts_parse(&search_arena, read_file(&search_arena, mountinfo_path()));', '', 'f16'),   # (retargeted, step C)
     ('gui/search.c', '!entry_read_far(&search_arena, fd, at, name.p, &w->mounts, &search_res[search_wrote])) return false;', '!entry_read_far(&search_arena, fd, at, name.p, NULL, &search_res[search_wrote])) return false;', 'f16'),   # (retargeted, step C)
     # (Dropped, step 3: same_dir by realpath instead of far_path. It reads the share only after the
@@ -1398,4 +1398,16 @@ MUTANTS += [
     ('gui/fartree.c', '    if (e && !e->asked && !stuck && ftree.started && (!e->at || now - e->at >= FT_FRESH_MS))', '    if (e && !e->asked && !stuck && ftree.started)', 'f16'),
     ('gui/fartree.c', '            names[k++] = (Str){ p, i - from }, from = i + 1;', '            names[k++] = (Str){ p, i - from };', 'f16'),
     ('gui/fartree.c', '        if (end != FCE_ANSWERED || (len == sizeof ft_buf)) continue;', '        if (len == sizeof ft_buf) continue;', 'f16'),
+]
+
+# plan.md step 10 D: a far drive's trash by ofx-list --trash (gui/fartrash.c), restored by its ofx-list
+MUTANTS += [
+    ('gui/folder.c', '        else if (!far_no_trash(p)) farm[nf++] = p;', '', 'f16'),
+    ('gui/folder.c', '    return trash_far_files() > 0;', '    return false;', 'f16'),
+    ('gui/folder.c', '        ftr_read(a, app.show_hidden, l, NULL, 0, &nd, &files, &more);', '', 'f16'),
+    ('gui/actions.c', '    ftr_read(&emptya, false, NULL, doomed_all + n, EMPTY_MAX - n, &nf, &files, &more);', '    nf = 0, more = false, (void)files;', 'f16'),
+    ('gui/actions.c', '        if (e->trash->top[0] && far_dir(e->trash->file)) {', '        if (0) {', 'f16'),
+    ('gui/main.c', '        trash_state_as(false), dirty = true;\n        if (app.ui.view == UI_VIEW_TRASH) reload();', '        dirty = true;', 'f16'),
+    ('gui/fartrash.c', '        if (!e && ftrash.n < FTR_MAX) e = &ftrash.e[ftrash.n++], *e = (FtrEntry){ 0 }, snprintf(e->mount, sizeof e->mount, "%s", mounts[k]), go = true;', '        if (!e && ftrash.n < FTR_MAX) e = &ftrash.e[ftrash.n++], *e = (FtrEntry){ 0 }, snprintf(e->mount, sizeof e->mount, "%s", mounts[k]);', 'f16'),
+    ('gui/actions.c', '        bool done = ok && i < r->n && r->f[i].len == 0;', '        bool done = ok;', 'f16'),
 ]

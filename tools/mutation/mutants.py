@@ -545,7 +545,7 @@ MUTANTS += [
     (TR, "    if (d.len == 0 || d.p[0] != '/') return;", "    if (d.len == 0) return;"),
     (T, "    for (int i = 0; i < d->n; i++)\n        if (strcmp(d->dir[i], dir) == 0) return;\n", ""),
     (T, "    if (lstat(info, &st) != 0 || !S_ISDIR(st.st_mode)) return;\n    snprintf(d->dir[d->n]", "    snprintf(d->dir[d->n]"),
-    (T, "        snprintf(dir, sizeof dir, \"%s%s.Trash/%u\", mp, sep, uid);\n        trash_dirs_add(d, dir, mp, TRASH_ADMIN);\n", ""),
+    (T, "    snprintf(dir, sizeof dir, \"%s%s.Trash/%u\", mp, sep, uid);\n    trash_dirs_add(d, dir, mp, TRASH_ADMIN);\n", ""),   # (retargeted, step 10 D: trash_dirs_mount)
     (T, "            in_group = str_eq(line, S(\"[Trash Info]\"));", "            in_group = true;"),
     (T, "        if (!in_group) continue;\n", ""),
     (T, "            else continue;   // relative in the home trash: nowhere to put it", "            else n = snprintf(from, cap, \"%s\", dec);"),
@@ -3177,4 +3177,15 @@ MUTANTS += [
 # plan.md step 10 D: the tree's far folders (fs/tree.c's far_dirs hook)
 MUTANTS += [
     ('fs/tree.c', '        if (!far || !t->far_dirs) return;', '        if (!t->far_dirs) return;'),
+]
+
+# plan.md step 10 D: a far drive's trash (fs/trash.c's trash_far_serve, trash_far_parse) and restore (fs/fardo.c)
+MUTANTS += [
+    ('fs/trash.c', '        if (m.name.p[0] == \'.\') {\n            hidden++;', '        if (0) {\n            hidden++;'),
+    ('fs/trash.c', '                if (*nd == max) goto bad;', '                if (*nd > max) goto bad;'),
+    ('fs/trash.c', '        if (have || far_next(b, &at, &m) != 1 || m.type != \'E\') goto bad;', '        if (far_next(b, &at, &m) != 1 || m.type != \'E\') goto bad;'),
+    ('fs/trash.c', '                *files = v[0], *more = t == \'M\';', '                *files = v[0], *more = false;'),
+    ('fs/trash.c', '                    doomed[(*nd)++] = (TrashDoomed){ p, v[0] == 1 };', '                    doomed[(*nd)++] = (TrashDoomed){ p, false };'),
+    ('fs/trash.c', '        for (struct dirent *e; dir && (e = readdir(dir));) files += strcmp(e->d_name, ".") != 0 && strcmp(e->d_name, "..") != 0;', ''),
+    ('fs/trash.c', '    if (!trash_list(a, &d, true, (Sort){ 0 }, &l, &err))', '    if (!trash_list(a, &d, false, (Sort){ 0 }, &l, &err))'),
 ]

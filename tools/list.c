@@ -14,6 +14,8 @@
 // read), as the sidebar shows them (plan.md step 10 D: statvfs on a far drive, never in ofx).
 // ofx-list --dirs <folder> [--hidden]: its subfolders for the sidebar tree, sorted, NUL-ended (step
 // 10 D, fs/tree.c).
+// ofx-list --trash <mount point>: a far drive's trash, for the trash view and Empty Trash (step
+// 10 D, fs/trash.c).
 // ofx-list --shares: the shares gvfs has mounted, as gvfs's FUSE folders show them (step 5,
 // fs/connect.c's gvfs_shares): ofx never reads those folders itself.
 #include "../base/base.c"
@@ -59,6 +61,11 @@ int main(int argc, char **argv)
         Arena a;
         arena_init(&a, "ofx-list --dirs", thumb_mem, sizeof thumb_mem);   // (its names: as many as a folder has)
         return tree_dirs_serve(stdout, &a, argv[2], argc == 4);
+    }
+    if (argc == 3 && strcmp(argv[1], "--trash") == 0) {
+        Arena a;
+        arena_init(&a, "ofx-list --trash", thumb_mem, sizeof thumb_mem);
+        return trash_far_serve(stdout, &a, argv[2]);
     }
     if (argc >= 3 && strcmp(argv[1], "--df") == 0) {
         for (int i = 2; i < argc; i++) {
