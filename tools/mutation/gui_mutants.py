@@ -1298,7 +1298,7 @@ MUTANTS = [
     ('gui/folder.c', '            if (!fw.on) app.far_relist_due = now_ms() + far_relist_gap(far_relist_ms(), now_ms() - app.far_since), timer_at(wake_due());', '            if (0) app.far_relist_due = now_ms() + far_relist_gap(far_relist_ms(), now_ms() - app.far_since), timer_at(wake_due());', 'f16'),   # (retargeted, step 10 B1 review)
     ('gui/folder.c', '            if (!fw.on) app.far_relist_due = now_ms() + far_relist_gap(far_relist_ms(), now_ms() - app.far_since), timer_at(wake_due());', '            app.far_relist_due = now_ms() + far_relist_gap(far_relist_ms(), now_ms() - app.far_since), timer_at(wake_due());', 'f16'),   # (retargeted, step 10 B1 review)
     ('gui/far.c', '            atomic_store(strcmp(line, "git") == 0 ? &watch.git_ready : &watch.list_ready, true), wake_main();', '            wake_main();', 'f16'),   # (step 10 B1; retargeted B2)
-    ('gui/far.c', '    return getenv("OFX_TEST_FAR_INOTIFY") != NULL;   // (a test', '    return false;   // (a test', 'f16'),   # (step 10 B1)
+    ('gui/far.c', '    if (getenv("OFX_TEST_FAR_INOTIFY")) return true;   // (a test', '    if (0) return true;   // (a test', 'f16'),   # (step 10 B1; retargeted D)
     ('gui/main.c', '    if (far_watch_lost() && app.far_on) app.far_relist_due', '    if (0 && app.far_on) app.far_relist_due', 'f16'),   # (step 10 B1 review)
     ('gui/far.c', '    while (cur < gen && !atomic_compare_exchange_weak(&fw.ended, &cur, gen)) {}\n', '', 'f16'),   # (retargeted, step 10 B1 confirm)
     ('gui/main.c', '    if (!window_focused()) return false;   // (none while in the background', '    if (0) return false;   // (none while in the background', 'f16'),   # (step 10 B1 review)

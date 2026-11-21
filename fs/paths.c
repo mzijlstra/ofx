@@ -2,6 +2,7 @@
 // different from the next): whether a path is inside a folder, a name joined to a folder, the XDG
 // folders, mkdir -p, file:// URIs and %XX, a mountinfo line, a whole number (str_num). Included
 // first by fs.c.
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
@@ -9,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/sysmacros.h>
 #include <unistd.h>
 
 // Whether path is dir or inside it; "/" holds everything. Both absolute, no '/' at the end.
@@ -355,11 +357,91 @@ static bool mount_far_type(Str t)
     return false;
 }
 
+// ---- removable drives (plan.md step 10 D) -------------------------------------------------------
+//
+// A USB stick or an SD card can die under a read and hold it in D for minutes, as a share can. The
+// kernel says where a block device sits: /sys/class/block/<name> links into its bus's tree
+// (".../usb2/2-1/.../block/sda/sda1", ".../mmc_host/mmc0/.../mmcblk0p1"). By the bus, not the
+// "removable" flag alone: USB SSDs and many card readers say 0 and fail the same way. A
+// device-mapper device (dm-crypt, LVM) sits on its slaves: Michael's code card is dm-crypt over a
+// USB reader, its mount source /dev/mapper/sdcard_crypt. Only sysfs is read (the kernel's own
+// memory, never the drive). OFX_TEST_SYSBLOCK names a test's stand-in; under the guard with none,
+// nothing is judged removable.
+
+// The block devices' folder; NULL under the guard without a test's own.
+static const char *sysblock_dir(void)
+{
+    const char *t = getenv("OFX_TEST_SYSBLOCK");
+    return t && t[0] ? t : getenv("OFX_GUI_ROOT") ? NULL : "/sys/class/block";
+}
+
+// A small sysfs file's first word, into out (empty when it can't be read). sysfs says every file is
+// 4096 bytes long, so one read() (places.c's sys_line, which needs an arena, says why).
+static void sys_word(const char *sb, const char *name, const char *file, char *out, size_t cap)
+{
+    char p[PATH_MAX];
+    out[0] = 0;
+    if (snprintf(p, sizeof p, "%s/%s/%s", sb, name, file) >= (int)sizeof p) return;
+    int fd = open(p, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return;
+    ssize_t n = read(fd, out, cap - 1);
+    close(fd);
+    out[n > 0 ? n : 0] = 0;
+    out[strcspn(out, " \t\n")] = 0;
+}
+
+// Whether block device name (a folder in sb) is removable: on a USB or SD/MMC bus, or flagged so
+// (itself, or its disk for a partition); a device-mapper one when any device under it is. depth
+// stops a loop of slaves (sysfs has none; a test tree might).
+static bool sys_removable(const char *sb, const char *name, int depth)
+{
+    char p[PATH_MAX], link[PATH_MAX], w[16];
+    if (depth > 8 || snprintf(p, sizeof p, "%s/%s/slaves", sb, name) >= (int)sizeof p) return false;
+    DIR *d = opendir(p);
+    if (d) {
+        bool any = false, r = false;
+        for (struct dirent *e; !r && (e = readdir(d));)
+            if (e->d_name[0] != '.') any = true, r = sys_removable(sb, e->d_name, depth + 1);
+        closedir(d);
+        if (any) return r;
+    }
+    snprintf(p, sizeof p, "%s/%s", sb, name);
+    ssize_t n = readlink(p, link, sizeof link - 1);
+    if (n > 0 && (link[n] = 0, strstr(link, "/usb") || strstr(link, "/mmc"))) return true;
+    sys_word(sb, name, "removable", w, sizeof w);
+    if (strcmp(w, "1") == 0) return true;
+    sys_word(sb, name, "../removable", w, sizeof w);
+    return strcmp(w, "1") == 0;
+}
+
+// A mount's block device number: mountinfo's third field, or, when that is an anonymous one (btrfs
+// gives 0:N), its source's when that is a block device in /dev (devtmpfs: a stat there never reaches
+// the drive). 0 for none (a network or virtual file system).
+static dev_t mount_dev(Str line, Str source)
+{
+    Str f = line;
+    for (int k = 0; k < 2; k++) {
+        isize sp = str_find(f, ' ');
+        f = sp < 0 ? STR_EMPTY : str_cut(f, sp + 1, f.len);
+    }
+    unsigned maj = 0, min = 0;
+    char num[32];
+    isize sp = str_find(f, ' ');
+    if (sp > 0 && sp < (isize)sizeof num) memcpy(num, f.p, (size_t)sp), num[sp] = 0, sscanf(num, "%u:%u", &maj, &min);
+    char src[PATH_MAX];
+    struct stat st;
+    if (!maj && str_starts_with(source, S("/dev/")) && octal_decode(source, src, sizeof src) && stat(src, &st) == 0 && S_ISBLK(st.st_mode))
+        return st.st_rdev;
+    return maj ? makedev(maj, min) : 0;
+}
+
 typedef struct {
-    const char *mp;     // its mount point, decoded
-    isize       n;      // strlen(mp)
-    bool        far;    // mount_far_type of its type
-    bool        gvfs;   // gvfs's one FUSE mount for every share (fuse.gvfsd-fuse)
+    const char *mp;         // its mount point, decoded
+    isize       n;          // strlen(mp)
+    bool        far;        // mount_far_type of its type
+    bool        gvfs;       // gvfs's one FUSE mount for every share (fuse.gvfsd-fuse)
+    bool        removable;  // on a removable drive (sys_removable): inotify works there
+    dev_t       dev;        // its block device (mount_dev); 0 for none
 } MountEnt;
 
 typedef struct {
@@ -367,6 +449,29 @@ typedef struct {
     isize           n;
     bool            unknown;   // the list didn't fit its arena: no path can be judged (clean_real refuses)
 } Mounts;
+
+// Which of e[0, n) are on a removable drive (sys_removable): one look through sb's devices, each
+// device's number matched against the mounts'. Loop, RAM and zram devices are never looked at
+// (there may be hundreds: snaps).
+static void mounts_removable(const char *sb, MountEnt *e, isize n)
+{
+    bool any = false;
+    for (isize i = 0; i < n && !any; i++) any = e[i].dev != 0;
+    DIR *d = any ? opendir(sb) : NULL;
+    if (!d) return;
+    char w[32];
+    for (struct dirent *de; (de = readdir(d));) {
+        const char *nm = de->d_name;
+        if (nm[0] == '.' || strncmp(nm, "loop", 4) == 0 || strncmp(nm, "ram", 3) == 0 || strncmp(nm, "zram", 4) == 0) continue;
+        sys_word(sb, nm, "dev", w, sizeof w);
+        unsigned maj, min;
+        if (sscanf(w, "%u:%u", &maj, &min) != 2) continue;
+        int r = -1;   // (looked up once, for the first mount of it)
+        for (isize i = 0; i < n; i++)
+            if (e[i].dev == makedev(maj, min)) e[i].removable = r < 0 ? (r = sys_removable(sb, nm, 0)) : r;
+    }
+    closedir(d);
+}
 
 // The mount list's text parsed into a, in its order. A line with no type is left out (thumb_local's
 // rule; clean.c gave it the verdict of the mount holding it, the same answer). Never aborts: thousands
@@ -379,6 +484,7 @@ static Mounts mounts_parse(Arena *a, Str text)
     if (!e) return (Mounts){ NULL, 0, true };
     isize n = 0;
     at = 0;
+    const char *sb = sysblock_dir();
     for (Str line; next_line(text, &at, &line);) {
         char mp[PATH_MAX];
         Str type, src;
@@ -387,8 +493,10 @@ static Mounts mounts_parse(Arena *a, Str text)
         char *p = arena_try_push(a, k + 1, 1);
         if (!p) return (Mounts){ NULL, 0, true };
         memcpy(p, mp, (size_t)k + 1);
-        e[n++] = (MountEnt){ p, k, mount_far_type(type), str_eq(type, S("fuse.gvfsd-fuse")) };
+        bool far = mount_far_type(type);
+        e[n++] = (MountEnt){ p, k, far, str_eq(type, S("fuse.gvfsd-fuse")), false, sb ? mount_dev(line, src) : 0 };
     }
+    mounts_removable(sb, e, n);
     return (Mounts){ e, n, false };
 }
 

@@ -1742,6 +1742,10 @@ int main(void)
     static const char *const homes[] = { "HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME" };
     for (int i = 0; i < COUNT(homes); i++) setenv(homes[i], root, 1);
     unsetenv("DBUS_SESSION_BUS_ADDRESS"), setenv("GIT_CEILING_DIRECTORIES", root, 1);
+    // The block devices (plan.md step 10 D: a mount on a removable drive is far): an empty stand-in, so
+    // no mount list here reads this machine's own drives; test_mounts_removable makes its own.
+    char nosys[300];
+    snprintf(nosys, sizeof nosys, "%s/nosys", root), mkdir(nosys, 0755), setenv("OFX_TEST_SYSBLOCK", nosys, 1);
     // OFX_TEST_GROUP (2026-11-03): "fast" leaves out the tests that run real git and bubblewrap
     // (4.1 s of 5.6), "slow" runs only those, unset both. tools/mutation/run.py runs the slow ones
     // only for a mutant the fast ones didn't kill.
@@ -1952,6 +1956,7 @@ int main(void)
     if (fast) test_crumbs_share();
     if (fast) test_gvfs_shares();
     if (fast) test_share_poll(), test_browse_ui();
+    if (fast) test_mounts_removable();
     if (fast) test_wheel_under_question();
     if (fast) test_ui_age();
     if (fast) test_branch_panel();

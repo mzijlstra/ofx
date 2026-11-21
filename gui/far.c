@@ -542,12 +542,16 @@ static void *far_watch_read(void *arg)
     return NULL;
 }
 
-// Whether a far folder is watched by a child (inotify works there: a local drive's folder taken as
-// far; D's removable drives) rather than listed again on a timer (a network share).
+// Whether a far folder is watched by a child (inotify works there: a removable drive's, plan.md step
+// 10 D) rather than listed again on a timer (a network share). By the mount list on its real path
+// (through local links); nothing on the drive looked at.
 static bool far_watchable(const char *dir)
 {
-    (void)dir;
-    return getenv("OFX_TEST_FAR_INOTIFY") != NULL;   // (a test's: its stand-in share is a local folder)
+    if (getenv("OFX_TEST_FAR_INOTIFY")) return true;   // (a test's: its stand-in share is a local folder)
+    char real[PATH_MAX];
+    bool reaches;
+    const MountEnt *m = far_path(dir, real, sizeof real, &reaches) && reaches ? mounts_at(far_mounts(), real) : NULL;
+    return m && m->removable;
 }
 
 // The far folder shown's watch: dir's (NULL: none), the last one's stopped; exe ofx's own binary

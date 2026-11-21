@@ -3008,7 +3008,7 @@ MUTANTS += [
     ('fs/clean.c', 'path_walk(ms, path, out, cap, WALK_MISSING_OK | WALK_STOP_FAR, &far)', 'path_walk(ms, path, out, cap, WALK_MISSING_OK, &far)'),
     ('fs/list.c', '            if (flags & WALK_STOP_FAR) return snprintf(out, cap, "%s", cand), *far = true, true;\n', ''),
     ('fs/paths.c', '        if (!mountinfo_line(line, mp, sizeof mp, &type, &src) || !type.len) continue;', '        if (!mountinfo_line(line, mp, sizeof mp, &type, &src)) continue;'),
-    ('fs/paths.c', ', mount_far_type(type), str_eq(type, S("fuse.gvfsd-fuse")) };', ', mount_far_type(type), false };'),
+    ('fs/paths.c', 'e[n++] = (MountEnt){ p, k, far, str_eq(type, S("fuse.gvfsd-fuse")), ', 'e[n++] = (MountEnt){ p, k, far, false, '),   # (retargeted, step 10 D)
     # The milestone's code-health cleanup, step D: the lister's refusal carries its errno
     ('fs/farlist.c', 'fprintf(out, "X %d: %s\\n", errno, strerror(errno))', 'fprintf(out, "X %d: %s\\n", 1, strerror(errno))'),   # (retargeted, step D review)
     ('fs/farlist.c', '        m->text = (Str){ line.p + c + 2, line.len - c - 2 };', '        m->text = (Str){ line.p + 2, line.len - 2 };'),   # (retargeted, step D review)
@@ -3156,4 +3156,20 @@ MUTANTS += [
     ('fs/farsearch.c', "    if (line) w.line = far_search_line, w.buf = buf;", "    if (line) w.buf = buf;"),
     ('fs/farsearch.c', "            m->hit = (SearchHit){ .line = v[10], .col = v[11], .more = v[12], .at = v[13], .len = v[14], .cut = v[15], .text = { p + dlen + nlen + tlen, hlen } };", "            m->hit = (SearchHit){ .line = v[10], .col = v[11], .more = v[12], .at = v[13], .len = v[14], .cut = v[15], .text = { p + dlen + nlen, hlen } };"),
     ('fs/search.c', "        if (w->every == 1 && w->tick) w->tick(w->ctx, &w->s);   // (a big file", "        if (false) w->tick(w->ctx, &w->s);   // (a big file"),
+]
+
+# plan.md step 10 D: removable drives (fs/paths.c, sys_removable and mounts_removable)
+MUTANTS += [
+    ('fs/paths.c', '(link[n] = 0, strstr(link, "/usb") || strstr(link, "/mmc"))', '(link[n] = 0, strstr(link, "/mmc"))'),
+    ('fs/paths.c', '(link[n] = 0, strstr(link, "/usb") || strstr(link, "/mmc"))', '(link[n] = 0, strstr(link, "/usb"))'),
+    ('fs/paths.c', '    sys_word(sb, name, "removable", w, sizeof w);\n    if (strcmp(w, "1") == 0) return true;', '    sys_word(sb, name, "removable", w, sizeof w);\n    if (0) return true;'),
+    ('fs/paths.c', '    sys_word(sb, name, "../removable", w, sizeof w);\n    return strcmp(w, "1") == 0;', '    sys_word(sb, name, "../removable", w, sizeof w);\n    return false;'),
+    ('fs/paths.c', '        if (any) return r;', '        if (0) return r;'),
+    ('fs/paths.c', '        for (struct dirent *e; !r && (e = readdir(d));)', '        for (struct dirent *e; (e = readdir(d));)'),
+    ('fs/paths.c', "            if (e->d_name[0] != '.') any = true, r = sys_removable(sb, e->d_name, depth + 1);", "            if (e->d_name[0] != '.') any = true, r = false;"),
+    ('fs/paths.c', '        if (nm[0] == \'.\' || strncmp(nm, "loop", 4) == 0 || ', '        if (nm[0] == \'.\' || '),
+    ('fs/paths.c', '    for (isize i = 0; i < n && !any; i++) any = e[i].dev != 0;', '    for (isize i = 0; i < n && !any; i++) any = false;'),
+    ('fs/paths.c', '    return t && t[0] ? t : getenv("OFX_GUI_ROOT") ? NULL : "/sys/class/block";', '    return t && t[0] ? t : "/sys/class/block";'),
+    ('fs/paths.c', '    if (sp > 0 && sp < (isize)sizeof num) memcpy(num, f.p, (size_t)sp), num[sp] = 0, sscanf(num, "%u:%u", &maj, &min);', '    (void)sp;'),
+    ('fs/paths.c', '    for (int k = 0; k < 2; k++) {\n        isize sp = str_find(f, \' \');', '    for (int k = 0; k < 1; k++) {\n        isize sp = str_find(f, \' \');'),
 ]

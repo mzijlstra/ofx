@@ -1849,3 +1849,84 @@ static void test_share_poll(void)
     CHECK(share_poll_next(30000, 2000, 30000, true) == 2000 && share_poll_next(16000, 2000, 30000, true) == 2000);
     CHECK(share_poll_next(4000, 2000, 5000, false) == 5000 && share_poll_next(2000, 2000, 2000, false) == 2000);
 }
+
+
+// ---- removable drives (plan.md step 10 D) --------------------------------------------------------
+
+// A stand-in /sys/class/block: name a link to dev's folder under its bus, with its dev number, and
+// the removable flag when given ("" for none).
+static void sys_dev(const char *sb, const char *name, const char *dev_dir, const char *devno, const char *removable)
+{
+    mkdirs(at("sys/devices/%s", dev_dir));
+    put(at("sys/devices/%s/dev", dev_dir), devno);
+    if (removable[0]) put(at("sys/devices/%s/removable", dev_dir), removable);
+    char link[600];
+    snprintf(link, sizeof link, "../../devices/%s", dev_dir);
+    CHECK(symlink(link, arena_sprintf(&ta, "%s/%s", sb, name)) == 0);
+}
+
+// sys_removable through mounts_parse: by the bus (USB, SD/MMC) in where the kernel put the device,
+// or its flag (its disk's for a partition); a device-mapper device by its slaves, any depth; never
+// a far one (a share's numbers are anonymous, but its type decides first); loop devices skipped.
+static void test_mounts_removable(void)
+{
+    const char *sb = arena_cstr(&ta, str_from_c(at("sys/class/block")));
+    mkdirs(sb);
+    sys_dev(sb, "sda", "pci0/usb2/2-1/host0/block/sda", "8:0\n", "1\n");
+    sys_dev(sb, "sda1", "pci0/usb2/2-1/host0/block/sda/sda1", "8:1\n", "");
+    sys_dev(sb, "nvme0n1p2", "pci0/nvme/nvme0/nvme0n1/nvme0n1p2", "259:2\n", "");
+    sys_dev(sb, "nvme0n1p3", "pci0/nvme/nvme0/nvme0n1/nvme0n1p3", "259:3\n", "");
+    sys_dev(sb, "mmcblk0p1", "pci0/mmc_host/mmc0/mmc0:1/block/mmcblk0/mmcblk0p1", "179:1\n", "");
+    sys_dev(sb, "sdb", "pci0/ata1/host1/block/sdb", "8:16\n", "1\n");   // (a hot-swap bay: flagged, not USB)
+    sys_dev(sb, "sdb1", "pci0/ata1/host1/block/sdb/sdb1", "8:17\n", "");
+    sys_dev(sb, "sdc1", "pci0/ata2/host2/block/sdc/sdc1", "8:33\n", "");   // (internal SATA)
+    sys_dev(sb, "sdd", "pci0/usb3/3-1/host3/block/sdd", "8:48\n", "0\n");   // (a USB SSD: not flagged, on USB)
+    sys_dev(sb, "sdd1", "pci0/usb3/3-1/host3/block/sdd/sdd1", "8:49\n", "");
+    sys_dev(sb, "loop0", "virtual/usb-ish/block/loop0", "7:0\n", "1\n");
+    sys_dev(sb, "dm-0", "virtual/block/dm-0", "253:0\n", "0\n");   // (dm-crypt over the nvme: not)
+    sys_dev(sb, "dm-1", "virtual/block/dm-1", "253:1\n", "0\n");   // (dm-crypt over the USB card: Michael's)
+    sys_dev(sb, "dm-2", "virtual/block/dm-2", "253:2\n", "0\n");   // (LVM over dm-1)
+    sys_dev(sb, "dm-3", "virtual/block/dm-3", "253:3\n", "0\n");   // (a RAID of the nvme and the card)
+    put(at("sys/devices/virtual/block/dm-0/slaves/nvme0n1p2"), "");
+    put(at("sys/devices/virtual/block/dm-1/slaves/sda1"), "");
+    put(at("sys/devices/virtual/block/dm-2/slaves/dm-1"), "");
+    put(at("sys/devices/virtual/block/dm-3/slaves/nvme0n1p3"), "");
+    put(at("sys/devices/virtual/block/dm-3/slaves/sda1"), "");
+    env_set("OFX_TEST_SYSBLOCK", sb);
+    const Mounts *m = mt(S("1 0 253:0 / / rw - ext4 /dev/mapper/root rw\n"
+                           "2 1 8:1 / /m/usb rw - vfat /dev/sda1 rw\n"
+                           "3 1 179:1 / /m/sd rw - exfat /dev/mmcblk0p1 rw\n"
+                           "4 1 8:17 / /m/bay rw - ext4 /dev/sdb1 rw\n"
+                           "5 1 8:33 / /m/sata rw - ext4 /dev/sdc1 rw\n"
+                           "6 1 7:0 / /m/iso rw - iso9660 /dev/loop0 ro\n"
+                           "7 1 253:1 / /mnt/sd rw - ext4 /dev/mapper/sdcard_crypt rw\n"
+                           "8 1 253:2 / /m/lvm rw - ext4 /dev/mapper/vg-lv rw\n"
+                           "9 1 253:3 / /m/raid rw - ext4 /dev/md0 rw\n"
+                           "10 1 0:40 / /m/nas rw - nfs4 h:/x rw\n"
+                           "11 1 8:1 / /m/usb2 rw - vfat /dev/sda1 rw\n"
+                           "12 1 9:9 / /m/gone rw - ext4 /dev/x rw\n"
+                           "13 1 0:30 / /m/btrfs rw - btrfs /dev/null rw\n"
+                           "14 1 8:49 / /m/ssd rw - ext4 /dev/sdd1 rw\n"
+                           "15 1 8:16 / /m/whole rw - ext4 /dev/sdb rw\n"));
+    static const struct { const char *mp; bool rm; } want[] = {
+        { "/", false }, { "/m/usb", true }, { "/m/sd", true }, { "/m/bay", true }, { "/m/sata", false }, { "/m/iso", false },
+        { "/mnt/sd", true }, { "/m/lvm", true }, { "/m/raid", true }, { "/m/nas", false }, { "/m/usb2", true }, { "/m/gone", false },
+        { "/m/btrfs", false }, { "/m/ssd", true }, { "/m/whole", true },
+    };
+    CHECK(m->n == COUNT(want));
+    for (int i = 0; i < COUNT(want) && i < m->n; i++) {
+        CHECK(strcmp(m->e[i].mp, want[i].mp) == 0 && m->e[i].removable == want[i].rm);
+        if (m->e[i].removable != want[i].rm) fprintf(stderr, "  removable %s: %d\n", want[i].mp, m->e[i].removable);
+    }
+    CHECK(m->e[9].far && !m->e[1].far);
+    // No stand-in under the guard: nothing is removable (never this machine's own drives).
+    env_set("OFX_TEST_SYSBLOCK", NULL), env_set("OFX_GUI_ROOT", root);
+    m = mt(S("2 1 8:1 / /m/usb rw - vfat /dev/sda1 rw\n"));
+    CHECK(m->n == 1 && !m->e[0].removable);
+    // A slaves loop (a broken stand-in; sysfs has none) ends.
+    env_set("OFX_TEST_SYSBLOCK", sb);
+    put(at("sys/devices/virtual/block/dm-2/slaves/dm-2"), "");
+    m = mt(S("8 1 253:2 / /m/lvm rw - ext4 /dev/mapper/vg-lv rw\n"));
+    CHECK(m->n == 1 && m->e[0].removable);   // (dm-1 under it still says so)
+    env_restore();
+}
