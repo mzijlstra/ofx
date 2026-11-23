@@ -1991,7 +1991,7 @@ int main(void)
     if (fast) GUARDED(test_crumbs_share);
     if (fast) GUARDED(test_gvfs_shares);
     if (fast) GUARDED(test_share_poll), GUARDED(test_browse_ui);
-    if (fast) GUARDED(test_mounts_removable), GUARDED(test_trash_far), GUARDED(test_tree_dirs_serve), GUARDED(test_tree_far_dirs), GUARDED(test_far_restore), GUARDED(test_far_cache);
+    if (fast) GUARDED(test_mounts_removable), GUARDED(test_trash_far), GUARDED(test_tree_dirs_serve), GUARDED(test_tree_far_dirs), GUARDED(test_far_restore), GUARDED(test_far_cache), GUARDED(test_far_request);
     if (fast) GUARDED(test_wheel_under_question);
     if (fast) GUARDED(test_ui_age);
     if (fast) GUARDED(test_branch_panel);

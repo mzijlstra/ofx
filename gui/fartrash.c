@@ -22,8 +22,8 @@ static struct {
 } ftrash = { .mu = PTHREAD_MUTEX_INITIALIZER, .cv = PTHREAD_COND_INITIALIZER };
 
 static FcEntry ftr_e[FTR_MAX];
-static char ftr_pool[MiB(8)], ftr_tmp[MiB(8)];   // every drive's answer, and room to pack them (untouched until used)
-static char ftr_buf[MiB(4)];    // the thread's: one child's answer (a trash that says more isn't shown)
+static char ftr_pool[MiB(32)], ftr_tmp[MiB(32)];   // every drive's answer, and room to pack them (untouched until used)
+static char ftr_buf[MiB(16)];   // the thread's: one child's answer, ~40,000 items (a trash that says more isn't shown: 4 MiB was ~10,000; step 10's code-health review)
 
 static void *ftr_loop(void *arg)
 {

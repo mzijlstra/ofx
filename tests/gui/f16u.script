@@ -16,7 +16,8 @@ key ctrl-a
 expect marked=4100
 char r
 expect statusbad=1 status=4100 fardos=0 fardoing=0 n=4100
-# 600 left: a far Restore takes 512 an action (its child's command line), the rest said, left.
+# 600 left: one far Restore takes them all (its request on its child's input: on its command line
+# exec capped it at 512, the rest left; step 10's code-health review).
 key alt-left
 wait-for 3000 faron=1 farloading=0 n=1
 sh t="$OFX_ROOT/media/card/.Trash-$(id -u)" && i=601 && while [ "$i" -le 4100 ]; do rm "$t/files/t$i" "$t/info/t$i.trashinfo"; i=$((i + 1)); done
@@ -25,4 +26,4 @@ wait-for 15000 trash=1 n=600
 key ctrl-a
 expect marked=600
 char r
-wait-for 15000 fardos=1 fardoing=0 statusbad=1 status=Restored n=88
+wait-for 15000 fardos=1 fardoing=0 statusbad=0 status=Restored n=0

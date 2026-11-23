@@ -2166,3 +2166,46 @@ static void test_far_cache(void)
     n = fc_find(&c, "/n/x", true);
     CHECK(n && !n->gone);
 }
+
+// ofx-list --do's request on its input (step 10's code-health review: on the command line, exec's
+// 2 MiB cap made E2BIG of a big Restore or paste): written and read back, its fields whole (a newline
+// in a name too), and anything not a whole request refused.
+static void test_far_request(void)
+{
+    static char buf[256];
+    static char *argv[8];
+    const char *args[] = { "rename", "/far/d", "a\nb", "", NULL };
+    isize n = far_request_put(buf, sizeof buf, args);
+    CHECK(n > 0 && memcmp(buf, "do 4\n6\nrename6\n/far/d3\na\nb0\n", (size_t)n) == 0);
+    CHECK(far_request_parse(&ta, (Str){ buf, n }, argv, COUNT(argv)) == 4 && strcmp(argv[2], "a\nb") == 0 && argv[3][0] == 0 && !argv[4]);
+    CHECK(far_request_put(buf, 10, args) == -1);   // (doesn't fit)
+    for (isize cut = 0; cut < n; cut++) CHECK(far_request_parse(&ta, (Str){ buf, cut }, argv, COUNT(argv)) == -1);
+    CHECK(far_request_parse(&ta, (Str){ buf, n }, argv, 4) == -1);   // (more fields than argv holds, with its NULL)
+    CHECK(far_request_parse(&ta, S("do 1\n3\na\0b"), argv, COUNT(argv)) == -1);   // (a NUL: no path holds one)
+    CHECK(far_request_parse(&ta, S("do 0\n"), argv, COUNT(argv)) == -1 && far_request_parse(&ta, S("ok 1\n1\nx"), argv, COUNT(argv)) == -1);
+    CHECK(far_request_parse(&ta, S("do 1\n1\nxy"), argv, COUNT(argv)) == -1);   // (bytes past its end)
+    // Served from a pipe, as ofx-list reads it: a mkdir there.
+    mkdirs(at("freq"));
+    const char *mk[] = { "mkdir", at("freq"), "N", NULL };
+    char req[PATH_MAX + 64];
+    n = far_request_put(req, sizeof req, mk);
+    int p[2];
+    CHECK(n > 0 && pipe(p) == 0 && write(p[1], req, (size_t)n) == n);
+    close(p[1]);
+    static char *mem;
+    static size_t len;
+    FILE *f = open_memstream(&mem, &len);
+    CHECK(f && far_do_serve_in(f, p[0]) == 0);
+    fclose(f), close(p[0]);
+    CHECK(far_reply_parse((Str){ mem, (isize)len }, &fd_r) && fd_r.ok && fd_r.n == 1 && str_eq(fd_r.f[0], S("N")));
+    CHECK(access(at("freq/N"), F_OK) == 0);
+    // A request cut short: refused, nothing done.
+    CHECK(pipe(p) == 0 && write(p[1], req, (size_t)n - 2) == n - 2);
+    close(p[1]);
+    free(mem), mem = NULL;
+    f = open_memstream(&mem, &len);
+    CHECK(f && far_do_serve_in(f, p[0]) == 2);
+    fclose(f), close(p[0]);
+    CHECK(far_reply_parse((Str){ mem, (isize)len }, &fd_r) && !fd_r.ok && access(at("freq/N 2"), F_OK) != 0);
+    free(mem);
+}

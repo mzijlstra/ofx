@@ -50,7 +50,8 @@ int main(int argc, char **argv)
 {
     ops_guard(getenv("OFX_GUI_ROOT"));   // (a test's: --do writes only inside its folder, as ofx; the cleanup's step A)
     if (getenv("OFX_TEST_CROSS")) job_test_cross = true;   // (a test's moves as across drives, as ofx's: an undo's job)
-    if (argc >= 2 && strcmp(argv[1], "--do") == 0) return far_do_serve(stdout, argc - 2, argv + 2);
+    if (argc == 2 && strcmp(argv[1], "--do") == 0) return far_do_serve_in(stdout, 0);   // (ofx's: the request on its input)
+    if (argc > 2 && strcmp(argv[1], "--do") == 0) return far_do_serve(stdout, argc - 2, argv + 2);
     if ((argc == 3 || (argc == 4 && strcmp(argv[3], "--git") == 0)) && strcmp(argv[1], "--watch") == 0) {
         char top[PATH_MAX], gitdir[PATH_MAX];   // (--git: the repository's git folder too, step 10 B2)
         bool git = argc == 4 && git_top(argv[2], top, sizeof top);

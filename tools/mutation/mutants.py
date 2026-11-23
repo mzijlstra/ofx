@@ -3239,4 +3239,14 @@ MUTANTS += [
     ('fs/farcache.c', '        if (!want && e->asked) e->text = NULL, e->len = 0, e->again = false;', ''),
     ('fs/farcache.c', '        if (want || e->asked) i++;', '        if (want) i++;'),
     ('fs/farcache.c', '        e->gone = !want;', '        e->gone = false;'),
+    # fs/fardo.c: --do's request on its input (step 10's code-health review)
+    ('fs/fardo.c', '    if (n > FAR_REQ_FIELDS) return -1;', ''),
+    ('fs/fardo.c', '        if (at + (isize)k > cap) return -1;', ''),
+    ('fs/fardo.c', '    return at <= cap ? at : -1;', '    return at;'),
+    ('fs/fardo.c', '|| line.len < 4 || memcmp(line.p, "do ", 3) != 0) return -1;', '|| line.len < 4) return -1;'),
+    ('fs/fardo.c', 'max - 1, &n) || n < 1) return -1;', 'max, &n) || n < 1) return -1;'),
+    ('fs/fardo.c', 'max - 1, &n) || n < 1) return -1;', 'max - 1, &n)) return -1;'),
+    ('fs/fardo.c', ' || memchr(b.p + at, 0, (size_t)v)) return -1;', ') return -1;'),
+    ('fs/fardo.c', '    return at == b.len ? (int)n : -1;', '    return (int)n;'),
+    ('fs/fardo.c', '    int argc = n < (isize)sizeof req ? far_request_parse(', '    int argc = 1 ? far_request_parse('),
 ]

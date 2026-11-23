@@ -1425,5 +1425,8 @@ MUTANTS += [
 # step 10 D review: Restore of more than ofx takes at once
 MUTANTS += [
     ('gui/actions.c', '    case UA_RESTORE: if (!too_many_marked()) trash_restore_targets(); break;', '    case UA_RESTORE: trash_restore_targets(); break;', 'f16'),
-    ('gui/actions.c', ' || rs.nfar == FAR_RESTORE_MAX) {', ') {', 'f16'),
+    # (dropped, step 10's code-health review: Restore's 512 cap went with the command line; rs.nfar can't pass CLIP_PATHS_MAX, too_many_marked refuses first)
+    # --do's request written on its child's input by the wait thread (step 10's code-health review)
+    ('gui/far.c', '    close(fdo.c.in);\n    fdo.ended = child_read(', '    fdo.ended = child_read(', 'f16'),
+    ('gui/far.c', '        if (k > 0) at += k;\n        else if (k < 0 && errno == EAGAIN)', '        if (k > 0) break;\n        else if (k < 0 && errno == EAGAIN)', 'f16'),
 ]

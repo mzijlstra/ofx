@@ -352,10 +352,10 @@ static struct {
     Err   first;
     char  name[NAME_MAX + 1], far_name[NAME_MAX + 1];
 } rs;
-// A far Restore's items an action: four paths each on its child's command line, which exec caps
-// (2 MiB here; 4,096 items of ~150-byte paths failed with E2BIG: step 10 D review).
-enum { FAR_RESTORE_MAX = 512 };
-static const char *rs_args[4 * FAR_RESTORE_MAX + 2];   // (into the listing's items: the child has them by its start)
+// A far Restore's items: four paths each, in its child's request (on its input: on its command line
+// exec capped them, E2BIG past ~512 items, step 10 D review); as many as an action takes
+// (too_many_marked).
+static const char *rs_args[4 * CLIP_PATHS_MAX + 2];   // (into the listing's items: the request is made by its start)
 
 // The far restore answered (far_do_start's then): one field an item, empty when it was restored.
 static void restore_far_then(bool ok, const FarReply *r, const Err *err, const void *ctx)
@@ -387,7 +387,7 @@ static void trash_restore_targets(void)
         Err err;
         if (jobs_refuse(e->trash->from)) continue;
         if (e->trash->top[0] && far_dir(e->trash->file)) {
-            if ((far_top && strcmp(far_top, e->trash->top) != 0) || rs.nfar == FAR_RESTORE_MAX) {
+            if ((far_top && strcmp(far_top, e->trash->top) != 0) || rs.nfar == CLIP_PATHS_MAX) {
                 left++;   // (counted in n: said as not restored)
                 continue;
             }
@@ -400,7 +400,7 @@ static void trash_restore_targets(void)
         else if (!rs.first.msg[0]) rs.first = err;
     }
     rs_args[k] = NULL;
-    if (left && !rs.first.msg[0]) err_set(&rs.first, "%td left (another drive's, or more than %d of a far drive's at once): Restore again", left, FAR_RESTORE_MAX);
+    if (left && !rs.first.msg[0]) err_set(&rs.first, "%td left (another drive's): Restore again", left);
     if (rs.n == 0) return;
     Err err;
     if (rs.nfar && far_do_start(app.exe, far_top, rs_args, 0, "Restoring", restore_far_then, NULL, 0, &err)) return;   // (said once it answers)
@@ -863,18 +863,16 @@ static bool undo_far(void)
     return false;
 }
 
-enum { UNDO_FAR_MAX = 256 };   // (each item three arguments to ofx-list: FAR_DO_ARGS)
-
 // The undo by ofx-list --do undo: true with *job when it is a move across drives, checked there,
 // for a job to undo; false with the reason (the undo used up).
 // An undo on a far drive (F16 step 3b): all of it by one ofx-list --do, started (plan.md step 10),
 // its items kept for its end (a move across drives comes back as a job). The undo is used up at
 // once, as it is either way.
-static u8    undo_far_mem[KiB(256)];
+static u8    undo_far_mem[sizeof undo_mem];   // (the undo record's paths, copied: they always fit)
 static Arena undo_fara;
 static struct {
     isize    n;
-    char    *from[UNDO_FAR_MAX], *to[UNDO_FAR_MAX];
+    char    *from[UNDO_ITEMS_MAX], *to[UNDO_ITEMS_MAX];
     char     what[64], back[NAME_MAX + 1], cwd[PATH_MAX];
 } uf;
 
@@ -906,10 +904,9 @@ static void undo_far_then(bool ok, const FarReply *r, const Err *err, const void
 // The undo started on its far drive: false, said, when it can't be.
 static bool undo_by_far(const char *what, const char *back)
 {
-    static const char *args[3 + 3 * UNDO_FAR_MAX];
+    static const char *args[3 + 3 * UNDO_ITEMS_MAX];   // (in its request, on the child's input: no cap of exec's, as on its command line, step 10's code-health review)
     char kind[8];
     Err err;
-    if (undo.n > UNDO_FAR_MAX) return set_status(true, "%td items on a %s is more than ofx undoes at once", undo.n, far_kind(undo.it[0].to ? undo.it[0].to : undo.it[0].from)), false;
     if (!undo_fara.base) arena_init(&undo_fara, "far undo", undo_far_mem, sizeof undo_far_mem);
     arena_reset(&undo_fara);
     snprintf(kind, sizeof kind, "%d", (int)undo.kind);

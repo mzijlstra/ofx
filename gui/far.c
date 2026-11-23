@@ -413,7 +413,8 @@ static bool far_start(const char *exe, const char *dir, bool hidden, Err *err)
 
 // ---- an action on a far drive (F16 step 3b: ofx-list --do, fs/fardo.c) --------------------------
 
-enum { FAR_DO_ARGS = 3 * CLIP_PATHS_MAX + 8 };   // (a paste's frees, a triple an item, fit)
+static char far_do_req[FAR_REQ_MAX];   // the action's request (fs/fardo.c), written to its child's input by far_do_wait
+static isize far_do_req_len;
 
 static u8 far_do_mem[MiB(1)];   // the last action's answer (its fields point into it)
 
@@ -459,7 +460,8 @@ static bool far_no_trash(const char *path)
 }
 
 // ofx-list --do started for an action on the far drive under dir (said by its name), args from the
-// action's name on (NULL ended), into *c. Not tried at all while a child of the same share is held
+// action's name on (NULL ended) put in its request (far_do_req: its input, written by far_do_wait,
+// never by the window), into *c. Not tried at all while a child of the same share is held
 // (far_stuck), nor past a batch's deadline `until`; false with the reason then.
 static bool far_do_spawn(const char *exe, const char *dir, const char *const *args, i64 until, Child *c, Err *err)
 {
@@ -470,16 +472,12 @@ static bool far_do_spawn(const char *exe, const char *dir, const char *const *ar
     if (until && now_ms() >= until) return err_set(err, "%.*s is slow: the rest weren't tried", STR_ARG(name)), err->kind = ERR_FAR_QUIET, false;
     char prog[PATH_MAX];
     if (!far_prog(exe, name, prog, sizeof prog, err)) return false;
-    static char *argv[FAR_DO_ARGS + 3];
-    argv[0] = prog, argv[1] = "--do";
-    int n = 2;
-    for (const char *const *a = args; *a; a++) {
-        if (n == FAR_DO_ARGS + 2) return err_set(err, "far_do: too many arguments"), false;
-        argv[n++] = (char *)*a;
-    }
-    argv[n] = NULL;
+    if ((far_do_req_len = far_request_put(far_do_req, sizeof far_do_req, args)) < 0) return err_set(err, "too much for one action on %.*s", STR_ARG(name)), false;
+    char *argv[] = { prog, "--do", NULL };
     far.dos++;
-    return child_start(argv, false, false, c, err);
+    if (!child_start(argv, true, false, c, err)) return false;
+    fcntl(c->in, F_SETFL, O_NONBLOCK);   // (its request written by the thread until its deadline, never blocking)
+    return true;
 }
 
 // ---- an action on a far drive, not waited for (plan.md step 10, part A; Michael, 2026-11-10) ------
@@ -514,9 +512,18 @@ static struct {
     atomic_bool ready;
 } fdo;
 
+// The request written to the child's input, by the deadline, then its answer read (this thread's,
+// so a drive that holds the child before it reads holds neither the window nor its quit).
 static void *far_do_wait(void *arg)
 {
     (void)arg;
+    for (isize at = 0; at < far_do_req_len && now_ms() < fdo.until;) {
+        ssize_t k = write(fdo.c.in, far_do_req + at, (size_t)(far_do_req_len - at));
+        if (k > 0) at += k;
+        else if (k < 0 && errno == EAGAIN) poll(&(struct pollfd){ .fd = fdo.c.in, .events = POLLOUT }, 1, 100);
+        else if (k < 0 && errno != EINTR) break;   // (EPIPE: it ended; its answer says why)
+    }
+    close(fdo.c.in);
     fdo.ended = child_read(&fdo.c, (char *)far_do_mem, sizeof far_do_mem, &fdo.len, fdo.until);
     atomic_store(&fdo.ready, true), wake_main();
     return NULL;

@@ -5,6 +5,10 @@
 // (gui/far.c, far_do), and goes on without it after that. Every write goes through ops_allowed, as
 // in ofx (the guard's root comes with the environment).
 //
+// The request, on its input (step 10's code-health review: on the command line, exec's 2 MiB cap
+// made E2BIG of a big Restore or paste): "do <n>\n", then the action's name and its arguments as n
+// fields, each "<length>\n<bytes>" as the answer's. (Its arguments after --do still work, for a
+// person's or a test's run.)
 // The answer, on stdout: "ok <n>\n" or "no <n>\n", then n fields, each "<length>\n<bytes>" (a path
 // may hold a newline). "no"'s first field is the reason.
 //
@@ -86,6 +90,47 @@ static bool far_reply_parse(Str b, FarReply *r)
         at += v;
     }
     return at == b.len;
+}
+
+enum {
+    FAR_REQ_FIELDS = 4 * 4096 + 8,   // (Restore's four paths an item, CLIP_PATHS_MAX of them, and its name)
+    FAR_REQ_MAX = MiB(32),           // its bytes: 4,096 items of four 2 KiB paths (touched only as used)
+};
+
+// args (NULL ended: the action's name, then its arguments) written as a request into buf: its
+// length, or -1 when it doesn't fit (or has more than FAR_REQ_FIELDS fields).
+static isize far_request_put(char *buf, isize cap, const char *const *args)
+{
+    int n = 0;
+    while (args[n]) n++;
+    if (n > FAR_REQ_FIELDS) return -1;
+    isize at = snprintf(buf, (size_t)cap, "do %d\n", n);
+    for (int i = 0; i < n && at < cap; i++) {
+        size_t k = strlen(args[i]);
+        at += snprintf(buf + at, (size_t)(cap - at), "%zu\n", k);
+        if (at + (isize)k > cap) return -1;
+        memcpy(buf + at, args[i], k), at += (isize)k;
+    }
+    return at <= cap ? at : -1;
+}
+
+// b read as a request into argv (at most max, NULL ended after them; each field a C string in a):
+// how many, or -1 when it isn't a whole one (or a field holds a NUL, which no path does).
+static int far_request_parse(Arena *a, Str b, char **argv, int max)
+{
+    isize at = 0;
+    Str line;
+    i64 n, v;
+    if (!next_line(b, &at, &line) || line.len < 4 || memcmp(line.p, "do ", 3) != 0) return -1;
+    if (!far_len((Str){ line.p + 3, line.len - 3 }, max - 1, &n) || n < 1) return -1;
+    for (int i = 0; i < n; i++) {
+        if (!next_line(b, &at, &line) || !far_len(line, b.len - at, &v) || memchr(b.p + at, 0, (size_t)v)) return -1;
+        if (!(argv[i] = arena_try_push(a, v + 1, 1))) return -1;
+        memcpy(argv[i], b.p + at, (size_t)v), argv[i][v] = 0;
+        at += v;
+    }
+    argv[n] = NULL;
+    return at == b.len ? (int)n : -1;
 }
 
 // The bytes of a struct as a field.
@@ -207,4 +252,24 @@ static int far_do_serve(FILE *out, int argc, char **argv)
     }
 #undef ARGS
     return 0;
+}
+
+// One action, its request read from fd to its end (the window writes it, then closes it).
+static int far_do_serve_in(FILE *out, int fd)
+{
+    static char req[FAR_REQ_MAX];
+    static u8 mem[FAR_REQ_MAX + (FAR_REQ_FIELDS + 1) * 16];   // (the fields as C strings; touched only as used)
+    static char *argv[FAR_REQ_FIELDS + 1];
+    isize n = 0;
+    for (ssize_t k = 1; k > 0 && n < (isize)sizeof req;) {
+        k = read(fd, req + n, sizeof req - (size_t)n);
+        if (k < 0 && errno == EINTR) k = 1;
+        else if (k > 0) n += k;
+        else if (k < 0) return far_reply_err(out, "ofx-list --do: its request couldn't be read"), 2;
+    }
+    Arena a;
+    arena_init(&a, "far request", mem, sizeof mem);
+    int argc = n < (isize)sizeof req ? far_request_parse(&a, (Str){ req, n }, argv, FAR_REQ_FIELDS + 1) : -1;
+    if (argc < 1) return far_reply_err(out, "ofx-list --do: not a whole request"), 2;
+    return far_do_serve(out, argc, argv);
 }

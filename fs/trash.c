@@ -462,7 +462,24 @@ static bool trash_empty_items(Arena *a, const TrashDirs *d, TrashDoomed *out, is
 //   D <after_ok> <len>\n<path>
 // then `N <items in its files/>` (or `M <items>`: more than Empty Trash takes at once) and `L`.
 
-enum { TRASH_FAR_DOOMED = 8 * 512 };   // (gui/actions.c's EMPTY_MAX: 8 x CLIP_PATHS_MAX)
+// The items in d's files/ folders, each a trash's (what Empty Trash shows it deletes: orphans too).
+static isize trash_files_count(const TrashDirs *d)
+{
+    isize n = 0;
+    for (int k = 0; k < d->n; k++) {
+        char f[PATH_MAX + 8];
+        if (snprintf(f, sizeof f, "%s/files", d->dir[k]) >= (int)sizeof f) continue;
+        DIR *dir = opendir(f);
+        for (struct dirent *e; dir && (e = readdir(dir));) n += strcmp(e->d_name, ".") != 0 && strcmp(e->d_name, "..") != 0;
+        if (dir) closedir(dir);
+    }
+    return n;
+}
+
+// Empty Trash's paths a run there, the rest the next run's: fewer than ofx's own EMPTY_MAX (8 x
+// CLIP_PATHS_MAX), so the answer stays in the window's 16 MiB (step 10's code-health review: the
+// comment said they were equal).
+enum { TRASH_FAR_DOOMED = 8 * 512 };
 
 static int trash_far_serve(FILE *o, Arena *a, const char *mount)
 {
@@ -487,14 +504,7 @@ static int trash_far_serve(FILE *o, Arena *a, const char *mount)
     isize n;
     bool all = trash_empty_items(a, &d, doomed, TRASH_FAR_DOOMED, &n);
     for (isize i = 0; i < n; i++) fprintf(o, "D %d %zu\n%s", doomed[i].after_ok, strlen(doomed[i].path), doomed[i].path);
-    isize files = 0;
-    for (int k = 0; k < d.n; k++) {
-        char f[PATH_MAX + 8];
-        snprintf(f, sizeof f, "%s/files", d.dir[k]);
-        DIR *dir = opendir(f);
-        for (struct dirent *e; dir && (e = readdir(dir));) files += strcmp(e->d_name, ".") != 0 && strcmp(e->d_name, "..") != 0;
-        if (dir) closedir(dir);
-    }
+    isize files = trash_files_count(&d);
     fprintf(o, "%c %td\nL\n", all ? 'N' : 'M', files);
     return fflush(o) == 0 ? 0 : 1;
 }
