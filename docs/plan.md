@@ -1484,6 +1484,16 @@ blocks each of these for up to gvfs's 90 s. On a thread it also holds ofx's exit
       count, exec's limit bytes (near-PATH_MAX paths still fail, cleanly); a far paste's
       `--do kinds`/`frees` (up to 3 x 4,096 arguments, since F16 step 3b) can hit the same E2BIG;
       a byte budget would cover both. "N left" shows only when no local item failed first.
+    - **The milestone's code-health review and cleanup (2026-11-23):** four read-only reviewers,
+      findings https://claude.ai/artifact/BRXp6nXPEStLWN7Bh2KFp9; Michael picked all of A to G,
+      E before the install, and Eject by the far rule (`/mnt/sd` ejects, locking its crypt device;
+      an internal disk under /media only unmounts). Commits 0e1dbf1..298fdac; one reviewer-2 round
+      for all seven (proposed to Michael, no objection), SHIP on each, its one nit on E fixed (298fdac). E removed the
+      later looks above: --do takes its request on its input, so Restore, undo and a paste have no
+      exec cap. Left for later: one record framing for all far protocols, --trash's D lines for
+      orphans only, a fixed-key table and a per-panel table in ui/ (at the next panel), the
+      pointer chain's !prompt guards. Not tried live: Eject on the real card (polkit will ask; busy
+      while sessions run from it). Next: Michael's merge, push and install.
 11. **A look at the other Omarchy file browsers** (Michael, 2026-11-11): DHH's folio
     (github.com/omacom/folio, started 2026-11-10) and flea (github.com/thisisgm/flea). Read each
     (its README, its code, a build if it builds without touching the desktop) and write a short
