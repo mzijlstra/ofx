@@ -26,6 +26,7 @@ static struct {
     int             n;
     isize           pool_used;
     const char     *exe;
+    int             child_ms;     // FTR_CHILD_MS; a test's own with OFX_TEST_FAR_TRASH_MS (f16u: 4,100 items under ASan and load)
     atomic_bool     ready;        // an answer changed a drive's trash
     atomic_int      runs, stops;  // children started; stopped unanswered
 } ftrash = { .mu = PTHREAD_MUTEX_INITIALIZER, .cv = PTHREAD_COND_INITIALIZER };
@@ -78,7 +79,7 @@ static void *ftr_loop(void *arg)
         pthread_mutex_unlock(&ftrash.mu);
         const char *args[] = { "--trash", mount, NULL };
         isize len;
-        FarChildEnd end = far_child_run(ftrash.exe, mount, args, ftr_buf, sizeof ftr_buf, &len, FTR_CHILD_MS, 0, ftr_stop, NULL, false, &ftrash.runs, &ftrash.stops);
+        FarChildEnd end = far_child_run(ftrash.exe, mount, args, ftr_buf, sizeof ftr_buf, &len, ftrash.child_ms, 0, ftr_stop, NULL, false, &ftrash.runs, &ftrash.stops);
         pthread_mutex_lock(&ftrash.mu);
         e = ftr_find(mount);   // (still there: entries only go in the main thread's ftr_ask, under the lock)
         if (!e) continue;
@@ -105,6 +106,7 @@ static void *ftr_loop(void *arg)
 static void ftr_start(const char *exe)
 {
     ftrash.exe = exe;
+    ftrash.child_ms = env_int("OFX_TEST_FAR_TRASH_MS", FTR_CHILD_MS, 100, 60000);
     ftrash.started = pthread_create(&ftrash.thread, NULL, ftr_loop, NULL) == 0;
 }
 

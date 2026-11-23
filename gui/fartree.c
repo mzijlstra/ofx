@@ -14,7 +14,7 @@ typedef struct {
     bool  asked;    // waits for the thread, or being read
     char *names;    // its subfolders as the child said them, each NUL-ended (in ft_pool); NULL: none yet
     isize len;
-    i64   at;       // when it was last asked (0: never)
+    i64   at;       // when it was last asked, then answered (0: never)
 } FtEntry;
 
 static struct {
@@ -71,7 +71,7 @@ static void *ft_loop(void *arg)
         pthread_mutex_lock(&ftree.mu);
         e = ft_find(dir, hidden);   // (still there: entries only go in the main thread's ft_names, under the lock)
         if (!e) continue;
-        e->asked = false;
+        e->asked = false, e->at = now_ms();   // (fresh from its answer, not its ask: a child slower than FT_FRESH_MS was asked again at once, by the rebuild its own answer woke; step 10's code-health review)
         // Late: its drive isn't answering, and each other folder queued there would only wait as
         // long again, one child each (a dying card's expanded tree: step 10's code-health review).
         // Left unasked; the tree asks again once far_stuck says the drive is back.

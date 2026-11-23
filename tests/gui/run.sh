@@ -528,7 +528,9 @@ ln -s ../../devices/pci0/usb2/2-1/block/sda/sda1 "$T/sys/class/block/sda1"
 tr="$T/media/card/.Trash-$(id -u)"; mkdir -p "$tr/files" "$tr/info"
 i=1; while [ "$i" -le 4100 ]; do : > "$tr/files/t$i"; printf '[Trash Info]\nPath=t%d\n' "$i" > "$tr/info/t$i.trashinfo"; i=$((i + 1)); done
 printf '1 0 0:1 / / rw - ext4 /dev/x rw\n2 1 8:1 / %s rw - vfat /dev/sda1 rw\n' "$T/media/card" > "$T/mountinfo"
-rs f16u OFX_TEST_MEDIA="$T/media" OFX_TEST_MOUNTINFO="$T/mountinfo" OFX_TEST_SYSBLOCK="$T/sys/class/block" -- "$T/media/card"
+# (its --trash answers 4,100 items: under ASan and the GUI mutants' load past FTR_CHILD_MS's 3 s;
+# step 10's code-health review)
+rs f16u OFX_TEST_MEDIA="$T/media" OFX_TEST_MOUNTINFO="$T/mountinfo" OFX_TEST_SYSBLOCK="$T/sys/class/block" OFX_TEST_FAR_TRASH_MS=20000 -- "$T/media/card"
 # f16z (plan.md step 10 B4b): a search started in a far folder, by ofx-list --search. tree/share (far
 # by the mount list): a.txt, sub/foo.md, sub/b.c, node_modules/foo.js.
 fresh f16z; mkdir -p "$T/tree/share/sub" "$T/tree/share/node_modules"; printf 'one\nfoo here\n' > "$T/tree/share/a.txt"
@@ -596,7 +598,10 @@ exit 0
 EOF
     chmod +x "$1"
 }
-fresh f16s; mkdir -p "$T/home" "$T/config/gtk-3.0"
+fresh f16s; mkdir -p "$T/home" "$T/config/gtk-3.0" "$T/state/omarchy/current/theme"
+# (its icon paths are Yaru-magenta's, whatever the machine's theme is: run-script takes a state folder
+# made here as it is; step 10's code-health review, after Michael's theme changed)
+printf 'accent = "#d33682"\n' > "$T/state/omarchy/current/theme/colors.toml"; echo Yaru-magenta > "$T/state/omarchy/current/theme/icons.theme"
 printf 'smb://nas NAS\n' > "$T/config/gtk-3.0/bookmarks"
 giofake_shares "$T/giofake"
 RS_HOME=$T/home

@@ -747,6 +747,9 @@ static void test_trash_dirs_owned(void)
 // Eject's pieces (F6.1): a command's output read whole, and what eject's says.
 static void test_eject(void)
 {
+    // The guard off: spawn_capture's runs are sh and stand-ins, which it would refuse (it runs only a
+    // program inside its root); nothing here writes through fs/.
+    ops_guard(NULL);
     char out[64];
     Err err;
     bool late;
