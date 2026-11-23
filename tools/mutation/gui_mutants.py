@@ -1054,10 +1054,13 @@ MUTANTS = [
     # on a far folder (the same cache answers access). Kept by principle, each one line.)
     ('gui/far.c', 'sizeof far_do_mem, &fdo.len, fdo.until);', 'sizeof far_do_mem, &fdo.len, now_ms() + 600000);', 'f16'),   # (retargeted, step 10 A)
     ('gui/far.c', '    if (!fdo.ended) {   // (no answer in time', '    if (0) {   // (no answer in time', 'f16'),   # (retargeted, step 10 A)
-    ('gui/far.c', '        far_hold_as(fdo.c.pidfd, fdo.dir, true);\n        pthread_mutex_unlock(&far.mu);', '        close(fdo.c.pidfd);\n        pthread_mutex_unlock(&far.mu);', 'net'),   # (retargeted, step 10 B1 review)
+    ('gui/far.c', '        far_hold_locked(fdo.c.pidfd, fdo.dir, true);', '        close(fdo.c.pidfd);', 'net'),   # (retargeted, step 10's code-health review)   # (retargeted, step 10 B1 review)
     ('gui/far.c', '    far.dos++;\n', '', 'f16'),
     ('gui/far.c', '        else if (!r.ok) err_set(&err, "%.*s", STR_ARG(r.f[0]));\n', '', 'f16'),   # (retargeted, step 10 A)
-    ('gui/actions.c', '    return strstr(err->msg, " isn\'t answering: ") != NULL || strstr(err->msg, " is slow: ") != NULL;', '    return false;', 'f16'),
+    ('gui/actions.c', '    return err->kind == ERR_FAR_QUIET;', '    return false;', 'f16'),   # (retargeted, step 10's code-health review: by its kind)
+    ('gui/far.c', ' STR_ARG(far_who(fdo.dir))), err.kind = ERR_FAR_QUIET;', ' STR_ARG(far_who(fdo.dir)));', 'f16'),
+    ('gui/far.c', '    if (far_stuck(dir)) return err_set(err, "%.*s isn\'t answering: not tried", STR_ARG(name)), err->kind = ERR_FAR_QUIET, false;', '    if (far_stuck(dir)) return err_set(err, "%.*s isn\'t answering: not tried", STR_ARG(name)), false;', 'net'),
+    ('gui/far.c', ' the rest weren\'t tried", STR_ARG(name)), err->kind = ERR_FAR_QUIET, false;', ' the rest weren\'t tried", STR_ARG(name)), false;', 'f16'),
     ('gui/actions.c', '        if (far_dir(pf.path[i])) pf_args[k++] = pf.path[i]', '        if (0) pf_args[k++] = pf.path[i]', 'f16'),   # (retargeted, step 10 A)
     ('gui/actions.c', '    const char *p = fb.path[i];\n    if (!far_dir(p)) {', '    const char *p = fb.path[i];\n    if (1) {', 'f16'),   # (retargeted, step 10 A)
     ('gui/actions.c', '        if (far_silent(err)) fb.first = *err, far_slow_said(&fb.first, fb.ok, fb.path[fb.i]), fb.stopped = true;', '        if (far_silent(err)) fb.first = *err, far_slow_said(&fb.first, fb.ok, fb.path[fb.i]);', 'f16'),   # (retargeted, step 10 A)
@@ -1067,8 +1070,8 @@ MUTANTS = [
     ('gui/actions.c', '    if (!far_dir(in)) return op_symlink(', '    if (1) return op_symlink(', 'f16'),   # (retargeted, step D)
     # (dropped, step 10 A: step 10 A: Make Link and trash share fb_item_end (its stop: #850))
     ('gui/actions.c', '    if (far_dir(in)) {   // (started, not waited for: its end in rename_far_then', '    if (0) {   // (started, not waited for: its end in rename_far_then', 'f16'),   # (retargeted, step 10 A)
-    ('gui/actions.c', '    if (far_dir(app.cwd)) {   // (started, not waited for: plan.md step 10)\n        if (!far_do_start(', '    if (0) {   // (started, not waited for: plan.md step 10)\n        if (!far_do_start(', 'f16'),   # (retargeted, step 10A review)
-    ('gui/actions.c', '    if (strcmp(app.cwd, nmk.in) == 0 && app.ui.view == UI_VIEW_FOLDER) ui_mark_clear(&app.ui), go_to(', '    if (0) ui_mark_clear(&app.ui), go_to(', 'f16'),   # (retargeted, step 10 A)
+    ('gui/actions.c', '    if (far_dir(app.cwd)) {   // (started, not waited for: plan.md step 10)\n        static NewAsk a;', '    if (0) {   // (started, not waited for: plan.md step 10)\n        static NewAsk a;', 'f16'),   # (retargeted, step 10's code-health review)
+    ('gui/actions.c', '    if (strcmp(app.cwd, nmk->in) == 0 && app.ui.view == UI_VIEW_FOLDER) ui_mark_clear(&app.ui), go_to(', '    if (0) ui_mark_clear(&app.ui), go_to(', 'f16'),   # (retargeted)
     ('gui/actions.c', '        if ((undo.it[i].to && far_dir(undo.it[i].to)) || (undo.it[i].from && far_dir(undo.it[i].from))) return true;', '', 'f16'),
     ('gui/actions.c', '    if (undo_far()) {   // (started, not waited for: plan.md step 10)', '    if (0) {   // (started, not waited for: plan.md step 10)', 'f16'),   # (retargeted, step 10 A)
     ('gui/actions.c', '    if (ok && str_eq(r->f[0], S("job"))) {', '    if (0) {', 'f16'),   # (retargeted, step 10 A)
@@ -1083,18 +1086,17 @@ MUTANTS = [
     ('gui/folder.c', '    if (!(app.far_loading && strcmp(dir, app.cwd) == 0) || (how.reload ? app.far_then == FAR_THEN_SHOW : how.then != FAR_THEN_SHOW)) app.far_then = how.then;', '    app.far_then = how.then;', 'f16'),   # (retargeted, step D review)
     # (step 3 review: one deadline a batch, the share not asked while a child of it is held, gvfs's
     # no trash, a paste's looks in two children)
-    ('gui/far.c', '    if (far_stuck(dir)) return err_set(err, "%.*s isn\'t answering: not tried", STR_ARG(name)), false;', '', 'net'),
+    ('gui/far.c', '    if (far_stuck(dir)) return err_set(err, "%.*s isn\'t answering: not tried", STR_ARG(name)), err->kind = ERR_FAR_QUIET, false;', '', 'net'),   # (retargeted)
     ('gui/far.c', '        if (now - far.killed[i].at >= FAR_STUCK_MS) snprintf(dirs[nd++], PATH_MAX, "%s", far.killed[i].dir);', '', 'net'),   # (retargeted, step 10 B1 review; step 10's code-health review)
     ('gui/far.c', '    fdo.until = until ? until : now_ms() + far_do_ms();', '    fdo.until = now_ms() + far_do_ms();', 'f16'),   # (retargeted, step 10 A)
-    ('gui/actions.c', '    if (done > 0) err_set(why, "%.*s is slow: the rest weren\'t tried", STR_ARG(far_who(path)));', '', 'f16'),
+    ('gui/actions.c', '    if (done > 0) err_set(why, "%.*s is slow: the rest weren\'t tried", STR_ARG(far_who(path))), why->kind = ERR_FAR_QUIET;', '', 'f16'),   # (retargeted)
     ('gui/actions.c', '    if (fdo.on && undo_far()) {\n        set_status(true, "Wait: still %s", fdo.doing);\n        return;\n    }', '', 'f16'),   # (step 10's code-health review: a refused far undo lost two)
-    ('gui/icons.c', 'app.here_local && !e->far, grid_px()', 'app.here_local, grid_px()', 'f16'),   # (step 10's code-health review: a link into a far drive's preview)
     # (Justified, step 3 confirm: far_do's "is slow" before spawning past a batch's deadline. The
     # deadline passes during a child's wait, which kills it, and the batch stops there; it is only
     # reached when it passed between two actions, where it saves a fork.)
     ('gui/actions.c', '    if (!*until) *until = now_ms() + far_do_ms();', '    *until = now_ms() + far_do_ms();', 'f16'),
     ('gui/actions.c', '        if (far_no_trash(paths[i])) {', '        if (0) {', 'net'),
-    ('gui/far.c', '    return far_path(path, real, sizeof real, &reaches) && reaches && far_drive(far_mounts(), real, drive, sizeof drive, &gvfs) && gvfs;', '    return false;', 'net'),
+    ('gui/far.c', '    return m && m->gvfs;', '    return false;', 'net'),   # (retargeted, step 10's code-health review)
     ('gui/actions.c', "        if (!pf.kind[i]) pf.kind[i] = f < r->n && r->f[f].len == 1 ? r->f[f].p[0] : '-', f++;", "        if (!pf.kind[i]) pf.kind[i] = 'o', f++;", 'f16'),   # (retargeted, step 10 A)
     ('gui/actions.c', '    for (isize w = 0; w < pf.nw && w < r->n; w++) snprintf(pf.names[pf.wait[w]]', '    for (isize w = 0; w < pf.nw && w < r->n; w++) snprintf(pf.names[w]', 'f16'),   # (retargeted, step 10 A)
     ('gui/folder.c', '    if (!(app.far_loading && strcmp(dir, app.cwd) == 0) || (how.reload ? app.far_then == FAR_THEN_SHOW : how.then != FAR_THEN_SHOW)) app.far_then = how.then;', '    if (!(app.far_loading && strcmp(dir, app.cwd) == 0) || (!how.reload && how.then != FAR_THEN_SHOW)) app.far_then = how.then;', 'f16'),   # (retargeted, step D review)
@@ -1288,14 +1290,12 @@ MUTANTS = [
     ('gui/far.c', "    fdo.on = false;   // (before `then`: it may start the next one, a batch's)\n", '', 'f16'),   # (step 10 A)
     ('gui/far.c', '    if (fdo.on) return err_set(err, "Wait: still %s", fdo.doing), false;\n', '', 'f16'),   # (step 10 A)
     # (dropped, step 10 A: step 10 A: equivalent unless a batch mixes local and far items while an action runs (far_do_start refuses each far item with the same words); no script can make that batch)
-    ('gui/panels.c', '    props.st.st_mode = (props.st.st_mode & ~(mode_t)07777) | props_chmod_perms;\n', '', 'f16'),   # (step 10 A)
+    ('gui/panels.c', '    props.st.st_mode = (props.st.st_mode & ~(mode_t)07777) | a->perms;\n', '', 'f16'),   # (retargeted)
     ('gui/actions.c', '    snprintf(from, sizeof from, "%.*s", STR_ARG(r->f[0])), snprintf(file, sizeof file, "%.*s", STR_ARG(r->f[1])), snprintf(info, sizeof info, "%.*s", STR_ARG(r->f[2]));\n    fb_undo(from, file, info);', '    snprintf(from, sizeof from, "%.*s", STR_ARG(r->f[0])), snprintf(file, sizeof file, "%.*s", STR_ARG(r->f[1])), snprintf(info, sizeof info, "%.*s", STR_ARG(r->f[2]));', 'f16'),   # (step 10 A)
     ('gui/openwith.c', "    ow_icons_again();   // (the rows' icons are by place: the order changes)\n    ow_type_apply();\n    return true;", "    ow_icons_again();   // (the rows' icons are by place: the order changes)\n    return true;", 'f73'),   # (step 10 A)
     ('gui/panels.c', '    snprintf(props.type, sizeof props.type, "%s", type);\n    props.type_by_name = false;', '    props.type_by_name = false;', 'f73'),   # (step 10 A)
-    ('gui/actions.c', '        rn_far = a;   // (only once it started', '        // (only once it started', 'f16'),   # (step 10A review)
-    ('gui/actions.c', '        else snprintf(nmk.in, sizeof nmk.in, "%s", app.cwd), nmk.kind = kind, nmk.gen = undo_gen;', '        snprintf(nmk.in, sizeof nmk.in, "%s", app.cwd), nmk.kind = kind, nmk.gen = undo_gen;', 'f16'),   # (step 10A review)
-    ('gui/panels.c', '        else props_far_opened = props_opened;   // (only once it started', '        props_far_opened = props_opened;   // (only once it started', 'f16'),   # (step 10A review)
-    ('gui/panels.c', '        else props_chmod_perms = perms, props_far_opened = props_opened, props_chmod_gen = undo_gen;', '        props_chmod_perms = perms, props_far_opened = props_opened, props_chmod_gen = undo_gen;', 'f16'),   # (step 10A review)
+    # (the four "written only once it started" mutants, one now: far_do_start copies an action's context only then; step 10's code-health review)
+    ('gui/far.c', '    if (fdo.on) return err_set(err, "Wait: still %s", fdo.doing), false;\n    if (n > sizeof fdo.ctx)', '    if (ctx && n <= sizeof fdo.ctx) memcpy(fdo.ctx, ctx, n);\n    if (fdo.on) return err_set(err, "Wait: still %s", fdo.doing), false;\n    if (n > sizeof fdo.ctx)', 'f16'),
     ('gui/actions.c', '    if (a->gen == undo_gen && path_put(was,', '    if (path_put(was,', 'f16'),   # (step 10A review)
     ('gui/main.c', '    app.far_relists++;\n    reload();', '    app.far_relists++;', 'f16'),   # (step 10 B1)
     ('gui/folder.c', '            if (!fw.on) app.far_relist_due = now_ms() + far_relist_gap(far_relist_ms(), now_ms() - app.far_since), timer_at(wake_due());', '            if (0) app.far_relist_due = now_ms() + far_relist_gap(far_relist_ms(), now_ms() - app.far_since), timer_at(wake_due());', 'f16'),   # (retargeted, step 10 B1 review)
@@ -1399,9 +1399,9 @@ MUTANTS += [
 MUTANTS += [
     ('gui/folder.c', '    tree.far_dirs = ft_names;', '    tree.far_dirs = NULL;', 'f16'),
     ('gui/main.c', '    if (atomic_exchange(&ftree.ready, false)) tree_refresh(false, app.ui.side.sel), dirty = true;', '    if (atomic_exchange(&ftree.ready, false)) dirty = true;', 'f16'),
-    ('gui/fartree.c', '    if (e && !e->asked && !stuck && ftree.started && (!e->at || now - e->at >= FT_FRESH_MS))', '    if (e && !e->asked && !stuck && ftree.started)', 'f16'),
+    ('gui/fartree.c', '    if (e && !e->asked && !stuck && (!e->at || now - e->at >= FT_FRESH_MS))', '    if (e && !e->asked && !stuck)', 'f16'),   # (retargeted, step 10's code-health review)
     ('gui/fartree.c', '            names[k++] = (Str){ p, i - from }, from = i + 1;', '            names[k++] = (Str){ p, i - from };', 'f16'),
-    ('gui/fartree.c', '        if (end != FCE_ANSWERED || (len == sizeof ft_buf)) continue;', '        if (len == sizeof ft_buf) continue;', 'f16'),
+    ('gui/fartree.c', '        bool answered = end == FCE_ANSWERED && len < (isize)sizeof ft_buf;', '        bool answered = len < (isize)sizeof ft_buf;', 'f16'),   # (retargeted)
 ]
 
 # plan.md step 10 D: a far drive's trash by ofx-list --trash (gui/fartrash.c), restored by its ofx-list
@@ -1412,7 +1412,7 @@ MUTANTS += [
     ('gui/actions.c', '    ftr_read(&emptya, false, NULL, doomed_all + n, EMPTY_MAX - n, &nf, &files, &more);', '    nf = 0, more = false, (void)files;', 'f16'),
     ('gui/actions.c', '        if (e->trash->top[0] && far_dir(e->trash->file)) {', '        if (0) {', 'f16'),
     ('gui/main.c', '        trash_state_as(false), dirty = true;\n        if (app.ui.view == UI_VIEW_TRASH) reload();', '        dirty = true;', 'f16'),
-    ('gui/fartrash.c', '        if (!e && ftrash.n < FTR_MAX) e = &ftrash.e[ftrash.n++], *e = (FtrEntry){ 0 }, snprintf(e->mount, sizeof e->mount, "%s", mounts[k]), go = true;', '        if (!e && ftrash.n < FTR_MAX) e = &ftrash.e[ftrash.n++], *e = (FtrEntry){ 0 }, snprintf(e->mount, sizeof e->mount, "%s", mounts[k]);', 'f16'),
+    ('gui/fartrash.c', '        if (!e && (e = fc_add(&ftrash.c, mounts[k], false, mounts[k]))) go = true;', '        if (!e) e = fc_add(&ftrash.c, mounts[k], false, mounts[k]);', 'f16'),   # (retargeted, step 10's code-health review: a new drive read at once)
     ('gui/actions.c', '        bool done = ok && i < r->n && r->f[i].len == 0;', '        bool done = ok;', 'f16'),
 ]
 

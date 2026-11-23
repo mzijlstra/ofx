@@ -97,7 +97,7 @@ static Str far_bytes(const void *p, size_t n)
 // One action, argv from the action's name on; its answer on out. 0, or 2 for a call ofx never makes.
 static int far_do_serve(FILE *out, int argc, char **argv)
 {
-    Err err = { "" };
+    Err err = { 0 };
     const char *op = argc > 0 ? argv[0] : "";
 #define ARGS(n)                                                   \
     if (argc != (n) + 1) {                                        \

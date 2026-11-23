@@ -293,9 +293,8 @@ static void search_status(char *buf, size_t cap)
     // there): not searched.
     const char *late = "";
     Str who = STR_EMPTY;
-    char drive[PATH_MAX];   // (who's text)
     if (app.search_s.late || app.search_s.held) {   // (the drive's name looked up only then: no lookup a frame on a local search)
-        who = far_who(far_drive_of(app.search_root, drive, sizeof drive) ? drive : app.search_root);
+        who = far_drive_who(app.search_root);
         late = arena_sprintf(&frame, ", stopped: %.*s isn't answering", STR_ARG(who));
     } else if (app.search_s.cut)
         late = ", searched in part: ofx-list's answer was cut short";

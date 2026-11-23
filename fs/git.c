@@ -489,7 +489,7 @@ static GitSwitch git_switch(const char *git, const char *top, const char *name, 
     if (binds.common[0] && !ops_allowed(binds.common, &err)) return snprintf(msg, cap, "%s", err.msg), GSW_REFUSED;
     j.ms = git_switch_ms;
     isize len = 0;
-    Err why = { "" };
+    Err why = { 0 };
     j.out = out, j.cap = sizeof out, j.len = &len, j.err = true, j.outlive = true, j.why = &why;
     BoxRun r = box_run(&j);
     if (r == BOX_GOING) return snprintf(msg, cap, "still switching after %g s; it carries on", git_switch_ms / 1000.0), GSW_GOING;

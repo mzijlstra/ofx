@@ -48,7 +48,7 @@ u32  utf8_next(const char *s, isize len, isize *i);
 
 // ---- errors ---------------------------------------------------------------------------------
 
-typedef struct { char msg[512]; } Err;
+typedef struct { char msg[512]; int kind; } Err;   // kind: what a caller tells apart (0 by err_set; gui/far.c ERR_FAR_QUIET)
 
 void err_set(Err *e, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
 

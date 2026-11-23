@@ -3223,4 +3223,20 @@ MUTANTS += [
 MUTANTS += [
     ('fs/fardo.c', '            snprintf(why[k], sizeof why[k], "%s", trash_restore_item(&t, &e) ? "" : e.msg[0] ? e.msg : "not restored");', '            snprintf(why[k], sizeof why[k], "%s", "");'),
     ('fs/fardo.c', '        for (int i = 1, k = 0; i + 3 < argc; i += 4, k++) {\n            TrashItem t', '        for (int i = 1, k = 0; i + 3 < argc; i += 8, k++) {\n            TrashItem t'),
+    # fs/farcache.c (step 10's code-health review: the far tree's and trash's one cache)
+    ('fs/farcache.c', '        if (!c->e[i].asked && (k < 0 || c->e[i].at < c->e[k].at)) k = i;', '        if (!c->e[i].asked && k < 0) k = i;'),
+    ('fs/farcache.c', '        if (!c->e[i].asked && (k < 0 || c->e[i].at < c->e[k].at)) k = i;', '        if (k < 0 || c->e[i].at < c->e[k].at) k = i;'),
+    ('fs/farcache.c', '        if (c->e[i].asked) return c->e[i].again = false, &c->e[i];', '        if (c->e[i].asked) return &c->e[i];'),
+    ('fs/farcache.c', '    e->asked = e->again, e->again = false, e->at = now;', '    e->asked = false, e->again = false, e->at = now;'),
+    ('fs/farcache.c', '    e->asked = e->again, e->again = false, e->at = now;', '    e->asked = e->again, e->again = false;'),
+    ('fs/farcache.c', '&c->e[i] != e && c->e[i].asked && strcmp(c->e[i].drive, e->drive) == 0)', '&c->e[i] != e && c->e[i].asked)'),
+    ('fs/farcache.c', '    for (int i = 0; late && i < c->n; i++)', '    for (int i = 0; 0 && i < c->n; i++)'),
+    ('fs/farcache.c', '    if (e->gone && !e->asked) return fc_drop(c, e), false;', ''),
+    ('fs/farcache.c', '(e->text && e->len == len && memcmp(e->text, text, (size_t)len) == 0)) return false;', '0) return false;'),
+    ('fs/farcache.c', '    if (c->used + len > c->cap) fc_pack(c);\n', ''),
+    ('fs/farcache.c', '    if (c->used + len > c->cap) return true;', ''),
+    ('fs/farcache.c', '    c->used = used;\n', ''),
+    ('fs/farcache.c', '        if (!want && e->asked) e->text = NULL, e->len = 0, e->again = false;', ''),
+    ('fs/farcache.c', '        if (want || e->asked) i++;', '        if (want) i++;'),
+    ('fs/farcache.c', '        e->gone = !want;', '        e->gone = false;'),
 ]

@@ -26,19 +26,6 @@ static struct {
     atomic_int      far_runs, far_stops;   // ofx-list --df children started, and stopped unanswered
 } space = { .mu = PTHREAD_MUTEX_INITIALIZER, .cv = PTHREAD_COND_INITIALIZER };
 
-// A far drive's space waits for its ofx-list --df this long (and FAR_CHILD_SLACK_MS more for its
-// start), then the drive is taken as not answering; a statvfs there answers at once or not at all.
-enum { SPACE_FAR_MS = 1000 };
-
-static FarChildStop space_far_stop(const void *arg, char *buf, isize *len)
-{
-    (void)arg, (void)buf, (void)len;
-    pthread_mutex_lock(&space.mu);
-    bool quit = space.quit;
-    pthread_mutex_unlock(&space.mu);
-    return quit ? FC_QUIT : FC_GO;
-}
-
 // A far drive's size and free space, by ofx-list --df (plan.md step 10 D: the drive is never looked
 // at here; a statvfs on a dying card would hold this thread, and with it ofx's quit). Both 0 when it
 // didn't answer; false when it was late (its drive isn't answering).
@@ -49,7 +36,7 @@ static bool space_far(const char *path, i64 *size, i64 *avail)
     isize len;
     long long sz = 0, av = 0;
     *size = *avail = 0;
-    FarChildEnd end = far_child_run(space.exe, path, args, buf, sizeof buf - 1, &len, SPACE_FAR_MS, 0, space_far_stop, NULL, false, &space.far_runs, &space.far_stops);
+    FarChildEnd end = far_child_run(space.exe, path, args, buf, sizeof buf - 1, &len, FAR_DF_MS, 0, far_quit_stop, &(FarQuit){ &space.mu, &space.quit }, false, &space.far_runs, &space.far_stops);
     if (end != FCE_ANSWERED) return end != FCE_LATE;
     buf[len] = 0;
     if (sscanf(buf, "%lld %lld", &sz, &av) == 2 && sz >= 0 && av >= 0) *size = sz, *avail = av;

@@ -256,13 +256,11 @@ static void props_set_owner(void)
     app.ui.prop_can = app.ui.view != UI_VIEW_TRASH && !props.broken && props.st.st_uid == geteuid();
 }
 
-static u32 props_far_opened;   // the opening a far read was started for
-
 // The one entry's details as ofx-list read them on a far drive (F16 step 3b; far_do_start's then,
 // plan.md step 10): into the panel when it is still that opening's.
-static void props_far_then(bool ok, const FarReply *r, const Err *err)
+static void props_far_then(bool ok, const FarReply *r, const Err *err, const void *ctx)
 {
-    if (props_far_opened != props_opened || app.ui.panel != UI_PANEL_PROPS) return;
+    if (*(const u32 *)ctx != props_opened || app.ui.panel != UI_PANEL_PROPS) return;   // (ctx: the opening it was started for)
     if (!ok) { set_status(true, "%s", err->msg); return; }
     if (r->n != 4 || r->f[0].len != (isize)sizeof props.st || (r->f[1].len && r->f[1].len != (isize)sizeof props.st)) return;
     props.have = true;
@@ -288,8 +286,8 @@ static void props_read(void)
         char doing[NAME_MAX + 32];
         snprintf(doing, sizeof doing, "Reading %s", props.name);
         props.have = false, app.ui.prop_can = false;
-        if (!far_do_start(app.exe, path, (const char *const[]){ "stat", path, NULL }, 0, doing, props_far_then, &err)) set_status(true, "%s", err.msg);
-        else props_far_opened = props_opened;   // (only once it started: a refused one must not take over the one on its way, step 10A review)
+        if (!far_do_start(app.exe, path, (const char *const[]){ "stat", path, NULL }, 0, doing, props_far_then, &props_opened, sizeof props_opened, &err))
+            set_status(true, "%s", err.msg);
         return;
     } else {
         props.have = lstat(path, &lst) == 0;
@@ -375,8 +373,7 @@ static void props_open(const char *path)
 // The far drive the panel's paths are on, by its name (a share's label, else its mount point's).
 static Str props_far_who(void)
 {
-    char drive[PATH_MAX];
-    return far_who(far_drive_of(props_path[0], drive, sizeof drive) ? drive : props_path[0]);
+    return far_drive_who(props_path[0]);
 }
 
 // Count (UA_PROPS_COUNT): a far drive's folder counted by ofx-list --du, the sums growing as on a
@@ -392,8 +389,11 @@ static void props_count(void)
     walk_ask_on(props_path, props.n, true);
 }
 
-static mode_t props_chmod_perms;   // what a far change asked for (props_chmod_far_then)
-static u32    props_chmod_gen;     // undo_gen as it began: a newer action's undo record wins
+typedef struct {
+    mode_t perms;    // what a far change asked for (props_chmod_far_then)
+    u32    opened;   // the panel's opening it was started in
+    u32    gen;      // undo_gen as it began: a newer action's undo record wins
+} ChmodAsk;
 
 // The undo of a permission change (unless a newer action made its own: gen, undo_gen as it began),
 // and the status line: old the mode it had, the panel's mode now the new one.
@@ -407,9 +407,10 @@ static void props_chmod_said(mode_t old, u32 gen)
 
 // A permission change on a far drive ended (far_do_start's then, plan.md step 10): the panel shows
 // the mode asked for (not read again: one round trip); a refusal reads it again.
-static void props_chmod_far_then(bool ok, const FarReply *r, const Err *err)
+static void props_chmod_far_then(bool ok, const FarReply *r, const Err *err, const void *ctx)
 {
-    bool mine = props_far_opened == props_opened && app.ui.panel == UI_PANEL_PROPS;
+    const ChmodAsk *a = ctx;
+    bool mine = a->opened == props_opened && app.ui.panel == UI_PANEL_PROPS;
     if (!ok) {
         set_status(true, "%s", err->msg);
         if (mine) props_read();
@@ -418,8 +419,8 @@ static void props_chmod_far_then(bool ok, const FarReply *r, const Err *err)
     if (!mine) return;   // (the panel closed or another opened: its undo too would name the wrong file)
     char said[16];
     snprintf(said, sizeof said, "%.*s", STR_ARG(r->f[0]));
-    props.st.st_mode = (props.st.st_mode & ~(mode_t)07777) | props_chmod_perms;
-    props_chmod_said((mode_t)strtol(said, NULL, 8), props_chmod_gen);
+    props.st.st_mode = (props.st.st_mode & ~(mode_t)07777) | a->perms;
+    props_chmod_said((mode_t)strtol(said, NULL, 8), a->gen);
 }
 
 // The grid's place k flipped (UA_CHMOD): applied at once, Ctrl+Z puts it back (F7.2).
@@ -432,9 +433,9 @@ static void props_chmod(int k)
     if (far_dir(props_path[0])) {   // (started, not waited for: plan.md step 10)
         char octal[8], doing[NAME_MAX + 32];
         snprintf(octal, sizeof octal, "%o", (unsigned)perms), snprintf(doing, sizeof doing, "Changing %s", props.name);
-        if (!far_do_start(app.exe, props_path[0], (const char *const[]){ "chmod", props_path[0], octal, NULL }, 0, doing, props_chmod_far_then, &err))
+        ChmodAsk a = { perms, props_opened, undo_gen };   // (perms as chmod sets it)
+        if (!far_do_start(app.exe, props_path[0], (const char *const[]){ "chmod", props_path[0], octal, NULL }, 0, doing, props_chmod_far_then, &a, sizeof a, &err))
             set_status(true, "%s", err.msg);
-        else props_chmod_perms = perms, props_far_opened = props_opened, props_chmod_gen = undo_gen;   // (as chmod sets it; only once it started)
         return;
     }
     if (!op_chmod(props_path[0], perms, &old, &err)) {

@@ -2123,3 +2123,46 @@ static void test_far_restore(void)
     CHECK(strcmp(slurp(o1), "a") == 0 && access(i1, F_OK) != 0 && strcmp(slurp(o2), "here") == 0 && access(f2, F_OK) == 0);
     CHECK(!FD("restore", (char *)f1, (char *)i1, (char *)o1));   // (not four paths an item)
 }
+
+// fs/farcache.c (step 10's code-health review: the far tree's and trash's caches, one now, here
+// where a test reaches what no GUI script fills: eviction, the pack, a late drive, a gone entry).
+static void test_far_cache(void)
+{
+    static FcEntry e[3];
+    static char pool[16], tmp[16];
+    FarCache c = { .e = e, .max = 3, .pool = pool, .tmp = tmp, .cap = sizeof pool };
+    FcEntry *a = fc_add(&c, "/c/a", false, "/c"), *b = fc_add(&c, "/c/b", false, "/c");
+    FcEntry *n = fc_add(&c, "/n/x", true, "/n");
+    CHECK(a && b && n && c.n == 3 && fc_find(&c, "/c/b", false) == b && !fc_find(&c, "/c/b", true) && fc_find(&c, "/n/x", true) == n);
+    // Asked: the first asked is next, its again cleared; answered, fresh from then, not asked.
+    a->asked = b->asked = n->asked = true, a->again = true;
+    CHECK(fc_next(&c) == a && !a->again);
+    CHECK(fc_answer(&c, a, 100, false, "s1\0s2\0", 6) && a->text && a->len == 6 && a->at == 100 && !a->asked);
+    CHECK(!fc_answer(&c, a, 200, false, "s1\0s2\0", 6) && a->at == 200);   // (unchanged: nothing to rebuild)
+    // Asked again while read: still asked after.
+    a->asked = true, fc_next(&c), a->again = true;
+    CHECK(!fc_answer(&c, a, 300, false, NULL, 0) && a->asked && a->len == 6);   // (no answer: shown as before)
+    // Late: the others queued on its drive unasked, another drive's not.
+    CHECK(!fc_answer(&c, a, 400, true, NULL, 0) && !b->asked && n->asked && !a->asked);
+    // Full: a new one takes the place of the one asked longest ago that isn't being read.
+    a->asked = n->asked = false, b->at = 50, n->at = 500;
+    FcEntry *d = fc_add(&c, "/c/d", false, "/c");
+    CHECK(d == b && c.n == 3 && !fc_find(&c, "/c/b", false) && fc_find(&c, "/c/d", false));
+    a->asked = d->asked = n->asked = true;
+    CHECK(!fc_add(&c, "/c/e", false, "/c"));   // (every one being read: not now)
+    // The pool: full, packed over a text no entry holds any more; one past it all shows nothing.
+    CHECK(fc_answer(&c, d, 1, false, "dddddddd", 8) && c.used == 14);
+    CHECK(fc_answer(&c, a, 1, false, "aaa", 3) && c.used == 11 && memcmp(a->text, "aaa", 3) == 0);   // (a's 6 bytes let go: packed)
+    CHECK(memcmp(d->text, "dddddddd", 8) == 0);
+    CHECK(fc_answer(&c, n, 1, false, "0123456789abcdefg", 17) && !n->text && n->len == 0 && c.used == 11);
+    CHECK(memcmp(a->text, "aaa", 3) == 0 && memcmp(d->text, "dddddddd", 8) == 0);
+    // Kept only those named: one being read stays, showing nothing, and goes when its child ends.
+    a->asked = false, d->asked = true;
+    const char *keep[] = { "/n/x" };
+    fc_keep_only(&c, keep, 1);
+    CHECK(c.n == 2 && !fc_find(&c, "/c/a", false) && (d = fc_find(&c, "/c/d", false)) && d->gone && !d->text);
+    CHECK(!fc_answer(&c, d, 1, false, "zz", 2) && c.n == 1 && !fc_find(&c, "/c/d", false));
+    // Named again before its child ends: back.
+    n = fc_find(&c, "/n/x", true);
+    CHECK(n && !n->gone);
+}

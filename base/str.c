@@ -102,6 +102,7 @@ void err_set(Err *e, const char *fmt, ...)
     va_start(ap, fmt);
     vsnprintf(e->msg, sizeof e->msg, fmt, ap);
     va_end(ap);
+    e->kind = 0;
 }
 
 i64 now_ms(void)

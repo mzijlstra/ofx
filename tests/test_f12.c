@@ -1237,7 +1237,7 @@ static void test_box_why(void)
     char prog[PATH_MAX];
     snprintf(prog, sizeof prog, "%s", at("f12/bin/none"));
     put_exec(prog, "#!/bin/sh\nexit 0\n");
-    Err why = { "" };
+    Err why = { 0 };
     const char *argv[BOX_ARGS_MAX + 2] = { prog };
     for (int i = 1; i <= BOX_ARGS_MAX; i++) argv[i] = "x";
     BoxJob j = { .argv = argv, .ms = 1000, .why = &why };

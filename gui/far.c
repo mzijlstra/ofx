@@ -8,6 +8,20 @@
 // a dead share can't gather them (F16 step 1 review). Never wait() or waitpid(-1): under
 // SA_NOCLDWAIT they would wait for those too. Included by main.c, before counts.c.
 
+enum { ERR_FAR_QUIET = 1 };   // Err.kind: the far drive didn't answer in time, or a batch's time is up (its rest not tried)
+
+// How long each kind of far child is waited for before its drive is taken as not answering, in one
+// place (step 10's code-health review: five files held them). far_child_run adds FAR_CHILD_SLACK_MS
+// for a start; an action's doesn't (the window says it waits). The deep count and a search wait
+// FAR_DU_QUIET_MS without a line (fs/fardu.c); git, GIT_RUN_MS and GIT_SWITCH_MS (git.c); a preview,
+// THUMB_RUN_MS or THUMB_FAR_DECODE_MS (thumbs.c, fs/thumb.c).
+enum {
+    FAR_DO_MS = 1500,      // an action (Michael, 2026-11-09: a bounded wait)
+    FAR_DF_MS = 1000,      // a drive's free space (space.c)
+    FAR_DIRS_MS = 1500,    // a folder's subfolders for the tree (fartree.c)
+    FAR_TRASH_MS = 3000,   // a drive's trash (fartrash.c)
+};
+
 enum { FAR_KILLED_MAX = 64, FAR_READ = 65536, FAR_STUCK_MS = 1000 };   // (a card's queued asks stop at its first late child: far_late)
 
 static u8 far_mem[MiB(16)];   // what the lister said, for one folder (touched only as it comes)
@@ -213,6 +227,15 @@ static void far_hold_as(int pidfd, const char *dir, bool silent)
     }
 }
 
+// A child held (far_hold_as) from outside the lock, and the thread told to poll its pidfd.
+static void far_hold_locked(int pidfd, const char *dir, bool silent)
+{
+    pthread_mutex_lock(&far.mu);
+    far_hold_as(pidfd, dir, silent);
+    pthread_mutex_unlock(&far.mu);
+    if (far.started) far_word();
+}
+
 // The lister shown (if any) killed: its input closed, SIGKILL through its pidfd, and its pidfd
 // kept until it is gone (one still in the kernel keeps another from starting for its folder).
 static void far_drop(void)
@@ -305,30 +328,57 @@ static FarChildEnd far_child_run(const char *exe, const char *path, const char *
     if (ended || (why == FC_QUIT && keep)) close(c.pidfd);
     else {
         atomic_fetch_add(stops, 1);
-        pthread_mutex_lock(&far.mu);
-        far_hold_as(c.pidfd, path, why == FC_GO);   // (past its deadline: not answering, said at once; stopped: the grace)
-        pthread_mutex_unlock(&far.mu);
-        if (far.started) far_word();
+        far_hold_locked(c.pidfd, path, why == FC_GO);   // (past its deadline: not answering, said at once; stopped: the grace)
     }
     return ended ? FCE_ANSWERED : why == FC_GO ? FCE_LATE : FCE_STOPPED;
 }
 
+// path resolved through its local links (far_path) into real, when that reaches a far drive; false
+// when it doesn't (or a local part isn't there). Main thread (the mount list), as each one below.
+static bool far_real_of(const char *path, char *real, size_t cap)
+{
+    bool reaches;
+    return far_path(path, real, cap, &reaches) && reaches;
+}
+
+// A worker's quit flag and its lock, for far_child_run's stop (far_quit_stop): the tree's, the
+// trash's and the space's threads asked only that (step 10's code-health review: three copies).
+typedef struct {
+    pthread_mutex_t *mu;
+    const bool      *quit;
+} FarQuit;
+
+static FarChildStop far_quit_stop(const void *arg, char *buf, isize *len)
+{
+    (void)buf, (void)len;
+    const FarQuit *q = arg;
+    pthread_mutex_lock(q->mu);
+    bool quit = *q->quit;
+    pthread_mutex_unlock(q->mu);
+    return quit ? FC_QUIT : FC_GO;
+}
+
 // The far drive path is on (far_drive: a share's folder, or the mount point) into out; false when
-// path isn't on one. Main thread (the mount list).
+// path isn't on one.
 static bool far_drive_of(const char *path, char *out, size_t cap)
 {
     char real[PATH_MAX];
-    bool reaches, gvfs;
-    return far_path(path, real, sizeof real, &reaches) && reaches && far_drive(far_mounts(), real, out, cap, &gvfs);
+    bool gvfs;
+    return far_real_of(path, real, sizeof real) && far_drive(far_mounts(), real, out, cap, &gvfs);
 }
 
-// The mount holding a far path (through local links: far_path), by the mount list; NULL when it
-// isn't on a far drive. Main thread.
+// The mount holding a far path, by the mount list; NULL when it isn't on a far drive.
 static const MountEnt *far_mount_of(const char *path)
 {
     char real[PATH_MAX];
-    bool reaches;
-    return far_path(path, real, sizeof real, &reaches) && reaches ? mounts_at(far_mounts(), real) : NULL;
+    return far_real_of(path, real, sizeof real) ? mounts_at(far_mounts(), real) : NULL;
+}
+
+// What the far drive path is on is called (far_who of its drive), else path's own name.
+static Str far_drive_who(const char *path)
+{
+    char drive[PATH_MAX];
+    return far_who(far_drive_of(path, drive, sizeof drive) ? drive : path);
 }
 
 // What a far path's drive is called in what ofx says: a USB stick's or SD card's (step 10 D) is
@@ -363,7 +413,7 @@ static bool far_start(const char *exe, const char *dir, bool hidden, Err *err)
 
 // ---- an action on a far drive (F16 step 3b: ofx-list --do, fs/fardo.c) --------------------------
 
-enum { FAR_DO_MS = 1500, FAR_DO_ARGS = 3 * CLIP_PATHS_MAX + 8 };   // (Michael, 2026-11-09: a bounded wait; a paste's frees, a triple an item, fit)
+enum { FAR_DO_ARGS = 3 * CLIP_PATHS_MAX + 8 };   // (a paste's frees, a triple an item, fit)
 
 static u8 far_do_mem[MiB(1)];   // the last action's answer (its fields point into it)
 
@@ -381,11 +431,8 @@ static i64 far_do_ms(void)
 // as long again. Over when that child is gone, which is when the share answers.
 static bool far_stuck(const char *path)
 {
-    char drive[PATH_MAX], other[PATH_MAX], real[PATH_MAX];
-    bool gvfs, reaches;
-    if (!far_path(path, real, sizeof real, &reaches) || !reaches) return false;   // (through local links too)
-    const Mounts *mi = far_mounts();
-    if (!far_drive(mi, real, drive, sizeof drive, &gvfs)) return false;
+    char drive[PATH_MAX], other[PATH_MAX];
+    if (!far_drive_of(path, drive, sizeof drive)) return false;   // (through local links too)
     // (one killed a moment ago, a lister left as a folder was entered, is gone at once on a share
     // that answers: only one still there FAR_STUCK_MS after its kill says the share isn't
     // answering; step 10 B1, as a relist's lister is often left so)
@@ -400,16 +447,15 @@ static bool far_stuck(const char *path)
     // `~/nas`, where the drive's own mount point never matched: step 10's code-health review);
     // outside the lock, as far_path looks at the local parts.
     for (int i = 0; i < nd; i++)
-        if (far_path(dirs[i], other, sizeof other, &reaches) && reaches && far_drive(mi, other, real, sizeof real, &gvfs) && strcmp(real, drive) == 0) return true;
+        if (far_drive_of(dirs[i], other, sizeof other) && strcmp(other, drive) == 0) return true;
     return false;
 }
 
 // Whether path is on a gvfs share, which has no trash (step 3 review).
 static bool far_no_trash(const char *path)
 {
-    char drive[PATH_MAX], real[PATH_MAX];
-    bool gvfs, reaches;
-    return far_path(path, real, sizeof real, &reaches) && reaches && far_drive(far_mounts(), real, drive, sizeof drive, &gvfs) && gvfs;
+    const MountEnt *m = far_mount_of(path);
+    return m && m->gvfs;
 }
 
 // ofx-list --do started for an action on the far drive under dir (said by its name), args from the
@@ -418,10 +464,10 @@ static bool far_no_trash(const char *path)
 static bool far_do_spawn(const char *exe, const char *dir, const char *const *args, i64 until, Child *c, Err *err)
 {
     Str name = far_who(dir);
-    if (far_stuck(dir)) return err_set(err, "%.*s isn't answering: not tried", STR_ARG(name)), false;
+    if (far_stuck(dir)) return err_set(err, "%.*s isn't answering: not tried", STR_ARG(name)), err->kind = ERR_FAR_QUIET, false;
     // A batch past its deadline: not started at all (step 3 confirm: one killed would be held, and
     // the share, only slow, refused at once next time).
-    if (until && now_ms() >= until) return err_set(err, "%.*s is slow: the rest weren't tried", STR_ARG(name)), false;
+    if (until && now_ms() >= until) return err_set(err, "%.*s is slow: the rest weren't tried", STR_ARG(name)), err->kind = ERR_FAR_QUIET, false;
     char prog[PATH_MAX];
     if (!far_prog(exe, name, prog, sizeof prog, err)) return false;
     static char *argv[FAR_DO_ARGS + 3];
@@ -446,7 +492,12 @@ static bool far_do_spawn(const char *exe, const char *dir, const char *const *ar
 
 // An action's end: ok when it answered and wasn't refused (r its answer, its fields in far_do_mem
 // until the next action); else err says why (refused: the answer's own reason).
-typedef void (*FarAfter)(bool ok, const FarReply *r, const Err *err);
+// An action's end, in the main loop: ctx the bytes far_do_start was given for it (its own copy,
+// written only once the child started: a refused action never takes over the one on its way, the
+// step 10A review's HIGH; each caller kept that rule by hand: step 10's code-health review).
+typedef void (*FarAfter)(bool ok, const FarReply *r, const Err *err, const void *ctx);
+
+enum { FAR_CTX_MAX = KiB(16) };
 
 static void set_status(bool bad, const char *fmt, ...);
 
@@ -455,6 +506,7 @@ static struct {
     char        doing[NAME_MAX + 64];   // what it does, as the status line says it ("Renaming a.txt")
     char        dir[PATH_MAX];
     FarAfter    then;
+    _Alignas(16) u8 ctx[FAR_CTX_MAX];   // the caller's context for then
     Child       c;
     i64         until;
     isize       len;          // the thread's, before `ready`: what came, and whether the child ended
@@ -473,12 +525,16 @@ static void *far_do_wait(void *arg)
 // An action on the far drive under dir (said by its name), args from the action's name on (NULL
 // ended), started: `then` runs when it ends, in the main loop. until: a batch's deadline (0: this
 // one's own FAR_DO_MS). doing: what the status line says meanwhile, "…" added. False with the reason
-// when it can't start (another on its way, the share held, the batch out of time).
-static bool far_do_start(const char *exe, const char *dir, const char *const *args, i64 until, const char *doing, FarAfter then, Err *err)
+// when it can't start (another on its way, the share held, the batch out of time). ctx (n bytes,
+// at most FAR_CTX_MAX; NULL for none) copied for then once the child started.
+static bool far_do_start(const char *exe, const char *dir, const char *const *args, i64 until, const char *doing, FarAfter then, const void *ctx,
+                         size_t n, Err *err)
 {
     if (fdo.on) return err_set(err, "Wait: still %s", fdo.doing), false;
+    if (n > sizeof fdo.ctx) return err_set(err, "%s: too much to keep for it", doing), false;
     if (!far_do_spawn(exe, dir, args, until, &fdo.c, err)) return false;
     fdo.on = true, fdo.then = then, fdo.len = 0, fdo.ended = false;
+    if (ctx && n) memcpy(fdo.ctx, ctx, n);
     fdo.until = until ? until : now_ms() + far_do_ms();
     snprintf(fdo.dir, sizeof fdo.dir, "%s", dir);
     snprintf(fdo.doing, sizeof fdo.doing, "%s", doing);
@@ -497,21 +553,18 @@ static bool far_do_take(void)
     close(fdo.c.out);
     fdo.on = false;   // (before `then`: it may start the next one, a batch's)
     FarReply r = { 0 };
-    Err err = { "" };
+    Err err = { 0 };
     bool ok = false;
     if (!fdo.ended) {   // (no answer in time: killed, held until it is gone)
-        pthread_mutex_lock(&far.mu);
-        far_hold_as(fdo.c.pidfd, fdo.dir, true);
-        pthread_mutex_unlock(&far.mu);
-        if (far.started) far_word();
-        err_set(&err, "%.*s isn't answering: it may still happen there", STR_ARG(far_who(fdo.dir)));
+        far_hold_locked(fdo.c.pidfd, fdo.dir, true);
+        err_set(&err, "%.*s isn't answering: it may still happen there", STR_ARG(far_who(fdo.dir))), err.kind = ERR_FAR_QUIET;
     } else {
         close(fdo.c.pidfd);
         if (!far_reply_parse((Str){ (char *)far_do_mem, fdo.len }, &r)) err_set(&err, "%.*s: no answer from its reader", STR_ARG(far_who(fdo.dir)));
         else if (!r.ok) err_set(&err, "%.*s", STR_ARG(r.f[0]));
         else ok = true;
     }
-    fdo.then(ok, &r, &err);
+    fdo.then(ok, &r, &err, fdo.ctx);
     return true;
 }
 
@@ -583,10 +636,7 @@ static void far_watch_set(const char *exe, const char *dir, bool git)
     if (fw.on && dir && strcmp(dir, fw.dir) == 0) return;
     if (fw.on) {
         close(fw.c.in);
-        pthread_mutex_lock(&far.mu);
-        far_hold(fw.c.pidfd, fw.dir);
-        pthread_mutex_unlock(&far.mu);
-        if (far.started) far_word();
+        far_hold_locked(fw.c.pidfd, fw.dir, false);
         fw.on = false;
     }
     if (!dir || !far_watchable(dir)) return;
@@ -613,10 +663,7 @@ static bool far_watch_lost(void)
 {
     if (!fw.on || atomic_load(&fw.ended) != fw.gen) return false;
     close(fw.c.in);
-    pthread_mutex_lock(&far.mu);
-    far_hold(fw.c.pidfd, fw.dir);
-    pthread_mutex_unlock(&far.mu);
-    if (far.started) far_word();
+    far_hold_locked(fw.c.pidfd, fw.dir, false);
     fw.on = false;
     return true;
 }
