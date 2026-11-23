@@ -230,7 +230,11 @@ static void *search_loop(void *arg)
         w.ctx = &w;
         char real[PATH_MAX];
         bool on_far = false;
-        if (w.mounts.n && far_real(&w.mounts, search_root, real, sizeof real, &on_far) && on_far) search_far_run(&w, search_root, o, io, hidden);
+        // No mount list (unreadable, or past its arena): no far drive could be told from a local one,
+        // and a walk would enter them all here; refused, as clean_real does (step 10's code-health
+        // review: it walked).
+        if (!w.mounts.n || w.mounts.unknown) w.s.blind = true;
+        else if (far_real(&w.mounts, search_root, real, sizeof real, &on_far) && on_far) search_far_run(&w, search_root, o, io, hidden);
         else search_walk(&w, search_root);
         search_publish(&w, true);   // (stopped: another generation, nothing published)
         pthread_mutex_lock(&search.mu);

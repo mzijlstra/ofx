@@ -104,6 +104,7 @@ typedef struct {
     // without its end (died, or said what isn't a message: the rest not searched).
     bool late, none, cut;
     bool held;   // its drive had a child still held (far_stuck) when asked: not searched (ofx's side)
+    bool blind;  // the mount list couldn't be read, or didn't fit: no far drive known, so not searched (ofx's side)
 } SearchSkips;
 
 typedef struct {

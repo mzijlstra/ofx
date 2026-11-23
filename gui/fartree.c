@@ -9,6 +9,7 @@ enum { FT_MAX = 128, FT_FRESH_MS = 2000, FT_CHILD_MS = 1500 };
 
 typedef struct {
     char  dir[PATH_MAX];
+    char  drive[PATH_MAX];   // its far drive (far_drive_of): one late child leaves the rest there unasked
     bool  hidden;
     bool  asked;    // waits for the thread, or being read
     char *names;    // its subfolders as the child said them, each NUL-ended (in ft_pool); NULL: none yet
@@ -71,6 +72,11 @@ static void *ft_loop(void *arg)
         e = ft_find(dir, hidden);   // (still there: entries only go in the main thread's ft_names, under the lock)
         if (!e) continue;
         e->asked = false;
+        // Late: its drive isn't answering, and each other folder queued there would only wait as
+        // long again, one child each (a dying card's expanded tree: step 10's code-health review).
+        // Left unasked; the tree asks again once far_stuck says the drive is back.
+        for (int i = 0; end == FCE_LATE && i < ftree.n; i++)
+            if (ftree.e[i].asked && strcmp(ftree.e[i].drive, e->drive) == 0) ftree.e[i].asked = false;
         if (end != FCE_ANSWERED || (len == sizeof ft_buf)) continue;   // (none, or more than it holds: shown as before)
         if (e->names && e->len == len && memcmp(e->names, ft_buf, (size_t)len) == 0) continue;
         if (ftree.pool_used + len > (isize)sizeof ft_pool) {   // (full: every entry asked again as it is shown)
@@ -109,6 +115,8 @@ static isize ft_names(const char *dir, bool hidden, Arena *a, Str **out)
 {
     *out = NULL;
     bool stuck = far_stuck(dir);
+    char drive[PATH_MAX] = "";
+    if (!far_drive_of(dir, drive, sizeof drive)) drive[0] = 0;
     i64 now = now_ms();
     pthread_mutex_lock(&ftree.mu);
     FtEntry *e = ft_find(dir, hidden);
@@ -119,7 +127,7 @@ static isize ft_names(const char *dir, bool hidden, Arena *a, Str **out)
             if (!ftree.e[i].asked && (ftree.e[k].asked || ftree.e[i].at < ftree.e[k].at)) k = i;
         e = &ftree.e[k];
         if (e->asked) e = NULL;   // (all being read: not now)
-        else *e = (FtEntry){ .hidden = hidden }, snprintf(e->dir, sizeof e->dir, "%s", dir);
+        else *e = (FtEntry){ .hidden = hidden }, snprintf(e->dir, sizeof e->dir, "%s", dir), snprintf(e->drive, sizeof e->drive, "%s", drive);
     }
     if (e && !e->asked && !stuck && ftree.started && (!e->at || now - e->at >= FT_FRESH_MS))
         e->asked = true, e->at = now, pthread_cond_signal(&ftree.cv);

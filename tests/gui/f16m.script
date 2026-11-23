@@ -1,0 +1,10 @@
+# Step 10's code-health review: with no mount list (unreadable, or past its arena) no far drive can
+# be told from a local one, so a search walks nothing (it walked all of them here). run.sh's f16m: an
+# empty mount list; d holds a.txt.
+settle
+wait-for 3000 n=1 sel=a.txt
+key ctrl-shift-f
+wait-for 2000 search=1
+type a
+wait-for 5000 searchdue=0 searchdone=1 n=0
+expect searchinfo=Not_searched:_the_mount_list_couldn't_be_read

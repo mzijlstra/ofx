@@ -1030,7 +1030,8 @@ MUTANTS = [
     ('gui/folder.c', '        if (go_to_then(up, STR_EMPTY, 0, FAR_THEN_UP)) {', '        if (go_to_then(up, STR_EMPTY, 0, FAR_THEN_SHOW)) {', 'f16'),   # (retargeted, step D)
     ('gui/actions.c', '    if (!go_to_in(t->dir, str_from_c(t->sel), t->row, (GoHow){ .stepping = true, .then = FAR_THEN_UP })) {', '    if (!go_to_in(t->dir, str_from_c(t->sel), t->row, (GoHow){ .stepping = true })) {', 'f16'),   # (retargeted, step D)
     ('gui/actions.c', '        if (!go_to_then(path, STR_EMPTY, 0, FAR_THEN_SELECT)) return;', '        if (!go_to_then(path, STR_EMPTY, 0, FAR_THEN_SHOW)) return;', 'f16'),   # (retargeted, step D)
-    ('gui/folder.c', '    app.here_local = !on_far && mounts_local(', '    app.here_local = mounts_local(', 'f16'),   # (retargeted, step C)
+    ('gui/folder.c', '    app.here_local = !on_far && !far_dir(', '    app.here_local = !far_dir(', 'f16'),   # (retargeted, step C; step 10's code-health review)
+    ('gui/folder.c', '    app.here_local = !on_far && !far_dir(view == UI_VIEW_SEARCH ? app.search_root : dir);', '    app.here_local = !on_far && mounts_local(far_mounts(), view == UI_VIEW_SEARCH ? app.search_root : dir);', 'f16'),   # (step 10's code-health review: a search's root by its text)
     ('gui/folder.c', '        if (mounts_local(mi, p)) mp[n++] = p;', '        if (1) mp[n++] = p;', 'f16'),   # (retargeted, step C, step 10 D)
     ('gui/search.c', '        w.mounts = mounts_parse(&search_arena, read_file(&search_arena, mountinfo_path()));', '', 'f16'),   # (retargeted, step C)
     ('gui/search.c', '!entry_read_far(&search_arena, fd, at, name.p, &w->mounts, &search_res[search_wrote])) return false;', '!entry_read_far(&search_arena, fd, at, name.p, NULL, &search_res[search_wrote])) return false;', 'f16'),   # (retargeted, step C)
@@ -1083,9 +1084,11 @@ MUTANTS = [
     # (step 3 review: one deadline a batch, the share not asked while a child of it is held, gvfs's
     # no trash, a paste's looks in two children)
     ('gui/far.c', '    if (far_stuck(dir)) return err_set(err, "%.*s isn\'t answering: not tried", STR_ARG(name)), false;', '', 'net'),
-    ('gui/far.c', '        stuck = now - far.killed[i].at >= FAR_STUCK_MS && far_drive(mi, far.killed[i].dir, other, sizeof other, &gvfs) && strcmp(other, drive) == 0;', '        stuck = false;', 'net'),   # (retargeted, step 10 B1 review)
+    ('gui/far.c', '        if (now - far.killed[i].at >= FAR_STUCK_MS) snprintf(dirs[nd++], PATH_MAX, "%s", far.killed[i].dir);', '', 'net'),   # (retargeted, step 10 B1 review; step 10's code-health review)
     ('gui/far.c', '    fdo.until = until ? until : now_ms() + far_do_ms();', '    fdo.until = now_ms() + far_do_ms();', 'f16'),   # (retargeted, step 10 A)
     ('gui/actions.c', '    if (done > 0) err_set(why, "%.*s is slow: the rest weren\'t tried", STR_ARG(far_who(path)));', '', 'f16'),
+    ('gui/actions.c', '    if (fdo.on && undo_far()) {\n        set_status(true, "Wait: still %s", fdo.doing);\n        return;\n    }', '', 'f16'),   # (step 10's code-health review: a refused far undo lost two)
+    ('gui/icons.c', 'app.here_local && !e->far, grid_px()', 'app.here_local, grid_px()', 'f16'),   # (step 10's code-health review: a link into a far drive's preview)
     # (Justified, step 3 confirm: far_do's "is slow" before spawning past a batch's deadline. The
     # deadline passes during a child's wait, which kills it, and the batch stops there; it is only
     # reached when it passed between two actions, where it saves a fork.)
@@ -1208,7 +1211,7 @@ MUTANTS = [
     # (dropped, step 7e: Airplane Mode and the found servers are gone (step 7e))
     # (dropped, step 7e: Airplane Mode and the found servers are gone (step 7e))
     # The milestone's code-health cleanup, step A
-    ('gui/panels.c', 'props.local = here ? !far_dir(props_path[0]) : app.here_local;', 'props.local = app.here_local;', 'f16'),
+    ('gui/panels.c', '    for (isize i = 0; i < n && props.local; i++) props.local = !far_dir(props_path[i]);', '    props.local = app.here_local;', 'f16'),   # (retargeted, step 10's code-health review: the rows' own drives)
     ('gui/walk.c', '.mounts = mounts_read(&mia, &mta, mountinfo_path()), .pts = pts,', '.mounts = (Mounts){ 0 }, .pts = pts,', 'f72'),   # (retargeted, step C review)
     ('gui/walk.c', '.pts = pts, .pts_cap = sizeof pts };', '.pts = NULL, .pts_cap = sizeof pts };', 'f72'),
     # The milestone's code-health cleanup, step B
@@ -1349,7 +1352,8 @@ MUTANTS = [
     ('gui/panels.c', 'props.walking = true, app.ui.prop_count = false;', 'props.walking = true;', 'f16'),   # (step 10 B4a)
     ('gui/panels.c', '    if (!props.local && !props.done && !props.walking) return arena_sprintf', '    if (!props.local && !props.done) return arena_sprintf', 'f16'),   # (step 10 B4a: counting shown; retargeted D)
     # plan.md step 10 B4b: a search in a far folder, by ofx-list --search.
-    ('gui/search.c', '        if (w.mounts.n && far_real(&w.mounts, search_root, real, sizeof real, &on_far) && on_far) search_far_run(', '        if (false) search_far_run(', 'f16'),   # (step 10 B4b: else not searched)
+    ('gui/search.c', '        else if (far_real(&w.mounts, search_root, real, sizeof real, &on_far) && on_far) search_far_run(', '        else if (false) search_far_run(', 'f16'),   # (step 10 B4b: else not searched; retargeted)
+    ('gui/search.c', '        if (!w.mounts.n || w.mounts.unknown) w.s.blind = true;', '        if (0) w.s.blind = true;', 'f16'),   # (step 10's code-health review: no mount list, no search)
     ('gui/search.c', "        else if (m.type == 'K') w->s = m.s, w->s.full |= search_far_full;", "        else if (m.type == 'K') {}", 'f16'),   # (step 10 B4b: what it left out)
     ('gui/search.c', '            if (search_wrote == 0 || !str_eq(m.e.dir, search_dir_last)) {', '            if (search_wrote == 0) {', 'f16'),   # (step 10 B4b: each match its folder)
     ('gui/search.c', '    if (now_ms() - search_pub_at >= SEARCH_PUBLISH_MS) search_publish(w, false);\n}', '}', 'f16'),   # (step 10 B4b: shown as they come)
@@ -1385,7 +1389,7 @@ MUTANTS = [
 
 # plan.md step 10 D: far drives' space by ofx-list --df, a drag inside one far drive moves
 MUTANTS += [
-    ('gui/space.c', '            if (is_far[i]) space_far(path[i], &size[i], &avail[i]);', '            if (0) space_far(path[i], &size[i], &avail[i]);', 'f16'),
+    ('gui/space.c', '            else late[i] = !space_far(path[i], &size[i], &avail[i]);', '            else late[i] = false;', 'f16'),   # (retargeted, step 10's code-health review)
     ('gui/space.c', '    if (sscanf(buf, "%lld %lld", &sz, &av) == 2 && sz >= 0 && av >= 0) *size = sz, *avail = av;', '    (void)sz, (void)av;', 'f16'),
     ('gui/drag.c', '&& far_drive_of(dir, to, sizeof to) && strcmp(from, to) == 0, true;', ', true;', 'f16'),
     ('gui/drag.c', '        return *same_drive = far_drive_of(dragged.path[0], from, sizeof from) && ', '        return *same_drive = false && ', 'f16'),

@@ -513,7 +513,7 @@ static bool go_to_in(const char *dir, Str select, isize fallback, GoHow how)
     for (isize i = 0; i < l.n; i++) count[i] = COUNT_UNKNOWN;
     app.count = count;
     count_new_listing(), app.far_cgen++;
-    app.here_local = !on_far && mounts_local(far_mounts(), view == UI_VIEW_SEARCH ? app.search_root : dir);   // (not here_dir: cwd is still the last one's; far through a link too, F16 step 3)
+    app.here_local = !on_far && !far_dir(view == UI_VIEW_SEARCH ? app.search_root : dir);   // (not here_dir: cwd is still the last one's; far through a link too, F16 step 3, a search's root too: step 10's code-health review)
     ui_mark_set(&app.ui, mark);
     app.ui.marked = marked;
     if (!same) ui_edit_close(&app.ui);

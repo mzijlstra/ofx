@@ -75,7 +75,7 @@ static const struct { UiChord c; UiKey key; } UI_FIXED[] = {
     { K(UKC_PGUP, 0), UK_PAGEUP }, { K(UKC_PGDN, 0), UK_PAGEDOWN }, { K(UKC_PGUP, UI_MOD_SHIFT), UK_PAGEUP }, { K(UKC_PGDN, UI_MOD_SHIFT), UK_PAGEDOWN },
     { K(UKC_ENTER, 0), UK_ENTER }, { K(UKC_ENTER, UI_MOD_SHIFT), UK_SHIFT_ENTER },
     { K(UKC_ESC, 0), UK_ESC }, { K(UKC_ESC, UI_MOD_SHIFT), UK_ESC },
-    { K(UKC_TAB, 0), UK_TAB }, { K(UKC_TAB, UI_MOD_SHIFT), UK_TAB },   // (Shift+Tab: back, where there are two places, F7.3)
+    { K(UKC_TAB, 0), UK_TAB },   // (Shift+Tab: ui_fixed_of)
     { K(UKC_BACKSPACE, 0), UK_BACKSPACE }, { K(UKC_BACKSPACE, UI_MOD_SHIFT), UK_BACKSPACE }, { K(UKC_DELETE, 0), UK_DELETE },
     { K(UKC_LEFT, UI_MOD_SHIFT), UK_SEL_LEFT }, { K(UKC_RIGHT, UI_MOD_SHIFT), UK_SEL_RIGHT }, { K(UKC_HOME, UI_MOD_SHIFT), UK_SEL_HOME },
     { K(UKC_END, UI_MOD_SHIFT), UK_SEL_END }, { K(UKC_UP, UI_MOD_SHIFT), UK_SEL_UP }, { K(UKC_DOWN, UI_MOD_SHIFT), UK_SEL_DOWN },
@@ -93,6 +93,9 @@ static UiKey ui_fixed_of(UiChord c, u32 *ch)
     *ch = 0;
     if (c.mods == UI_MOD_ALT && c.code >= 'a' && c.code <= 'z') return *ch = c.code, UK_MENU;
     if (c.mods == UI_MOD_ALT && c.code >= '1' && c.code <= '9') return *ch = c.code - '0', UK_TAB_JUMP;
+    // Shift+Tab: Tab, back (ch 1). Where there are two places Tab's way is either's; Connect's
+    // question has three fields, and steps back on it (step 10's code-health review: it went on).
+    if (c.mods == UI_MOD_SHIFT && c.code == UKC_TAB) return *ch = 1, UK_TAB;
     for (int i = 0; i < COUNT(UI_FIXED); i++)
         if (ui_chord_eq(UI_FIXED[i].c, c)) return UI_FIXED[i].key;
     return UK_NONE;

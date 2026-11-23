@@ -41,7 +41,8 @@ static const struct { int key, mods, action; UiKey uk; u32 ch; } PIN_KEYS[] = {
     { 256, 1, 1, UK_ESC, 0 }, { 256, 1, 2, UK_ESC, 0 }, { 257, 0, 1, UK_ENTER, 0 }, { 257, 0, 2, UK_ENTER, 0 },
     { 257, 1, 1, UK_SHIFT_ENTER, 0 }, { 257, 1, 2, UK_SHIFT_ENTER, 0 }, { 257, 2, 1, UK_CONTAINING, 0 }, { 257, 2, 2, UK_CONTAINING, 0 },
     { 257, 3, 1, UK_OPEN_LINE, 0 }, { 257, 3, 2, UK_OPEN_LINE, 0 }, { 257, 4, 1, UK_TERMINAL, 0 }, { 257, 4, 2, UK_TERMINAL, 0 },
-    { 258, 0, 1, UK_TAB, 0 }, { 258, 0, 2, UK_TAB, 0 }, { 258, 1, 1, UK_TAB, 0 }, { 258, 1, 2, UK_TAB, 0 },
+    { 258, 0, 1, UK_TAB, 0 }, { 258, 0, 2, UK_TAB, 0 }, { 258, 1, 1, UK_TAB, 1 }, { 258, 1, 2, UK_TAB, 1 },   // (Shift+Tab: Tab, back; step 10's code-health review)
+   
     { 258, 2, 1, UK_TAB_NEXT, 0 }, { 258, 2, 2, UK_TAB_NEXT, 0 }, { 258, 3, 1, UK_TAB_PREV, 0 }, { 258, 3, 2, UK_TAB_PREV, 0 },
     { 259, 0, 1, UK_BACKSPACE, 0 }, { 259, 0, 2, UK_BACKSPACE, 0 }, { 259, 1, 1, UK_BACKSPACE, 0 }, { 259, 1, 2, UK_BACKSPACE, 0 },
     { 259, 2, 1, UK_WORD_BACKSPACE, 0 }, { 259, 2, 2, UK_WORD_BACKSPACE, 0 }, { 261, 0, 1, UK_DELETE, 0 }, { 261, 0, 2, UK_DELETE, 0 },

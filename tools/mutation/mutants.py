@@ -1333,7 +1333,8 @@ MUTANTS += [
     ('ui/handle.c', '            if (in->bmp_drow >= 0) return *out = (ui_panel_close(u, UI_PANEL_BM), (UiAction){ UA_BM_GO, u->bmp_list.sel, false }), true;', ''),
     ('ui/handle.c', '        if (in->bmp_btn >= 1 && in->bmp_btn <= UI_BMP_BTNS && !u->bmp_naming)', '        if (in->bmp_btn >= 1 && in->bmp_btn <= UI_BMP_BTNS)'),
     ('ui/handle.c', '        if (in->modal == UI_MODAL_NO) return ui_panel_close(u, UI_PANEL_BM), *out = UI_NONE, true;\n    } else if (on == UI_ON_KEYS', '    } else if (on == UI_ON_KEYS'),   # (retargeted, step E)
-    ('ui/cursor.c', 'in->bmp_row >= 0 || in->bmp_drow >= 0 || in->bmp_btn || in->panel_wheel != 0;', 'in->bmp_row >= 0 || in->bmp_drow >= 0 || in->panel_wheel != 0;'),
+    ('ui/cursor.c', 'in->bmp_row >= 0 || in->bmp_drow >= 0 || in->bmp_btn || in->login_field >= 0 || in->panel_wheel != 0;', 'in->bmp_row >= 0 || in->bmp_drow >= 0 || in->login_field >= 0 || in->panel_wheel != 0;'),
+    ('ui/cursor.c', ' || in->login_field >= 0 || in->panel_wheel != 0;', ' || in->panel_wheel != 0;'),   # (step 10's code-health review)
 ]
 # ---- F7.5: Keyboard Shortcuts
 MUTANTS += [
@@ -1371,7 +1372,7 @@ MUTANTS += [
     ('ui/handle.c', '        if (in->modal == UI_MODAL_NO) return ui_panel_close(u, UI_PANEL_ABOUT), *out = UI_NONE, true;', ''),
     ('ui/handle.c', '        if (e.key == UK_ESC || e.key == UK_ENTER) u->panel = UI_PANEL_NONE;', '        if (e.key == UK_ENTER) u->panel = UI_PANEL_NONE;'),
     ('ui/handle.c', '        if (e.key == UK_ESC || e.key == UK_ENTER) u->panel = UI_PANEL_NONE;', '        if (e.key == UK_ESC) u->panel = UI_PANEL_NONE;'),
-    ('ui/cursor.c', ' || in->bmp_btn || in->panel_wheel != 0;', ' || in->bmp_btn;'),
+    ('ui/cursor.c', ' || in->bmp_btn || in->login_field >= 0 || in->panel_wheel != 0;', ' || in->bmp_btn || in->login_field >= 0;'),
 ]
 # ---- F8 step 1: the files' right-click menus
 MUTANTS += [
@@ -2880,7 +2881,9 @@ MUTANTS += [
     ('ui/edit.c', '    l.secret = true;\n    return l;', '    return l;'),
     ('ui/edit.c', '    else if (on == UI_ON_LOGIN) l = ui_login_line(u, u->login_at);', ''),
     ('ui/panels.c', '    while (!ui_login_shown(u, u->login_at));', '    while (0);'), # (retargeted, step 7c)
-    ('ui/panels.c', '    case UK_TAB: case UK_DOWN: ui_login_step(u, 1); break;', '    case UK_DOWN: ui_login_step(u, 1); break;'),
+    ('ui/panels.c', '    case UK_TAB: ui_login_step(u, e.ch == 1 ? -1 : 1); break;', ''),
+    ('ui/panels.c', '    case UK_TAB: ui_login_step(u, e.ch == 1 ? -1 : 1); break;', '    case UK_TAB: ui_login_step(u, 1); break;'),   # (step 10's code-health review: Shift+Tab back)
+    ('ui/keys.c', '    if (c.mods == UI_MOD_SHIFT && c.code == UKC_TAB) return *ch = 1, UK_TAB;', '    if (c.mods == UI_MOD_SHIFT && c.code == UKC_TAB) return UK_TAB;'),
     ('ui/panels.c', "    case UK_MENU: if (e.ch == 'g' && ui_login_guest(u)) return ui_login_close(u, UA_LOGIN_GUEST); break;", '    case UK_MENU: return ui_login_close(u, UA_LOGIN_GUEST);'),   # (retargeted, step E)
     ('ui/panels.c', '    ui_panel_close(u, UI_PANEL_LOGIN);\n    return (UiAction){ k, 0, false };', '    return (UiAction){ k, 0, false };'),
     ('ui/handle.c', ' && ui_login_shown(u, in->login_field)) u->login_at = in->login_field;', ') u->login_at = in->login_field;'),   # (retargeted, step 8 A)
@@ -3191,6 +3194,9 @@ MUTANTS += [
     ('fs/trash.c', '                    doomed[(*nd)++] = (TrashDoomed){ p, v[0] == 1 };', '                    doomed[(*nd)++] = (TrashDoomed){ p, false };'),
     ('fs/trash.c', '        for (struct dirent *e; dir && (e = readdir(dir));) files += strcmp(e->d_name, ".") != 0 && strcmp(e->d_name, "..") != 0;', ''),
     ('fs/trash.c', '    if (!trash_list(a, &d, true, (Sort){ 0 }, &l, &err))', '    if (!trash_list(a, &d, false, (Sort){ 0 }, &l, &err))'),
+    ('fs/trash.c', '        if (e.name.len < 1 || e.name.len > NAME_MAX) e.name = path_base(str_from_c(t->file));', ''),   # (step 10's code-health review: an odd Path= hid the drive's trash)
+    ('fs/trash.c', '        if (e.name.len < 1 || e.name.len > NAME_MAX) e.name', '        if (e.name.len < 1) e.name'),
+    ('fs/trash.c', ' || v[2] < 1 || v[3] < 1 || v[0] >= PATH_MAX', ' || v[2] < 1 || v[0] >= PATH_MAX'),
 ]
 
 # plan.md step 10 D: removable drives far (the flip), ofx-clean still judging them

@@ -145,4 +145,17 @@ expect searchkeys=0
 key down
 expect sel=viaghost
 wait-for 2000 sizecell=?
+# A search started in the share through the chain link: its root judged through the links too, far
+# (its text is local: previews and Properties went in-process; step 10's code-health review).
+key esc
+key alt-up
+wait-for 3000 faron=0 n=4
+key home
+expect sel=chain
+key enter
+wait-for 3000 faron=1 farloading=0 n=1 sel=x.txt
+key ctrl-shift-f
+wait-for 2000 search=1
+type x
+wait-for 5000 searchdue=0 searchdone=1 n=1 herelocal=0
 quit

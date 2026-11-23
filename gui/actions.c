@@ -932,6 +932,13 @@ static void undo_last(void)
     undo_what(&undo, what, sizeof what);
     for (isize i = 0; i < undo.n; i++)
         if ((undo.it[i].from && jobs_refuse(undo.it[i].from)) || (undo.it[i].to && jobs_refuse(undo.it[i].to))) return;
+    // A far undo while another far action is on its way: refused with the undo kept, before anything
+    // changes (it was used up, and the action on its way, its undo_gen passed, recorded none either:
+    // two undos lost; step 10's code-health review).
+    if (fdo.on && undo_far()) {
+        set_status(true, "Wait: still %s", fdo.doing);
+        return;
+    }
     undo_gen++;
     Err err;
     isize done;

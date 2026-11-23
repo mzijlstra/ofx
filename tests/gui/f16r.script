@@ -54,6 +54,37 @@ key ctrl-z
 expect fardoing=1
 wait-for 6000 fardoing=0 statusbad=0
 sh test -e "$OFX_DIR/a.txt" && ! test -e "$OFX_DIR/a2.txt"
+# Ctrl+Z while a far action is on its way: refused with the undo there kept, and the action's own
+# recorded when it ends (both were lost: step 10's code-health review). b.txt to b2.txt first (its
+# undo there), then b2.txt to b3.txt and Ctrl+Z meanwhile.
+key end
+expect sel=b.txt
+key f2
+key ctrl-a
+type b2.txt
+key enter
+wait-for 6000 fardoing=0 statusbad=0 sel=b2.txt
+key f2
+key ctrl-a
+type b3.txt
+key enter
+expect fardoing=1
+key ctrl-z
+expect status=Wait: still renaming b2.txt
+wait-for 6000 fardoing=0 statusbad=0
+expect status=Renamed b2.txt to b3.txt
+key ctrl-z
+expect fardoing=1
+wait-for 6000 fardoing=0 statusbad=0
+sh test -e "$OFX_DIR/b2.txt" && ! test -e "$OFX_DIR/b3.txt"
+wait-for 3000 farloading=0 n=3
+key end
+wait-for 2000 sel=b2.txt
+key f2
+key ctrl-a
+type b.txt
+key enter
+wait-for 6000 fardoing=0 statusbad=0 sel=b.txt
 # New Folder, and one refused in sub (which holds a New folder of the user's own): Ctrl+Z removes
 # the one ofx made, not the user's.
 sh mkdir "$OFX_DIR/sub/New folder"

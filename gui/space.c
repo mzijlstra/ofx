@@ -15,6 +15,7 @@ static struct {
     bool            asked;                       // a request not taken by the thread yet
     char            req[SPACE_PATHS][PATH_MAX];
     bool            req_far[SPACE_PATHS];        // asked of ofx-list --df (a far drive's, step 10 D)
+    char            req_drive[SPACE_PATHS][PATH_MAX];   // a far one's drive (far_drive_of): one late, the rest there not asked
     int             nreq;
     bool            ready;                       // an answer not taken by the main thread yet
     char            res[SPACE_PATHS][PATH_MAX];
@@ -40,17 +41,19 @@ static FarChildStop space_far_stop(const void *arg, char *buf, isize *len)
 
 // A far drive's size and free space, by ofx-list --df (plan.md step 10 D: the drive is never looked
 // at here; a statvfs on a dying card would hold this thread, and with it ofx's quit). Both 0 when it
-// didn't answer.
-static void space_far(const char *path, i64 *size, i64 *avail)
+// didn't answer; false when it was late (its drive isn't answering).
+static bool space_far(const char *path, i64 *size, i64 *avail)
 {
     const char *args[] = { "--df", path, NULL };
     char buf[64];
     isize len;
     long long sz = 0, av = 0;
     *size = *avail = 0;
-    if (far_child_run(space.exe, path, args, buf, sizeof buf - 1, &len, SPACE_FAR_MS, 0, space_far_stop, NULL, false, &space.far_runs, &space.far_stops) != FCE_ANSWERED) return;
+    FarChildEnd end = far_child_run(space.exe, path, args, buf, sizeof buf - 1, &len, SPACE_FAR_MS, 0, space_far_stop, NULL, false, &space.far_runs, &space.far_stops);
+    if (end != FCE_ANSWERED) return end != FCE_LATE;
     buf[len] = 0;
     if (sscanf(buf, "%lld %lld", &sz, &av) == 2 && sz >= 0 && av >= 0) *size = sz, *avail = av;
+    return true;
 }
 
 static void *space_loop(void *arg)
@@ -58,6 +61,7 @@ static void *space_loop(void *arg)
     (void)arg;
     static char path[SPACE_PATHS][PATH_MAX];
     static bool is_far[SPACE_PATHS];
+    static char drive[SPACE_PATHS][PATH_MAX];
     static i64 size[SPACE_PATHS], avail[SPACE_PATHS];
     pthread_mutex_lock(&space.mu);
     for (;;) {
@@ -66,13 +70,23 @@ static void *space_loop(void *arg)
         int n = space.nreq;
         memcpy(path, space.req, sizeof path[0] * (size_t)n);
         memcpy(is_far, space.req_far, sizeof is_far[0] * (size_t)n);
+        memcpy(drive, space.req_drive, sizeof drive[0] * (size_t)n);
         space.asked = false;
         pthread_mutex_unlock(&space.mu);
         if (space.delay_ms > 0) nanosleep(&(struct timespec){ space.delay_ms / 1000, (space.delay_ms % 1000) * 1000000L }, NULL);
         for (int i = 0; i < n; i++)
             if (!is_far[i]) fs_space(path[i], &size[i], &avail[i]);
-        for (int i = 0; i < n; i++)   // (after the local ones: a far drive that doesn't answer holds them back no more)
-            if (is_far[i]) space_far(path[i], &size[i], &avail[i]);
+        // After the local ones: a far drive that doesn't answer holds them back no more. One late, the
+        // rest on its drive (its place and the folder shown on it) aren't asked: each would wait as
+        // long again (step 10's code-health review).
+        bool late[SPACE_PATHS] = { 0 };
+        for (int i = 0; i < n; i++) {
+            if (!is_far[i]) continue;
+            bool skip = false;
+            for (int j = 0; j < i && !skip; j++) skip = late[j] && strcmp(drive[j], drive[i]) == 0;
+            if (skip) size[i] = avail[i] = 0, late[i] = true;
+            else late[i] = !space_far(path[i], &size[i], &avail[i]);
+        }
         pthread_mutex_lock(&space.mu);
         memcpy(space.res, path, sizeof path[0] * (size_t)n);
         memcpy(space.size, size, sizeof size[0] * (size_t)n);
@@ -115,8 +129,11 @@ static void space_ask(const Places *pl, const char *cwd)
     for (int i = 0; i < pl->n && n < SPACE_PATHS - 1; i++)
         if (place_is_drive(pl->p[i].kind)) want[n] = pl->p[i].path, is_far[n] = !mounts_local(mi, want[n]), n += !is_far[n] || !far_stuck(want[n]);
     if (cwd[0] == '/') want[n] = cwd, is_far[n] = far_dir(cwd), n += !is_far[n] || !far_stuck(cwd);
+    static char drive[SPACE_PATHS][PATH_MAX];
+    for (int i = 0; i < n; i++)
+        if (!is_far[i] || !far_drive_of(want[i], drive[i], sizeof drive[i])) drive[i][0] = 0;
     pthread_mutex_lock(&space.mu);
-    for (int i = 0; i < n; i++) snprintf(space.req[i], PATH_MAX, "%s", want[i]), space.req_far[i] = is_far[i];
+    for (int i = 0; i < n; i++) snprintf(space.req[i], PATH_MAX, "%s", want[i]), space.req_far[i] = is_far[i], snprintf(space.req_drive[i], PATH_MAX, "%s", drive[i]);
     space.nreq = n, space.asked = n > 0;
     if (space.asked) pthread_cond_signal(&space.cv);
     pthread_mutex_unlock(&space.mu);

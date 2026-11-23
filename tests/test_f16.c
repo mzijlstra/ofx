@@ -1439,6 +1439,16 @@ static void test_login_keys(void)
     CHECK(u.login_at == UI_LOGIN_DOMAIN && ui_line_active(&u, &l) && l.b == u.login_domain.b);
     ui_login_event(&u, ev_key(UK_UP), STR_EMPTY);
     CHECK(u.login_at == UI_LOGIN_USER);
+    // Tab goes on, Shift+Tab (Tab, ch 1) back: with three fields up the two differ (Shift+Tab went on:
+    // step 10's code-health review).
+    ui_login_event(&u, ev_key(UK_TAB), STR_EMPTY);
+    CHECK(u.login_at == UI_LOGIN_DOMAIN);
+    ui_login_event(&u, (UiEvent){ .key = UK_TAB, .ch = 1 }, STR_EMPTY);
+    CHECK(u.login_at == UI_LOGIN_USER);
+    // A press in one of its fields is input that acts: a status message gives way, as for any press.
+    UiInput pin = ui_input_none();
+    pin.login_field = UI_LOGIN_PASS;
+    CHECK(ui_input_acts(&pin));
     ui_login_event(&u, ev_key(UK_ALL), STR_EMPTY), ui_login_event(&u, ev_key(UK_COPY), STR_EMPTY);
     CHECK(u.copied && u.copy_len == 5);
     u.copied = false;
@@ -2012,11 +2022,31 @@ static void test_trash_far(void)
     CHECK(!trash_far_parse(&ta, b, false, &l, d, 5, &nd, &files, &more) && nd == 0 && files == 0);
     // An E with no T after it, before another: malformed; with its T: one item.
     CHECK(!trash_far_parse(&ta, S("E 0 0 0 0 0 0 1 0\naE 0 0 0 0 0 0 1 0\nbT 1 1 1 0\nxyzN 1\nL\n"), false, &l, NULL, 0, &nd, &files, &more));
-    CHECK(trash_far_parse(&ta, S("E 0 0 0 0 0 0 1 0\naT 1 1 1 0\nxyzN 1\nL\n"), false, &l, NULL, 0, &nd, &files, &more) && l.n == 1 && files == 1);
+    CHECK(trash_far_parse(&ta, S("E 0 0 0 0 0 0 1 0\naT 1 1 1 1\nxyz/N 1\nL\n"), false, &l, NULL, 0, &nd, &files, &more) && l.n == 1 && files == 1);
+    // A T with no top (a far drive's item always has one: Restore checks it came from there): nothing.
+    CHECK(!trash_far_parse(&ta, S("E 0 0 0 0 0 0 1 0\naT 1 1 1 0\nxyzN 1\nL\n"), false, &l, NULL, 0, &nd, &files, &more));
     // Cut anywhere before its end, or a T without its E: nothing.
     for (size_t cut = 0; cut + 1 < len; cut += 7) CHECK(!trash_far_parse(&ta, (Str){ buf, (isize)cut }, false, &l, d, COUNT(d), &nd, &files, &more));
     CHECK(!trash_far_parse(&ta, S("T 1 1 1 1\nabcdN 0\nL\n"), false, &l, NULL, 0, &nd, &files, &more));
     CHECK(trash_far_parse(&ta, S("M 9\nL\n"), false, &l, NULL, 0, &nd, &files, &more) && l.n == 0 && files == 9 && more);
+    free(buf);
+    // A .trashinfo whose Path= ends in a name past NAME_MAX (anything can write one on a stick): that
+    // item shown by its name in files/, the rest still shown (it failed the parse, and with it the
+    // drive's whole trash: step 10's code-health review).
+    char odd[700];
+    snprintf(odd, sizeof odd, "%s/.Trash-%u", at("ftd/odd"), (unsigned)getuid());
+    mkdirs(arena_sprintf(&ta, "%s/files", odd)), mkdirs(arena_sprintf(&ta, "%s/info", odd));
+    char longname[300];
+    memset(longname, 'x', sizeof longname - 1), longname[sizeof longname - 1] = 0;
+    put(arena_sprintf(&ta, "%s/files/long", odd), "");
+    put(arena_sprintf(&ta, "%s/info/long.trashinfo", odd), arena_sprintf(&ta, "[Trash Info]\nPath=d/%s\n", longname));
+    put(arena_sprintf(&ta, "%s/files/b.txt", odd), "");
+    put(arena_sprintf(&ta, "%s/info/b.txt.trashinfo", odd), "[Trash Info]\nPath=b.txt\n");
+    o = open_memstream(&buf, &len);
+    CHECK(trash_far_serve(o, &ta, at("ftd/odd")) == 0);
+    fclose(o);
+    CHECK(trash_far_parse(&ta, (Str){ buf, (isize)len }, true, &l, NULL, 0, &nd, &files, &more) && l.n == 2);
+    for (isize i = 0; i < l.n; i++) CHECK(str_eq(l.e[i].name, S("long")) || str_eq(l.e[i].name, S("b.txt")));
     free(buf);
     // A drive with no trash: none, and nothing to delete.
     mkdirs(at("ftd/bare"));

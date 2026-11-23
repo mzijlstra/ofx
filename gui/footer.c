@@ -301,6 +301,7 @@ static void search_status(char *buf, size_t cap)
         late = ", searched in part: ofx-list's answer was cut short";
     if (app.search_s.held && app.search_done) snprintf(buf, cap, "Not searched: %.*s isn't answering; Ctrl+R tries again", STR_ARG(who));
     else if (app.search_s.none && app.search_done) snprintf(buf, cap, "Not searched: ofx-list didn't start");
+    else if (app.search_s.blind && app.search_done) snprintf(buf, cap, "Not searched: the mount list couldn't be read");
     else if (!inside && !app.ui.search.len)
         snprintf(buf, cap, app.ui.search_inside ? "Text to look for inside files; the name field narrows which (*.ts)" : "A name, or part of one; * and ? as wildcards (*.ts)");
     else if (!app.search_done) snprintf(buf, cap, "Searching\xE2\x80\xA6 %td found%s%s%s", app.list.n, read, sep, skipped);

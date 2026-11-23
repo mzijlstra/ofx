@@ -382,12 +382,13 @@ static void ui_login_step(Ui *u, int d)
 }
 
 // A key while the question is up; it takes every key. The field with the keys edits as the edit
-// line does; Tab, Down and Up go from field to field; Enter connects, Alt+G as a guest, Esc doesn't.
+// line does; Tab and Down go to the next field, Shift+Tab and Up back; Enter connects, Alt+G as a guest, Esc doesn't.
 static UiAction ui_login_event(Ui *u, UiEvent e, Str paste)
 {
     if (ui_line_key(u, ui_login_line(u, u->login_at), e, paste)) return UI_NONE;
     switch (e.key) {
-    case UK_TAB: case UK_DOWN: ui_login_step(u, 1); break;
+    case UK_TAB: ui_login_step(u, e.ch == 1 ? -1 : 1); break;   // (Shift+Tab: back)
+    case UK_DOWN: ui_login_step(u, 1); break;
     case UK_UP: ui_login_step(u, -1); break;
     case UK_ENTER: case UK_SHIFT_ENTER: return ui_login_close(u, UA_LOGIN);
     case UK_ESC: return ui_login_close(u, UA_LOGIN_CANCEL);

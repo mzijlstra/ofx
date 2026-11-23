@@ -7,7 +7,7 @@
 // a dead share can't gather them (F16 step 1 review). Never wait() or waitpid(-1): under
 // SA_NOCLDWAIT they would wait for those too. Included by main.c, before counts.c.
 
-enum { FAR_KILLED_MAX = 16, FAR_READ = 65536, FAR_STUCK_MS = 1000 };
+enum { FAR_KILLED_MAX = 64, FAR_READ = 65536, FAR_STUCK_MS = 1000 };   // (a card's queued asks stop at its first late child: far_late)
 
 static u8 far_mem[MiB(16)];   // what the lister said, for one folder (touched only as it comes)
 
@@ -208,7 +208,7 @@ static void far_hold_as(int pidfd, const char *dir, bool silent)
         snprintf(far.killed[far.nkilled].dir, PATH_MAX, "%s", dir);
         far.nkilled++;
     } else {
-        close(pidfd);   // (sixteen already: this one isn't counted against its folder)
+        close(pidfd);   // (FAR_KILLED_MAX already: this one isn't counted against its folder)
     }
 }
 
@@ -385,16 +385,22 @@ static bool far_stuck(const char *path)
     if (!far_path(path, real, sizeof real, &reaches) || !reaches) return false;   // (through local links too)
     const Mounts *mi = far_mounts();
     if (!far_drive(mi, real, drive, sizeof drive, &gvfs)) return false;
-    pthread_mutex_lock(&far.mu);
-    bool stuck = false;
     // (one killed a moment ago, a lister left as a folder was entered, is gone at once on a share
     // that answers: only one still there FAR_STUCK_MS after its kill says the share isn't
     // answering; step 10 B1, as a relist's lister is often left so)
+    static char dirs[FAR_KILLED_MAX][PATH_MAX];
+    int nd = 0;
     i64 now = now_ms();
-    for (int i = 0; i < far.nkilled && !stuck; i++)
-        stuck = now - far.killed[i].at >= FAR_STUCK_MS && far_drive(mi, far.killed[i].dir, other, sizeof other, &gvfs) && strcmp(other, drive) == 0;
+    pthread_mutex_lock(&far.mu);
+    for (int i = 0; i < far.nkilled; i++)
+        if (now - far.killed[i].at >= FAR_STUCK_MS) snprintf(dirs[nd++], PATH_MAX, "%s", far.killed[i].dir);
     pthread_mutex_unlock(&far.mu);
-    return stuck;
+    // Each child's path resolved as path was (its text may reach the drive through a local link,
+    // `~/nas`, where the drive's own mount point never matched: step 10's code-health review);
+    // outside the lock, as far_path looks at the local parts.
+    for (int i = 0; i < nd; i++)
+        if (far_path(dirs[i], other, sizeof other, &reaches) && reaches && far_drive(mi, other, real, sizeof real, &gvfs) && strcmp(real, drive) == 0) return true;
+    return false;
 }
 
 // Whether path is on a gvfs share, which has no trash (step 3 review).

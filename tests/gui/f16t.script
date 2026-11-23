@@ -57,3 +57,10 @@ key esc
 key f9
 key f9
 expect sidemode=places
+# Properties of the card from the folder above (local): the card's own drive decides, never the folder
+# shown's (it was walked here: step 10's code-health review).
+key backspace
+wait-for 3000 faron=0 n=1 sel=card
+key ctrl-i
+wait-for 2000 props=1 propname=card propdone=0 propcount=1 propsaid=not_counted_on_a_removable_drive
+key esc

@@ -12,6 +12,7 @@ enum { FTR_MAX = PLACES_MAX, FTR_CHILD_MS = 3000 };
 typedef struct {
     char  mount[PATH_MAX];
     bool  asked, again;   // waits for the thread or being read; asked again while read (its answer may be old)
+    bool  gone;           // its drive went while its child ran: shows nothing, let go when the thread is done
     char *text;           // what its child last said (in ftr_pool); NULL: nothing yet
     isize len;
 } FtrEntry;
@@ -81,6 +82,10 @@ static void *ftr_loop(void *arg)
         pthread_mutex_lock(&ftrash.mu);
         e = ftr_find(mount);   // (still there: entries only go in the main thread's ftr_ask, under the lock)
         if (!e) continue;
+        if (e->gone) {   // (its drive went meanwhile: let go now)
+            *e = ftrash.e[--ftrash.n];
+            continue;
+        }
         e->asked = e->again;
         if (end != FCE_ANSWERED || len == sizeof ftr_buf) continue;   // (none, or more than it holds: as before)
         if (e->text && e->len == len && memcmp(e->text, ftr_buf, (size_t)len) == 0) continue;
@@ -120,11 +125,16 @@ static void ftr_set(const char *const *mounts, int n, bool ask)
     bool stuck[FTR_MAX];
     for (int i = 0; i < n && i < FTR_MAX; i++) stuck[i] = far_stuck(mounts[i]);
     pthread_mutex_lock(&ftrash.mu);
-    for (int i = 0; i < ftrash.n;) {   // (gone: let go, unless the thread reads it: then kept, said nothing of)
+    // Gone: let go, unless the thread reads it: then kept until it is done, showing nothing (its
+    // items stayed in the Trash until the next mount change: step 10's code-health review).
+    for (int i = 0; i < ftrash.n;) {
+        FtrEntry *e = &ftrash.e[i];
         bool want = false;
-        for (int k = 0; k < n && !want; k++) want = strcmp(ftrash.e[i].mount, mounts[k]) == 0;
-        if (want || ftrash.e[i].asked) i++;
-        else ftrash.e[i] = ftrash.e[--ftrash.n];
+        for (int k = 0; k < n && !want; k++) want = strcmp(e->mount, mounts[k]) == 0;
+        e->gone = !want;
+        if (!want && e->asked) e->text = NULL, e->len = 0, e->again = false;
+        if (want || e->asked) i++;
+        else *e = ftrash.e[--ftrash.n];
     }
     for (int k = 0; k < n && k < FTR_MAX; k++) {
         FtrEntry *e = ftr_find(mounts[k]);
@@ -146,7 +156,7 @@ static void ftr_read(Arena *a, bool show_hidden, Listing *l, TrashDoomed *doomed
     *nd = *files = 0, *more = false;
     pthread_mutex_lock(&ftrash.mu);
     for (int i = 0; i < ftrash.n; i++) {
-        if (!ftrash.e[i].text) continue;
+        if (!ftrash.e[i].text || ftrash.e[i].gone) continue;
         Listing got;
         isize d, f;
         bool m;

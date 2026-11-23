@@ -475,7 +475,12 @@ static int trash_far_serve(FILE *o, Arena *a, const char *mount)
     if (!trash_list(a, &d, true, (Sort){ 0 }, &l, &err)) return fprintf(o, "X 12: %s\n", err.msg), 1;
     for (isize i = 0; i < l.n; i++) {
         const TrashItem *t = l.e[i].trash;
-        far_put_entry(o, &l.e[i]);
+        // Its name from its .trashinfo's Path=, which anything may have written: one that comes out
+        // empty (`Path=foo/`) or past NAME_MAX would fail the parse, and with it the drive's whole
+        // trash (step 10's code-health review). Its name in files/ then, as Nemo shows it.
+        Entry e = l.e[i];
+        if (e.name.len < 1 || e.name.len > NAME_MAX) e.name = path_base(str_from_c(t->file));
+        far_put_entry(o, &e);
         fprintf(o, "T %zu %zu %zu %zu\n", strlen(t->file), strlen(t->info), strlen(t->from), strlen(t->top));
         fputs(t->file, o), fputs(t->info, o), fputs(t->from, o), fputs(t->top, o);
     }
@@ -544,7 +549,7 @@ static bool trash_far_parse(Arena *a, Str b, bool show_hidden, Listing *items, T
                 continue;
             }
             isize sum = v[0] + v[1] + v[2] + v[3];
-            if (!have || v[0] < 1 || v[1] < 1 || v[2] < 1 || v[0] >= PATH_MAX || v[1] >= PATH_MAX || v[2] >= PATH_MAX || v[3] >= PATH_MAX || b.len - at < sum) goto bad;
+            if (!have || v[0] < 1 || v[1] < 1 || v[2] < 1 || v[3] < 1 || v[0] >= PATH_MAX || v[1] >= PATH_MAX || v[2] >= PATH_MAX || v[3] >= PATH_MAX || b.len - at < sum) goto bad;
             have = false;
             if (shown && items) {
                 TrashItem *ti = arena_try_new(a, TrashItem, 1);
