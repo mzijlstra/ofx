@@ -2018,7 +2018,7 @@ static void test_trash_far(void)
     // One place too few for what Empty Trash deletes: nothing.
     CHECK(!trash_far_parse(&ta, b, false, &l, d, 5, &nd, &files, &more) && nd == 0 && files == 0);
     // An E with no T after it, before another: malformed; with its T: one item.
-    CHECK(!trash_far_parse(&ta, S("E 0 0 0 0 0 0 1 0\naE 0 0 0 0 0 0 1 0\nbT 1 1 1 0\nxyzN 1\nL\n"), false, &l, NULL, 0, &nd, &files, &more));
+    CHECK(!trash_far_parse(&ta, S("E 0 0 0 0 0 0 1 0\naE 0 0 0 0 0 0 1 0\nbT 1 1 1 1\nxyz/N 1\nL\n"), false, &l, NULL, 0, &nd, &files, &more));
     CHECK(trash_far_parse(&ta, S("E 0 0 0 0 0 0 1 0\naT 1 1 1 1\nxyz/N 1\nL\n"), false, &l, NULL, 0, &nd, &files, &more) && l.n == 1 && files == 1);
     // A T with no top (a far drive's item always has one: Restore checks it came from there): nothing.
     CHECK(!trash_far_parse(&ta, S("E 0 0 0 0 0 0 1 0\naT 1 1 1 0\nxyzN 1\nL\n"), false, &l, NULL, 0, &nd, &files, &more));
@@ -2175,9 +2175,21 @@ static void test_far_request(void)
     isize n = far_request_put(buf, sizeof buf, args);
     CHECK(n > 0 && memcmp(buf, "do 4\n6\nrename6\n/far/d3\na\nb0\n", (size_t)n) == 0);
     CHECK(far_request_parse(&ta, (Str){ buf, n }, argv, COUNT(argv)) == 4 && strcmp(argv[2], "a\nb") == 0 && argv[3][0] == 0 && !argv[4]);
-    CHECK(far_request_put(buf, 10, args) == -1);   // (doesn't fit)
     for (isize cut = 0; cut < n; cut++) CHECK(far_request_parse(&ta, (Str){ buf, cut }, argv, COUNT(argv)) == -1);
     CHECK(far_request_parse(&ta, (Str){ buf, n }, argv, 4) == -1);   // (more fields than argv holds, with its NULL)
+    CHECK(far_request_parse(&ta, (Str){ buf, n }, argv, 5) == 4);
+    // Doesn't fit: nothing written past cap (a field, then the header itself).
+    static char small[32];
+    memset(small, 'Z', sizeof small);
+    CHECK(far_request_put(small, 12, args) == -1 && small[12] == 'Z');
+    CHECK(far_request_put(small, 3, args) == -1);
+    // More fields than a request takes: refused.
+    static const char *many[FAR_REQ_FIELDS + 2];
+    for (int i = 0; i <= FAR_REQ_FIELDS; i++) many[i] = "x";
+    static char big[FAR_REQ_FIELDS * 8];
+    CHECK(far_request_put(big, sizeof big, many) == -1);
+    many[FAR_REQ_FIELDS] = NULL;
+    CHECK(far_request_put(big, sizeof big, many) > 0);
     CHECK(far_request_parse(&ta, S("do 1\n3\na\0b"), argv, COUNT(argv)) == -1);   // (a NUL: no path holds one)
     CHECK(far_request_parse(&ta, S("do 0\n"), argv, COUNT(argv)) == -1 && far_request_parse(&ta, S("ok 1\n1\nx"), argv, COUNT(argv)) == -1);
     CHECK(far_request_parse(&ta, S("do 1\n1\nxy"), argv, COUNT(argv)) == -1);   // (bytes past its end)

@@ -1412,6 +1412,10 @@ static void test_unmounted(Places *pl)
     // (review, 2026-10-30: 300 loops hid all four).
     for (int k = 0; k < 300; k++) mkdirs(at("blk/sys/loop%d", k));
     mkdirs(at("blk/sys/ram0")), mkdirs(at("blk/sys/zram0")), mkdirs(at("blk/sys/dm-0")), mkdirs(at("blk/sys/md0")), mkdirs(at("blk/sys/nbd0"));
+    // md0 as a drive would be (removable, a file system, nothing on it): still never one to mount
+    // (a RAID's; step 10's code-health review: the skip list was untested).
+    mkdirs(at("blk/sys/md0/holders")), put(at("blk/sys/md0/removable"), "1\n"), put(at("blk/sys/md0/dev"), "9:0\n"), put(at("blk/sys/md0/size"), "2000000\n");
+    put(at("blk/udev/b9:0"), fs);
     env_set("HOME", "/home/m");
     places_load(&ta, pl, at("places/none"), at("blk/mountinfo"), at("blk/sys"), at("blk/udev"));
     const char *want[][3] = { { "/dev/sdb1", "MY STICK" }, { "/dev/sdc1", "32 GB Drive" }, { "/dev/sdi1", "1.0 GB Drive" }, { "/dev/sdw", "WHOLE" } };
