@@ -590,7 +590,10 @@ MUTANTS += [
     (PL, "    return p->kind == PL_REMOVABLE && strncmp(p->dev, \"/dev/\", 5) == 0;", "    return place_is_drive(p->kind) && strncmp(p->dev, \"/dev/\", 5) == 0;"),
     (SP, "        n += take;", "        n += (size_t)r;"),
     (SP, "(size_t)r < room ? (size_t)r : room;", "(size_t)r;"),
-    ('fs/spawn.c', '"\\"$2\\" unmount -b \\"$1\\" && echo OFX-UNMOUNTED && \\"$2\\" power-off', '"\\"$2\\" unmount -b \\"$1\\"; echo OFX-UNMOUNTED && \\"$2\\" power-off'),
+    ('fs/spawn.c', '"\\"$2\\" unmount -b \\"$1\\" && echo OFX-UNMOUNTED && { [', '"\\"$2\\" unmount -b \\"$1\\"; echo OFX-UNMOUNTED && { ['),   # (retargeted, step 10's code-health review)
+    ('fs/spawn.c', '[ -z \\"$3\\" ] || \\"$2\\" lock -b \\"$3\\"; } && ', ''),   # (the crypt lock: step 10's code-health review)
+    ('fs/spawn.c', 'power-off -b \\"${3:-$1}\\"', 'power-off -b \\"$1\\"'),
+    ('fs/spawn.c', '|| \\"$2\\" lock -b \\"$3\\"; } && ', '|| \\"$2\\" lock -b \\"$3\\"; } ; '),
     (SP, "    return done && unmounted ? EJECT_DONE : unmounted ? EJECT_UNMOUNTED : EJECT_FAILED;", "    return done ? EJECT_DONE : unmounted ? EJECT_UNMOUNTED : EJECT_FAILED;"),
     (SP, "        else if (line.len && !why[0]) snprintf(why, cap, \"%.*s\", STR_ARG(line));", "        else if (line.len) snprintf(why, cap, \"%.*s\", STR_ARG(line));"),
     (SP, "        line = str_trim(line);\n        if (str_eq(line, S(\"OFX-UNMOUNTED\")))", "        if (str_eq(line, S(\"OFX-UNMOUNTED\")))"),
@@ -1707,7 +1710,16 @@ MUTANTS += [
     ('fs/guard.c', '    if (ops_resolve(path, r, sizeof r) && path_below(r, ops_root)) return true;', '    if (ops_resolve(path, r, sizeof r)) return true;'),
     ('fs/job.c', '    return path_within(d, s);', '    return path_below(d, s);'),
     ('fs/places.c', ' || path_below(mp, "/media") ||', ' ||'),
-    ('fs/places.c', ' || (places_test_media[0] && path_below(mp, places_test_media)))', ')'),
+    ('fs/places.c', ' || (places_test_media[0] && path_below(mp, places_test_media));', ';'),   # (retargeted, step 10's code-health review)
+    ('fs/places.c', '        bool removable = m && strcmp(m->mp, mp) == 0 && m->removable;', '        bool removable = m && m->removable;'),
+    ('fs/places.c', 'places_add(pl, removable ? PL_REMOVABLE : PL_MOUNT, mp, STR_EMPTY);', 'places_add(pl, udisks ? PL_REMOVABLE : PL_MOUNT, mp, STR_EMPTY);'),
+    ('fs/places.c', '        p->udisks = udisks;\n', ''),
+    ('fs/places.c', '        if (removable && !sys_crypt_under(sb, m->dev, p->lock, sizeof p->lock)) p->lock[0] = 0;\n', ''),
+    ('fs/places.c', '    return p->kind == PL_MOUNT && p->udisks && strncmp(p->dev, "/dev/", 5) == 0;', '    return p->kind == PL_MOUNT && strncmp(p->dev, "/dev/", 5) == 0;'),
+    ('fs/places.c', '    return p->kind == PL_MOUNT && p->udisks && strncmp(p->dev, "/dev/", 5) == 0;', '    return p->kind == PL_MOUNT && p->udisks;'),
+    ('fs/paths.c', '    if (strncmp(w, "CRYPT-", 6) != 0) return false;', ''),
+    ('fs/paths.c', '    return n == 1 && snprintf(out, cap, "/dev/%s", slave) < (int)cap;', '    return snprintf(out, cap, "/dev/%s", slave) < (int)cap;'),
+    ('fs/paths.c', '        if (sscanf(w, "%u:%u", &maj, &min) == 2 && makedev(maj, min) == dev) snprintf(nm, sizeof nm, "%s", de->d_name);', '        if (sscanf(w, "%u:%u", &maj, &min) == 2) snprintf(nm, sizeof nm, "%s", de->d_name);'),
     ('fs/places.c', '        if (pl->n == before) continue;\n', ''),
     ('fs/places.c', 'if (path_within(path, p) && (best < 0 || n > best_n)) best = i, best_n = n;', 'if (path_within(path, p) && best < 0) best = i, best_n = n;'),
     ('fs/places.c', '    if (!file_uri_path(*uri, path, cap)) return path[0] = 0, false;', '    file_uri_path(*uri, path, cap);'),
@@ -1910,8 +1922,8 @@ MUTANTS += [
 
 # ---- the places, then the drives (2026-10-30: back from a day with the drives on top)
 MUTANTS += [
-    (PL, '    places_head(pl, "Drives");\n    Str mi = read_file(scratch, mountinfo);\n    places_add_mounts(pl, mi);\n', '    Str mi = read_file(scratch, mountinfo);\n'),
-    (PL, '    ArenaMark mark = arena_mark(scratch);\n    places_head(pl, "Places");', '    ArenaMark mark = arena_mark(scratch);\n    places_head(pl, "Drives");\n    places_add_mounts(pl, read_file(scratch, mountinfo));\n    places_head(pl, "Places");'),
+    (PL, '    places_head(pl, "Drives");\n    Str mi = read_file(scratch, mountinfo);\n    places_add_mounts(scratch, pl, mi, sysblock);\n', '    Str mi = read_file(scratch, mountinfo);\n'),
+    (PL, '    ArenaMark mark = arena_mark(scratch);\n    places_head(pl, "Places");', '    ArenaMark mark = arena_mark(scratch);\n    places_head(pl, "Drives");\n    places_add_mounts(scratch, pl, read_file(scratch, mountinfo), sysblock);\n    places_head(pl, "Places");'),   # (retargeted: places_add_mounts' arguments)
     ('fs/places.c', 'place_is_drive(pl->p[i].kind) == place_is_drive(kind) && place_is_net', 'pl->p[i].kind == kind && place_is_net'),   # (retargeted, step 8 A)
     (PL, '(best < 0 || n > best_n)) best = i', '(best < 0 || n >= best_n)) best = i'),
 ]
@@ -1950,9 +1962,8 @@ MUTANTS += [
     (PL, ' && octal_decode(source, src, sizeof src) && strcmp(src, dev) == 0)', ' && octal_decode(source, src, sizeof src))'),
     (PL, '    qsort(names, (size_t)nn, sizeof names[0], (int (*)(const void *, const void *))strcmp);   // sda1 before sdb1\n', ''),
     (PL, 'i64 size = sectors.len ? strtoll(arena_cstr(scratch, sectors), NULL, 10) * 512 : 0;', 'i64 size = sectors.len ? strtoll(arena_cstr(scratch, sectors), NULL, 10) : 0;'),
-    (PL, 'str_eq(sys_line(scratch, sysblock, name, "removable"), S("1")) || ', ''),
-    (PL, ' || str_eq(sys_line(scratch, sysblock, name, "../removable"), S("1"))', ''),
-    (PL, ' ||\n                         str_eq(udev_get(data, "ID_BUS"), S("usb"));', ';'),
+    (PL, '        bool removable = sys_removable(sysblock, name, 0) || ', '        bool removable = '),   # (retargeted: the far rule's, step 10's code-health review)
+    (PL, ' || str_eq(udev_get(data, "ID_BUS"), S("usb"));   // (the far rule', ';   // (the far rule'),
     (PL, 'bool wanted = size > 0 && ', 'bool wanted = '),
     (PL, '&& str_eq(udev_get(data, "ID_FS_USAGE"), S("filesystem")) ', ''),
     (PL, ' && !str_eq(udev_get(data, "UDISKS_IGNORE"), S("1"))', ''),
@@ -1987,8 +1998,9 @@ MUTANTS += [
 ]
 MUTANTS += [
     # Unmount (2026-10-30)
-    ('fs/spawn.c', '    udisks_sh_argv("\\"$2\\" unmount -b \\"$1\\" && echo OFX-UNMOUNTED", dev, udisks, argv);', '    udisks_sh_argv("\\"$2\\" unmount -b \\"$1\\" && echo OFX-UNMOUNTED && \\"$2\\" power-off -b \\"$1\\"", dev, udisks, argv);'),
-    ('ui/menus.c', '    case UM_UNMOUNT_IT: return k == UI_CTX_DRIVE || k == UI_CTX_SHARE;', '    case UM_UNMOUNT_IT: return k == UI_CTX_SHARE;'),   # (retargeted, step F)
+    ('fs/spawn.c', '    udisks_sh_argv("\\"$2\\" unmount -b \\"$1\\" && echo OFX-UNMOUNTED", dev, udisks, "", argv);', '    udisks_sh_argv("\\"$2\\" unmount -b \\"$1\\" && echo OFX-UNMOUNTED && \\"$2\\" power-off -b \\"$1\\"", dev, udisks, "", argv);'),
+    ('ui/menus.c', '    case UM_UNMOUNT_IT: return k == UI_CTX_DRIVE || k == UI_CTX_DISK || k == UI_CTX_SHARE;', '    case UM_UNMOUNT_IT: return k == UI_CTX_SHARE;'),   # (retargeted, step F)
+    ('ui/menus.c', 'k == UI_CTX_DRIVE || k == UI_CTX_DISK || k == UI_CTX_SHARE;', 'k == UI_CTX_DRIVE || k == UI_CTX_SHARE;'),
 ]
 
 # ---- F10 step 1: ofx.conf (2026-10-30)
@@ -2348,7 +2360,7 @@ MUTANTS += [
     ('fs/guard.c', '    return stat(path, &st) == 0 && S_ISREG(st.st_mode) && access(path, X_OK) == 0;', '    return access(path, X_OK) == 0;'),
     ('fs/spawn.c', '    int rc = posix_spawn(pid, full, &fa, &attr, argv, environ);', '    int rc = posix_spawnp(pid, argv[0], &fa, &attr, argv, environ);'),
     ('fs/git.c', '    if (binds.common[0] && !ops_allowed(binds.common, &err)) return', '    if (false) return'),
-    ('fs/spawn.c', '    udisks_sh_argv("\\"$2\\" unmount -b \\"$1\\" && echo OFX-UNMOUNTED && \\"$2\\" power-off -b \\"$1\\" && echo OFX-EJECTED", dev, udisks, argv);', '    udisks_sh_argv("udisksctl unmount -b \\"$1\\" && echo OFX-UNMOUNTED && udisksctl power-off -b \\"$1\\" && echo OFX-EJECTED", dev, udisks, argv);'),
+    ('fs/spawn.c', '\\"$2\\" power-off -b', 'udisksctl power-off -b'),   # (retargeted, step 10's code-health review: the one resolved, not PATH's)
     # F12 code-health step 3: menus and keys agree, the branch menu's ways in, End
     ('ui/prompts.c', '        if (u->crumb_at >= in->crumb_n) return ui_branch_open(u, true), true;', '        if (u->crumb_at >= in->crumb_n) return ui_branch_open(u, false), true;'),
     ('ui/handle.c', '        if (files && !ui_allows(u, UA_RENAME)) return *out = ui_view_act(u, (UiAction){ UA_RENAME, 0, false }), true;\n', ''),
@@ -2835,7 +2847,8 @@ MUTANTS += [
     ('fs/places.c', '        if (label.len == 0) snprintf(name, sizeof name, share[0] ? "%s on %s" : "%s%s", share, host), label = str_from_c(name);', ''),   # (retargeted, step 7a)
     # (dropped, step 7e: the Network section always has Browse Network now (step 7e): never empty)
     ('fs/places.c', '&& place_is_net(pl->p[i].kind) == place_is_net(kind) && strcmp', '&& strcmp'),
-    ('fs/places.c', '    return place_ejectable(p) || p->kind == PL_SHARE;', '    return place_ejectable(p);'),
+    ('fs/places.c', '    return place_ejectable(p) || place_disk_unmountable(p) || p->kind == PL_SHARE;', '    return place_ejectable(p) || p->kind == PL_SHARE;'),
+    ('fs/places.c', '    return place_ejectable(p) || place_disk_unmountable(p) || p->kind == PL_SHARE;', '    return place_ejectable(p) || place_disk_unmountable(p);'),
     ('fs/places.c', '    case PL_SHARE:\n    case PL_NETBM: names[n++] = S("folder-remote"); break;', ''),
     ('ui/helpers.c', '    if (sh.len > 1 && sh.p[0] == \'/\' && ui_under(cw, sh) && label) {', '    if (sh.len > 1 && sh.p[0] == \'/\' && label) {'),
     ('ui/helpers.c', '    if (sh.len > 1 && sh.p[0] == \'/\' && ui_under(cw, sh) && label) {', '    if (sh.len > 1 && sh.p[0] == \'/\' && ui_under(cw, sh)) {'),

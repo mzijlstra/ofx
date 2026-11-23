@@ -181,11 +181,15 @@ printf 'file://%s/tree/bdir Bee\n' "$T" > "$T/config/gtk-3.0/bookmarks"
 mi btrfs
 mkdir -p "$T/many/zz" "$T/media/OFXUSB"; for i in $(seq -w 0 69); do mkdir "$T/many/d$i"; done
 head -c 8388608 /dev/zero > "$T/big.bin"
-rs f6 OFX_TEST_COPY_DELAY_MS=200 OFX_TEST_MEDIA="$T/media" OFX_TEST_MOUNTINFO="$T/mountinfo" -- "$T/tree"
+# (the stick the script mounts, sdz1 at 8:17, on a USB bus by a stand-in /sys: Eject is a removable
+# drive's, by the kernel's word; step 10's code-health review)
+mkdir -p "$T/sys/devices/pci0/usb3/3-1/block/sdz/sdz1" "$T/sys/class/block"; echo 8:17 > "$T/sys/devices/pci0/usb3/3-1/block/sdz/sdz1/dev"
+ln -s ../../devices/pci0/usb3/3-1/block/sdz/sdz1 "$T/sys/class/block/sdz1"
+rs f6 OFX_TEST_COPY_DELAY_MS=200 OFX_TEST_MEDIA="$T/media" OFX_TEST_MOUNTINFO="$T/mountinfo" OFX_TEST_SYSBLOCK="$T/sys/class/block" -- "$T/tree"
 # f6b with the drives' space 30 s late (a hung drive): the window answers meanwhile and quits at once
 # (under 25 s: with 10 and 9 s it failed with six runs at once, 2026-10-26).
 start=$(date +%s)
-rs f6b OFX_TEST_SPACE_DELAY_MS=30000 OFX_TEST_MEDIA="$T/media" OFX_TEST_MOUNTINFO="$T/mountinfo" -- "$T/tree"
+rs f6b OFX_TEST_SPACE_DELAY_MS=30000 OFX_TEST_MEDIA="$T/media" OFX_TEST_MOUNTINFO="$T/mountinfo" OFX_TEST_SYSBLOCK="$T/sys/class/block" -- "$T/tree"
 took=$(( $(date +%s) - start )); if [ "$took" -ge 25 ]; then cat "$T/times"; echo "f6b: FAILED, took ${took}s (the space thread held the quit?)"; fail=1; else echo "f6b: quit in ${took}s with the space 30s late"; fi
 fi
 if want usb; then

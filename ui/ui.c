@@ -304,7 +304,7 @@ enum { UI_LOGIN_USER, UI_LOGIN_DOMAIN, UI_LOGIN_PASS, UI_LOGIN_FIELDS };
 // mounted share Unmount; the Trash Empty Trash; a place without a folder yet (a drive not mounted, a
 // network bookmark) Mount alone; Browse Network's row (F16 step 7e) Open and Open in New Tab alone. One word where
 // six flags could contradict (the code-health review's step F).
-typedef enum { UI_CTX_DIR, UI_CTX_PLACE, UI_CTX_DRIVE, UI_CTX_SHARE, UI_CTX_TRASH, UI_CTX_BRINGS, UI_CTX_NETWORK } UiCtxKind;
+typedef enum { UI_CTX_DIR, UI_CTX_PLACE, UI_CTX_DRIVE, UI_CTX_DISK, UI_CTX_SHARE, UI_CTX_TRASH, UI_CTX_BRINGS, UI_CTX_NETWORK } UiCtxKind;   // (DISK: a drive that only unmounts)
 
 // What Connect to Server's question is for (F16 steps 4 and 7c): a share's login (user, domain,
 // password, and Guest), an SFTP server's (user and password: no domain, no guest), or a key's

@@ -33,6 +33,8 @@ typedef struct {
     PlaceKind kind;
     i64       size, avail;      // a drive's, in bytes (gui/space.c reads them); size 0 when unknown
     char      dev[256];         // a drive's source in mountinfo (/dev/sdd1), "" when it has none
+    char      lock[256];        // a removable drive's dm-crypt device to lock before its power-off (/dev/sda1), "" for none
+    bool      udisks;           // mounted where udisks mounts (/run/media, /media): Unmount offered, removable or not
 } Place;
 
 typedef struct {
@@ -45,17 +47,25 @@ static bool place_is_drive(PlaceKind k)
     return k == PL_ROOT || k == PL_MOUNT || k == PL_REMOVABLE;
 }
 
-// Whether a place is a drive that can be ejected (F6.1): a removable one, with a device under
-// /dev (not a FUSE or network source udisks knows nothing of).
+// Whether a place is a drive that can be ejected (F6.1): a removable one (sys_removable: the
+// kernel's word, as for far; step 10's code-health review, it was the mount point's folder), with a
+// device under /dev (not a FUSE or network source udisks knows nothing of).
 static bool place_ejectable(const Place *p)
 {
     return p->kind == PL_REMOVABLE && strncmp(p->dev, "/dev/", 5) == 0;
 }
 
-// Whether a place has an unmount button: a removable drive (udisksctl), or a share (gio mount -u).
+// Whether a place is a drive udisks mounted that isn't removable (an internal disk under
+// /run/media): Unmount, never a power-off (Michael, 2026-11-23).
+static bool place_disk_unmountable(const Place *p)
+{
+    return p->kind == PL_MOUNT && p->udisks && strncmp(p->dev, "/dev/", 5) == 0;
+}
+
+// Whether a place has an unmount button: a drive (udisksctl), or a share (gio mount -u).
 static bool place_unmountable(const Place *p)
 {
-    return place_ejectable(p) || p->kind == PL_SHARE;
+    return place_ejectable(p) || place_disk_unmountable(p) || p->kind == PL_SHARE;
 }
 
 static bool place_is_net(PlaceKind k)
@@ -134,28 +144,36 @@ static void places_add_bookmarks(Places *pl, Str text)
     }
 }
 
-// For the tests: mounts under this folder count as removable drives, as under /run/media (a test
-// can't mount a USB stick, nor write under /run/media). gui/ sets it from OFX_TEST_MEDIA.
+// For the tests: mounts under this folder count as udisks's, as under /run/media (a test can't
+// mount a USB stick, nor write under /run/media). gui/ sets it from OFX_TEST_MEDIA.
 static char places_test_media[PATH_MAX];
 
 
 // mountinfo's fifth field is the mount point: `/`, and anything under /mnt, /media or /run/media.
-static void places_add_mounts(Places *pl, Str text)
+// Removable by the kernel (sys_removable, through the parsed list; sb NULL: none), as a far drive
+// is: Michael's card at /mnt/sd ejects, an internal disk udisks put under /run/media only unmounts.
+static void places_add_mounts(Arena *scratch, Places *pl, Str text, const char *sb)
 {
+    ArenaMark mark = arena_mark(scratch);
+    Mounts ms = mounts_parse_in(scratch, text, sb);
     isize at = 0;
     for (Str line; next_line(text, &at, &line);) {
         char mp[PATH_MAX];
         Str type, src;
         if (!mountinfo_line(line, mp, sizeof mp, &type, &src)) continue;
         int before = pl->n;
+        bool udisks = path_below(mp, "/run/media") || path_below(mp, "/media") || (places_test_media[0] && path_below(mp, places_test_media));
+        const MountEnt *m = mounts_at(&ms, mp);
+        bool removable = m && strcmp(m->mp, mp) == 0 && m->removable;
         if (strcmp(mp, "/") == 0) places_add(pl, PL_ROOT, mp, S("File System"));
-        else if (path_below(mp, "/run/media") || path_below(mp, "/media") || (places_test_media[0] && path_below(mp, places_test_media)))
-            places_add(pl, PL_REMOVABLE, mp, STR_EMPTY);
-        else if (path_below(mp, "/mnt")) places_add(pl, PL_MOUNT, mp, STR_EMPTY);
+        else if (udisks || path_below(mp, "/mnt")) places_add(pl, removable ? PL_REMOVABLE : PL_MOUNT, mp, STR_EMPTY);
         if (pl->n == before) continue;
         Place *p = &pl->p[pl->n - 1];
+        p->udisks = udisks;
         if (!octal_decode(src, p->dev, sizeof p->dev)) p->dev[0] = 0;
+        if (removable && !sys_crypt_under(sb, m->dev, p->lock, sizeof p->lock)) p->lock[0] = 0;
     }
+    arena_restore(scratch, mark);
 }
 
 // ---- XDG user directories -------------------------------------------------------------------
@@ -297,7 +315,7 @@ static bool mounted_dev(Str mountinfo, const char *dev)
 
 // The drives a click could mount: a file system on it (not an encrypted one: unlocking asks a
 // passphrase, later), not empty, not mounted, nothing on top of it (a device mapper's), not one
-// udisks is told to ignore, and removable or on USB (no unmounted internal partitions). Named by
+// udisks is told to ignore, and removable (sys_removable) or on USB (no unmounted internal partitions). Named by
 // their label, else their size.
 static void places_add_unmounted(Arena *scratch, Places *pl, const char *sysblock, const char *udev, Str mountinfo)
 {
@@ -327,8 +345,7 @@ static void places_add_unmounted(Arena *scratch, Places *pl, const char *sysbloc
         Str data = STR_EMPTY;
         if (devno.len && snprintf(path, sizeof path, "%s/b%.*s", udev, STR_ARG(devno)) < (int)sizeof path) data = read_file(scratch, path);
         snprintf(path, sizeof path, "%s/%s/holders", sysblock, name);
-        bool removable = str_eq(sys_line(scratch, sysblock, name, "removable"), S("1")) || str_eq(sys_line(scratch, sysblock, name, "../removable"), S("1")) ||
-                         str_eq(udev_get(data, "ID_BUS"), S("usb"));
+        bool removable = sys_removable(sysblock, name, 0) || str_eq(udev_get(data, "ID_BUS"), S("usb"));   // (the far rule's, SD cards by their bus too: step 10's code-health review)
         bool wanted = size > 0 && str_eq(udev_get(data, "ID_FS_USAGE"), S("filesystem")) && !str_eq(udev_get(data, "UDISKS_IGNORE"), S("1")) &&
                       removable && dir_empty(path) && !mounted_dev(mountinfo, dev);
         char label[256] = "";
@@ -373,7 +390,7 @@ static void places_load(Arena *scratch, Places *pl, const char *bookmarks, const
     places_add(pl, PL_TRASH, TRASH_URI, S("Trash"));
     places_head(pl, "Drives");
     Str mi = read_file(scratch, mountinfo);
-    places_add_mounts(pl, mi);
+    places_add_mounts(scratch, pl, mi, sysblock);
     if (sysblock && udev) places_add_unmounted(scratch, pl, sysblock, udev, mi);
     arena_restore(scratch, mark);
 }

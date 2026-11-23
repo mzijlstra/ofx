@@ -308,6 +308,10 @@ static void test_ctx_folder_menu(void)
     // A mounted share (F16 step 5): Unmount, no Eject, no Cut or Copy (a place).
     u.ctx_kind = UI_CTX_SHARE;
     CHECK(ui_menu_shown(&u, UM_UNMOUNT_IT) && !ui_menu_shown(&u, UM_EJECT_IT) && !ui_menu_shown(&u, UM_COPY_IT) && ui_menu_shown(&u, UM_OPEN_IT));
+    // A drive that isn't removable (an internal disk under /run/media; step 10's code-health review):
+    // Unmount, never Eject's power-off.
+    u.ctx_kind = UI_CTX_DISK;
+    CHECK(ui_menu_shown(&u, UM_UNMOUNT_IT) && !ui_menu_shown(&u, UM_EJECT_IT) && !ui_menu_shown(&u, UM_COPY_IT));
     u.ctx_kind = UI_CTX_DIR;
     CHECK(ui_menu_shown(&u, UM_COPY_IT) && !ui_menu_shown(&u, UM_UNMOUNT_IT));
     // A drive not mounted yet (2026-10-30): Mount alone.

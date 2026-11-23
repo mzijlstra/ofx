@@ -14,7 +14,8 @@ wait-for 3000 sides=^Places|Home|Bee|Trash|^Drives|File_System|OFXUSB|^Network|B
 # in its icon's place (F6.1). The fake udisksctl logs; a step named in udisks-fail fails.
 point-ui side-row 5
 hover-here
-expect sidehover=5 hovernum=used ejectbtn=0
+# (the stick is far now: its space comes by ofx-list --df, a moment later; step 10's code-health review)
+wait-for 3000 sidehover=5 hovernum=used ejectbtn=0
 shot f61-used.png
 point-ui side-row 6
 hover-here
@@ -50,7 +51,8 @@ key ctrl-c
 key ctrl-l
 type media/OFXUSB
 key enter
-wait-for 2000 cwdavail=1 n=0
+# (far, as a removable drive: its lister says it can be written to; step 10 D)
+wait-for 3000 cwdavail=1 n=0 faron=1 farloading=0 canwrite=1
 key ctrl-v
 wait-for 2000 jobs=1
 point-ui side-row 6
@@ -67,6 +69,29 @@ hover-here
 expect sidehover=0 hovernum=- ejectbtn=0
 sh printf '33 1 0:31 / / rw - btrfs /dev/x rw\n' > "$OFX_ROOT/mountinfo"
 wait-for 3000 sides=^Places|Home|Bee|Trash|^Drives|File_System|^Network|Browse_Network
+# An internal disk udisks mounted there (not removable by the kernel: no /sys entry says so): its
+# button unmounts, never a power-off (Michael, 2026-11-23), and its menu has no Eject.
+sh mkdir -p "$OFX_ROOT/media/DATA" && : > "$OFX_ROOT/spawn.log" && printf '33 1 0:31 / / rw - btrfs /dev/x rw\n51 33 8:33 / %s rw - ext4 /dev/sdc1 rw\n' "$OFX_ROOT/media/DATA" > "$OFX_ROOT/mountinfo"
+wait-for 3000 sides=^Places|Home|Bee|Trash|^Drives|File_System|DATA|^Network|Browse_Network
+point-ui side-row 6
+hover-here
+wait-for 2000 sidehover=6 ejectbtn=1
+right-here
+expect menu=folder
+expect menuhid=cut-it,copy-it,bm-rename,bm-up,bm-down,bm-remove,bm-edit,eject,mount-it,empty-it
+key esc
+point-ui side-row 6
+hover-here
+wait-for 2000 sidehover=6 ejectbtn=1
+point-ui side-eject 6
+hover-here
+click-here
+wait-for 3000 status=DATA
+sh grep -qx "udisksctl unmount -b /dev/sdc1" "$OFX_ROOT/spawn.log" && ! grep -q power-off "$OFX_ROOT/spawn.log"
+sh printf '33 1 0:31 / / rw - btrfs /dev/x rw\n' > "$OFX_ROOT/mountinfo"
+wait-for 3000 sides=^Places|Home|Bee|Trash|^Drives|File_System|^Network|Browse_Network
+point-ui side-row 0
+hover-here
 # The cursor skips the headings
 key tab
 # (on File System, the place shown)

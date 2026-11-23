@@ -22,6 +22,7 @@ static struct {
     bool            busy, ready;
     DriveOp         op;
     char            dev[PATH_MAX], label[256];   // (dev: a share's folder for DRIVE_SHARE)
+    char            lock[256];                   // Place.lock: a crypt device locked before the power-off
     EjectResult     result;
     bool            mounted;              // a mount's result, with where
     char            at[PATH_MAX];
@@ -31,7 +32,7 @@ static struct {
 static void *eject_thread(void *arg)
 {
     (void)arg;
-    const char *argv[7];
+    const char *argv[8];
     char udisks[PATH_MAX] = "udisksctl";   // (eject's and unmount's sh -c run it as resolved)
     if (!prog_resolve("udisksctl", udisks, sizeof udisks)) snprintf(udisks, sizeof udisks, "udisksctl");
     char gio[PATH_MAX] = "gio";   // (a share's unmount runs gio as resolved, the one the guard is asked about: it looked gio up twice; the code-health review)
@@ -39,7 +40,7 @@ static void *eject_thread(void *arg)
     if (ej.op == DRIVE_SHARE) argv[0] = gio, argv[1] = "mount", argv[2] = "-u", argv[3] = ej.dev, argv[4] = NULL;   // (dev: the share's folder)
     else if (ej.op == DRIVE_MOUNT) mount_argv(ej.dev, argv);
     else if (ej.op == DRIVE_UNMOUNT) unmount_argv(ej.dev, udisks, argv);
-    else eject_argv(ej.dev, udisks, argv);   // dev and op are not written while busy
+    else eject_argv(ej.dev, ej.lock, udisks, argv);   // dev, lock and op are not written while busy
     static char out[4096];
     static char at[PATH_MAX];
     Err err;
@@ -83,7 +84,7 @@ static bool drive_start(const Place *p, DriveOp op)
     // spawn_capture's, on the program the thread resolved and runs)
     if (!ops_program_allowed(op == DRIVE_SHARE ? "gio" : "udisksctl", &gerr)) return set_status(true, "%s", gerr.msg), false;
     snprintf(ej.dev, sizeof ej.dev, "%s", op == DRIVE_SHARE ? p->path : p->dev);
-    snprintf(ej.label, sizeof ej.label, "%s", p->label);
+    snprintf(ej.label, sizeof ej.label, "%s", p->label), snprintf(ej.lock, sizeof ej.lock, "%s", op == DRIVE_EJECT ? p->lock : "");
     ej.busy = true, ej.ready = false, ej.op = op;
     pthread_t t;
     if (pthread_create(&t, NULL, eject_thread, NULL) != 0) {

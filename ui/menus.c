@@ -54,7 +54,7 @@ static bool ui_folder_shown(const Ui *u, UiMenuItem it)
     case UM_BOOKMARK_IT: return !trash && !u->ctx_bmed;
     case UM_BM_RENAME_IT: case UM_BM_UP_IT: case UM_BM_DOWN_IT: case UM_BM_REMOVE_IT: case UM_BM_EDIT_IT: return u->ctx_bmk >= 0;
     case UM_EJECT_IT: return k == UI_CTX_DRIVE;
-    case UM_UNMOUNT_IT: return k == UI_CTX_DRIVE || k == UI_CTX_SHARE;   // (Unmount: the drive stays, to mount again, 2026-10-30)
+    case UM_UNMOUNT_IT: return k == UI_CTX_DRIVE || k == UI_CTX_DISK || k == UI_CTX_SHARE;   // (Unmount: the drive stays, to mount again, 2026-10-30)
     case UM_EMPTY_IT: return trash;
     default: return false;
     }

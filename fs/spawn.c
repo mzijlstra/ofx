@@ -290,15 +290,20 @@ static bool spawn_gio_type(const char *path, char *out, size_t cap, int timeout_
 // The command that ejects the drive dev with udisksctl, the program as resolved (prog_resolve: the
 // one the guard checks, not the shell's own PATH search; health step 1 review, 2026-11-03): unmount,
 // then power off, each step saying it went (an exit status can't be read, spawn_capture).
-// script run as sh -c with dev as $1 and udisks as $2 (eject_argv's, unmount_argv's).
-static void udisks_sh_argv(const char *script, const char *dev, const char *udisks, const char **argv)
+// script run as sh -c with dev as $1, udisks as $2 and lock as $3 (eject_argv's, unmount_argv's);
+// argv holds 8.
+static void udisks_sh_argv(const char *script, const char *dev, const char *udisks, const char *lock, const char **argv)
 {
-    argv[0] = "sh", argv[1] = "-c", argv[2] = script, argv[3] = "sh", argv[4] = dev, argv[5] = udisks, argv[6] = NULL;
+    argv[0] = "sh", argv[1] = "-c", argv[2] = script, argv[3] = "sh", argv[4] = dev, argv[5] = udisks, argv[6] = lock, argv[7] = NULL;
 }
 
-static void eject_argv(const char *dev, const char *udisks, const char **argv)
+// lock: the dm-crypt device under dev ("" for none: Place.lock): locked after the unmount, and the
+// power-off asked of it, as the mapping has no drive of its own (step 10's code-health review:
+// Michael's card, /dev/mapper/sdcard_crypt on /dev/sda1).
+static void eject_argv(const char *dev, const char *lock, const char *udisks, const char **argv)
 {
-    udisks_sh_argv("\"$2\" unmount -b \"$1\" && echo OFX-UNMOUNTED && \"$2\" power-off -b \"$1\" && echo OFX-EJECTED", dev, udisks, argv);
+    udisks_sh_argv("\"$2\" unmount -b \"$1\" && echo OFX-UNMOUNTED && { [ -z \"$3\" ] || \"$2\" lock -b \"$3\"; } && \"$2\" power-off -b \"${3:-$1}\" && echo OFX-EJECTED",
+                   dev, udisks, lock, argv);
 }
 
 // Mount (2026-10-30): an unmounted drive's row runs `udisksctl mount -b <dev>`, which mounts it under
@@ -345,7 +350,7 @@ static bool mount_result(Str out, char *at, size_t atcap, char *why, size_t whyc
 // review, 2026-11-06).
 static void unmount_argv(const char *dev, const char *udisks, const char **argv)
 {
-    udisks_sh_argv("\"$2\" unmount -b \"$1\" && echo OFX-UNMOUNTED", dev, udisks, argv);
+    udisks_sh_argv("\"$2\" unmount -b \"$1\" && echo OFX-UNMOUNTED", dev, udisks, "", argv);
 }
 
 typedef enum { EJECT_FAILED, EJECT_UNMOUNTED, EJECT_DONE } EjectResult;

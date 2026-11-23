@@ -782,10 +782,10 @@ static void test_eject(void)
     snprintf(path, sizeof path, "%s:%s", at("ej/bin"), getenv("PATH"));
     env_set("PATH", path);
     env_set("EJ_LOG", at("ej/log"));
-    const char *argv[7];
+    const char *argv[8];
     char ud[PATH_MAX];
     CHECK(prog_resolve("udisksctl", ud, sizeof ud) && strcmp(ud, at("ej/bin/udisksctl")) == 0);
-    eject_argv("/dev/sd x1", ud, argv);   // a space: passed as one word
+    eject_argv("/dev/sd x1", "", ud, argv);   // a space: passed as one word
     char big[512], why[128];
     env_set("EJ_FAIL", "none");
     CHECK(spawn_capture(NULL, (char *const *)argv, big, sizeof big, 5000, &late, &err) && eject_result(str_from_c(big), why, sizeof why) == EJECT_DONE && !why[0]);
@@ -793,13 +793,26 @@ static void test_eject(void)
     env_set("EJ_FAIL", "power-off");
     CHECK(spawn_capture(NULL, (char *const *)argv, big, sizeof big, 5000, &late, &err) && eject_result(str_from_c(big), why, sizeof why) == EJECT_UNMOUNTED);
     CHECK(strstr(why, "power-off: target is busy"));
+    // A dm-crypt drive (Michael's card: step 10's code-health review): the mapping unmounted, the
+    // device under it locked, then powered off (the mapping has no drive of its own); a lock that
+    // fails stops there, unmounted.
+    eject_argv("/dev/mapper/card x", "/dev/sd a1", ud, argv);
+    put(at("ej/log"), "");
+    env_set("EJ_FAIL", "none");
+    CHECK(spawn_capture(NULL, (char *const *)argv, big, sizeof big, 5000, &late, &err) && eject_result(str_from_c(big), why, sizeof why) == EJECT_DONE && !why[0]);
+    CHECK(strcmp(slurp(at("ej/log")), "unmount -b /dev/mapper/card x\nlock -b /dev/sd a1\npower-off -b /dev/sd a1\n") == 0);
+    put(at("ej/log"), "");
+    env_set("EJ_FAIL", "lock");
+    CHECK(spawn_capture(NULL, (char *const *)argv, big, sizeof big, 5000, &late, &err) && eject_result(str_from_c(big), why, sizeof why) == EJECT_UNMOUNTED);
+    CHECK(strstr(why, "lock: target is busy") && strcmp(slurp(at("ej/log")), "unmount -b /dev/mapper/card x\nlock -b /dev/sd a1\n") == 0);
+    put(at("ej/log"), "");
     // Unmount (2026-10-30): the unmount alone, never the power-off.
     unmount_argv("/dev/sd x1", ud, argv);
     put(at("ej/log"), "");
     env_set("EJ_FAIL", "power-off");
     CHECK(spawn_capture(NULL, (char *const *)argv, big, sizeof big, 5000, &late, &err) && eject_result(str_from_c(big), why, sizeof why) == EJECT_UNMOUNTED);
     CHECK(strcmp(slurp(at("ej/log")), "unmount -b /dev/sd x1\n") == 0);
-    eject_argv("/dev/sd x1", ud, argv);
+    eject_argv("/dev/sd x1", "", ud, argv);
     env_set("EJ_FAIL", "unmount");
     put(at("ej/log"), "");
     CHECK(spawn_capture(NULL, (char *const *)argv, big, sizeof big, 5000, &late, &err) && eject_result(str_from_c(big), why, sizeof why) == EJECT_FAILED);
@@ -816,7 +829,7 @@ static void test_eject(void)
     env_set("PATH", path), env_set("EJ_FAIL", "none");
     put(at("ej/log"), "");
     CHECK(prog_resolve("udisksctl", ud, sizeof ud) && strcmp(ud, at("ej/bin/udisksctl")) == 0);
-    eject_argv("/dev/sd x1", ud, argv);
+    eject_argv("/dev/sd x1", "", ud, argv);
     CHECK(getcwd(cwd, sizeof cwd) && chdir(decoy) == 0);
     CHECK(spawn_capture(ud, (char *const *)argv, big, sizeof big, 5000, &late, &err) && eject_result(str_from_c(big), why, sizeof why) == EJECT_DONE);
     CHECK(chdir(cwd) == 0);

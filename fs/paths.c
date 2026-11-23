@@ -419,6 +419,34 @@ static bool sys_removable(const char *sb, const char *name, int depth)
     return strcmp(w, "1") == 0;
 }
 
+// The device a dm-crypt mapping with number dev sits on, "/dev/<name>" into out (Eject locks it
+// before the power-off: step 10's code-health review, Michael's code card); false when dev isn't
+// a crypt mapping (its dm/uuid "CRYPT-...") on one device.
+static bool sys_crypt_under(const char *sb, dev_t dev, char *out, size_t cap)
+{
+    DIR *d = sb && dev ? opendir(sb) : NULL;
+    if (!d) return false;
+    char w[64], nm[256] = "";
+    for (struct dirent *de; !nm[0] && (de = readdir(d));) {
+        if (strncmp(de->d_name, "dm-", 3) != 0) continue;
+        unsigned maj, min;
+        sys_word(sb, de->d_name, "dev", w, sizeof w);
+        if (sscanf(w, "%u:%u", &maj, &min) == 2 && makedev(maj, min) == dev) snprintf(nm, sizeof nm, "%s", de->d_name);
+    }
+    closedir(d);
+    if (!nm[0]) return false;
+    sys_word(sb, nm, "dm/uuid", w, sizeof w);
+    if (strncmp(w, "CRYPT-", 6) != 0) return false;
+    char p[PATH_MAX], slave[256] = "";
+    int n = 0;
+    snprintf(p, sizeof p, "%s/%s/slaves", sb, nm);
+    if (!(d = opendir(p))) return false;
+    for (struct dirent *de; (de = readdir(d));)
+        if (de->d_name[0] != '.') n++, snprintf(slave, sizeof slave, "%s", de->d_name);
+    closedir(d);
+    return n == 1 && snprintf(out, cap, "/dev/%s", slave) < (int)cap;
+}
+
 // A mount's block device number: mountinfo's third field, or, when that is an anonymous one (btrfs
 // gives 0:N), its source's when that is a block device in /dev (devtmpfs: a stat there never reaches
 // the drive). 0 for none (a network or virtual file system).

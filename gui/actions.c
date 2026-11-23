@@ -41,6 +41,7 @@ static UiCtxKind place_ctx_kind(const Place *p)
     if (place_brings(p->kind)) return UI_CTX_BRINGS;
     if (p->kind == PL_BROWSE) return UI_CTX_NETWORK;   // (F16 step 7e)
     if (place_ejectable(p)) return UI_CTX_DRIVE;
+    if (place_disk_unmountable(p)) return UI_CTX_DISK;   // (Unmount only: not removable; step 10's code-health review)
     if (p->kind == PL_SHARE) return UI_CTX_SHARE;   // (F16 step 5)
     return UI_CTX_PLACE;
 }
@@ -55,11 +56,13 @@ static bool place_bring(const Place *p)
     return false;
 }
 
-// A place's eject button or menu entry: a removable drive ejected (eject) or unmounted, a share
-// unmounted (gio mount -u, F16 step 5; it has no Eject).
+// A place's eject button or menu entry: a removable drive ejected (eject) or unmounted, another
+// drive udisks mounted unmounted (no power-off), a share unmounted (gio mount -u, F16 step 5; it has
+// no Eject).
 static void place_unmount(const Place *p, bool eject)
 {
     if (place_ejectable(p)) (eject ? eject_start : unmount_start)(p);
+    else if (place_disk_unmountable(p)) unmount_start(p);
     else if (p->kind == PL_SHARE) share_unmount_start(p);
 }
 

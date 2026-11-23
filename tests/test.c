@@ -1471,15 +1471,32 @@ static void test_places(void)
         "47 33 8:22 / /media/esc rw - vfat /dev/a\\040b rw\n"  // a space in it
         "43 33 8:19 / /mnt rw - ext4 /dev/sdc rw\n"           // /mnt itself: not under it
         "44 33 8:20 / /mntx/a rw - ext4 /dev/sdd rw\n"        // only looks like /mnt
+        "48 40 0:50 / /mnt/sd/x rw - \n"                       // no type (the parsed list has none): not the card's
         "45 short\n");
     env_set("HOME", "/home/m");
     Places pl;
-    places_load(&ta, &pl, at("places/bookmarks"), at("places/mountinfo"), NULL, NULL);
+    // The block devices (step 10's code-health review: removable by the kernel, as a far drive is):
+    // sdb1 on a USB bus, sr0 flagged removable, dm-2 a dm-crypt mapping on sdz1 (on USB: Michael's
+    // card at /mnt/sd); nothing for 8:21 or 8:22 (an internal disk under /media).
+    char sb[PATH_MAX];
+    snprintf(sb, sizeof sb, "%s", at("places/sb"));   // (at()'s buffer is reused)
+    mkdirs(at("places/dev/usb1/sdb/sdb1")), mkdirs(at("places/dev/usb2/sdz/sdz1")), mkdirs(at("places/sb/sr0")), mkdirs(at("places/sb/dm-2/dm")), mkdirs(at("places/sb/dm-2/slaves/sdz1"));
+    put(at("places/dev/usb1/sdb/sdb1/dev"), "8:17\n"), put(at("places/dev/usb2/sdz/sdz1/dev"), "8:99\n");
+    CHECK(symlink("../dev/usb1/sdb/sdb1", at("places/sb/sdb1")) == 0 && symlink("../dev/usb2/sdz/sdz1", at("places/sb/sdz1")) == 0);
+    put(at("places/sb/sr0/dev"), "8:18\n"), put(at("places/sb/sr0/removable"), "1\n");
+    put(at("places/sb/dm-2/dev"), "254:2\n"), put(at("places/sb/dm-2/dm/uuid"), "CRYPT-LUKS2-0123-sd\n");
+    // Two more on USB: dm-3, LVM over sdz1 (nothing to lock: not crypt), and dm-4, crypt over two
+    // devices (a RAID's: not one to lock and power off).
+    mkdirs(at("places/sb/dm-3/dm")), mkdirs(at("places/sb/dm-3/slaves/sdz1")), mkdirs(at("places/sb/dm-4/dm"));
+    mkdirs(at("places/sb/dm-4/slaves/sdz1")), mkdirs(at("places/sb/dm-4/slaves/sdb1"));
+    put(at("places/sb/dm-3/dev"), "254:3\n"), put(at("places/sb/dm-3/dm/uuid"), "LVM-abc\n");
+    put(at("places/sb/dm-4/dev"), "254:4\n"), put(at("places/sb/dm-4/dm/uuid"), "CRYPT-LUKS2-0456-r\n");
+    places_load(&ta, &pl, at("places/bookmarks"), at("places/mountinfo"), sb, NULL);
     const char *want[][2] = {
         { "", "Places" }, { "/home/m", "Home" }, { "/home/m/Pictures", "Pictures" }, { "/home/m/My Docs", "My Docs" },
         { "/home/m/Downloads", "Downloads" }, { "/", "/" }, { TRASH_URI, "Trash" }, { "", "Drives" }, { "/", "File System" },
         { "/mnt/sd", "sd" }, { "/run/media/m/USB Stick", "USB Stick" }, { "/media/cd", "cd" }, { "/media/nosrc", "nosrc" },
-        { "/media/esc", "esc" },
+        { "/media/esc", "esc" }, { "/mnt/sd/x", "x" },
     };
     CHECK(pl.n == COUNT(want));
     for (int i = 0; i < pl.n && i < COUNT(want); i++) {
@@ -1489,13 +1506,26 @@ static void test_places(void)
     }
     CHECK(pl.p[0].kind == PL_HEAD && pl.p[1].kind == PL_HOME && pl.p[2].kind == PL_BOOKMARK && pl.p[5].kind == PL_BOOKMARK);
     CHECK(pl.p[6].kind == PL_TRASH && pl.p[7].kind == PL_HEAD && pl.p[8].kind == PL_ROOT);   // "/" as a bookmark and as a drive
-    CHECK(pl.p[9].kind == PL_MOUNT && pl.p[10].kind == PL_REMOVABLE && pl.p[11].kind == PL_REMOVABLE);
+    CHECK(pl.p[9].kind == PL_REMOVABLE && pl.p[10].kind == PL_REMOVABLE && pl.p[11].kind == PL_REMOVABLE);
+    CHECK(pl.p[12].kind == PL_MOUNT && pl.p[13].kind == PL_MOUNT && pl.p[13].udisks && !pl.p[9].udisks && pl.p[14].kind == PL_MOUNT);
+    // The card's crypt device, locked before its power-off; none for a plain one.
+    CHECK(strcmp(pl.p[9].lock, "/dev/sdz1") == 0 && !pl.p[10].lock[0] && !pl.p[11].lock[0]);
+    char lk[64];
+    CHECK(sys_crypt_under(sb, makedev(254, 2), lk, sizeof lk) && strcmp(lk, "/dev/sdz1") == 0);
+    CHECK(!sys_crypt_under(sb, makedev(254, 3), lk, sizeof lk) && !sys_crypt_under(sb, makedev(254, 4), lk, sizeof lk));
+    CHECK(!sys_crypt_under(sb, makedev(254, 9), lk, sizeof lk) && !sys_crypt_under(NULL, makedev(254, 2), lk, sizeof lk));
     // Each drive's source (F6.1, for eject): after the " - " that ends the optional fields.
     CHECK(strcmp(pl.p[8].dev, "/dev/mapper/root") == 0 && strcmp(pl.p[9].dev, "/dev/mapper/sd") == 0);
     CHECK(strcmp(pl.p[10].dev, "/dev/sdb1") == 0 && strcmp(pl.p[11].dev, "/dev/sr0") == 0 && pl.p[5].dev[0] == 0);
     CHECK(pl.p[12].dev[0] == 0 && strcmp(pl.p[13].dev, "/dev/a b") == 0);
-    CHECK(place_ejectable(&pl.p[10]) && place_ejectable(&pl.p[11]) && !place_ejectable(&pl.p[12]));
-    CHECK(!place_ejectable(&pl.p[9]) && !place_ejectable(&pl.p[8]));   // /mnt/sd and /: not removable
+    CHECK(place_ejectable(&pl.p[9]) && place_ejectable(&pl.p[10]) && place_ejectable(&pl.p[11]) && !place_ejectable(&pl.p[12]) && !place_ejectable(&pl.p[8]));
+    // An internal disk udisks mounted: Unmount only; one with no device, nothing.
+    CHECK(!place_ejectable(&pl.p[13]) && place_disk_unmountable(&pl.p[13]) && place_unmountable(&pl.p[13]));
+    CHECK(!place_unmountable(&pl.p[12]) && !place_disk_unmountable(&pl.p[10]) && !place_unmountable(&pl.p[8]));
+    // Without the block devices (none judged removable): /mnt/sd a plain drive, /media's unmount only.
+    places_load(&ta, &pl, at("places/bookmarks"), at("places/mountinfo"), NULL, NULL);
+    CHECK(pl.p[9].kind == PL_MOUNT && !place_unmountable(&pl.p[9]) && pl.p[10].kind == PL_MOUNT && place_disk_unmountable(&pl.p[10]));
+    places_load(&ta, &pl, at("places/bookmarks"), at("places/mountinfo"), sb, NULL);
     Place fuse = { .kind = PL_REMOVABLE };
     snprintf(fuse.dev, sizeof fuse.dev, "sshfs#host:/x");
     CHECK(!place_ejectable(&fuse));
@@ -1505,13 +1535,13 @@ static void test_places(void)
     CHECK(places_current(&pl, "/etc") == 5);                  // the bookmark before the drive
     CHECK(places_current(&pl, "/mnt/sd/Downloads") == 9);
     CHECK(places_current(&pl, TRASH_URI) == 6);
-    // The tests' media folder: mounts under it removable, the folder itself not.
+    // The tests' media folder: mounts under it udisks's, the folder itself not.
     snprintf(places_test_media, sizeof places_test_media, "/scratch/media");
     put(at("places/mi2"), "1 1 0:1 / /scratch/media/STICK rw - vfat /dev/sdq1 rw\n2 1 0:1 / /scratch/media rw - tmpfs t rw\n"
                           "3 1 0:1 / /scratch/other rw - vfat /dev/sdq2 rw\n");
     places_load(&ta, &pl, at("places/none"), at("places/mi2"), NULL, NULL);
     places_test_media[0] = 0;
-    CHECK(pl.n == 5 && pl.p[4].kind == PL_REMOVABLE && strcmp(pl.p[4].path, "/scratch/media/STICK") == 0 && place_ejectable(&pl.p[4]));
+    CHECK(pl.n == 5 && pl.p[4].kind == PL_MOUNT && strcmp(pl.p[4].path, "/scratch/media/STICK") == 0 && place_disk_unmountable(&pl.p[4]));
     env_restore();
     // The real mountinfo, through procfs: "/" is in it.
     env_set("HOME", "/home/m");
@@ -1520,10 +1550,10 @@ static void test_places(void)
     for (int i = 0; i < pl.n; i++) root_seen |= pl.p[i].kind == PL_ROOT;
     CHECK(root_seen);
     env_restore();
-    // Without bookmarks: home, Trash, then "/" from mountinfo as File System.
+    // Without bookmarks: home, Trash, then "/" from mountinfo as File System (and the drives: 11).
     env_set("HOME", "/home/m");
     places_load(&ta, &pl, at("places/none"), at("places/mountinfo"), NULL, NULL);
-    CHECK(pl.n == 10 && pl.p[2].kind == PL_TRASH && pl.p[4].kind == PL_ROOT && strcmp(pl.p[4].label, "File System") == 0);
+    CHECK(pl.n == 11 && pl.p[2].kind == PL_TRASH && pl.p[4].kind == PL_ROOT && strcmp(pl.p[4].label, "File System") == 0);
     env_restore();
     // No HOME: no Home place, the headings and Trash.
     env_set("HOME", NULL);
