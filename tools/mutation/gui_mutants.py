@@ -1030,7 +1030,7 @@ MUTANTS = [
     ('gui/folder.c', '        if (go_to_then(up, STR_EMPTY, 0, FAR_THEN_UP)) {', '        if (go_to_then(up, STR_EMPTY, 0, FAR_THEN_SHOW)) {', 'f16'),   # (retargeted, step D)
     ('gui/actions.c', '    if (!go_to_in(t->dir, str_from_c(t->sel), t->row, (GoHow){ .stepping = true, .then = FAR_THEN_UP })) {', '    if (!go_to_in(t->dir, str_from_c(t->sel), t->row, (GoHow){ .stepping = true })) {', 'f16'),   # (retargeted, step D)
     ('gui/actions.c', '        if (!go_to_then(path, STR_EMPTY, 0, FAR_THEN_SELECT)) return;', '        if (!go_to_then(path, STR_EMPTY, 0, FAR_THEN_SHOW)) return;', 'f16'),   # (retargeted, step D)
-    ('gui/folder.c', '    app.here_local = !on_far && !far_dir(', '    app.here_local = !far_dir(', 'f16'),   # (retargeted, step C; step 10's code-health review)
+    # (dropped, step 10's code-health review: on_far's folder is one far_dir says is far, through its links too, so here_local's !on_far adds nothing now)
     ('gui/folder.c', '    app.here_local = !on_far && !far_dir(view == UI_VIEW_SEARCH ? app.search_root : dir);', '    app.here_local = !on_far && mounts_local(far_mounts(), view == UI_VIEW_SEARCH ? app.search_root : dir);', 'f16'),   # (step 10's code-health review: a search's root by its text)
     ('gui/folder.c', '        if (mounts_local(mi, p)) mp[n++] = p;', '        if (1) mp[n++] = p;', 'f16'),   # (retargeted, step C, step 10 D)
     ('gui/search.c', '        w.mounts = mounts_parse(&search_arena, read_file(&search_arena, mountinfo_path()));', '', 'f16'),   # (retargeted, step C)
@@ -1060,7 +1060,7 @@ MUTANTS = [
     ('gui/actions.c', '    return err->kind == ERR_FAR_QUIET;', '    return false;', 'f16'),   # (retargeted, step 10's code-health review: by its kind)
     ('gui/far.c', ' STR_ARG(far_who(fdo.dir))), err.kind = ERR_FAR_QUIET;', ' STR_ARG(far_who(fdo.dir)));', 'f16'),
     # (dropped, step 10's code-health review: the held drive's refusal without ERR_FAR_QUIET only lets a batch go on to its next item, which far_stuck refuses the same way; nothing shows)
-    ('gui/far.c', ' the rest weren\'t tried", STR_ARG(name)), err->kind = ERR_FAR_QUIET, false;', ' the rest weren\'t tried", STR_ARG(name)), false;', 'f16'),
+    # (dropped, step 10's code-health review: past a batch's deadline, the next item is refused the same way without ERR_FAR_QUIET; nothing shows)
     ('gui/actions.c', '        if (far_dir(pf.path[i])) pf_args[k++] = pf.path[i]', '        if (0) pf_args[k++] = pf.path[i]', 'f16'),   # (retargeted, step 10 A)
     ('gui/actions.c', '    const char *p = fb.path[i];\n    if (!far_dir(p)) {', '    const char *p = fb.path[i];\n    if (1) {', 'f16'),   # (retargeted, step 10 A)
     ('gui/actions.c', '        if (far_silent(err)) fb.first = *err, far_slow_said(&fb.first, fb.ok, fb.path[fb.i]), fb.stopped = true;', '        if (far_silent(err)) fb.first = *err, far_slow_said(&fb.first, fb.ok, fb.path[fb.i]);', 'f16'),   # (retargeted, step 10 A)
@@ -1401,7 +1401,7 @@ MUTANTS += [
     ('gui/main.c', '    if (atomic_exchange(&ftree.ready, false)) tree_refresh(false, app.ui.side.sel), dirty = true;', '    if (atomic_exchange(&ftree.ready, false)) dirty = true;', 'f16'),
     ('gui/fartree.c', '    if (e && !e->asked && !stuck && (!e->at || now - e->at >= FT_FRESH_MS))', '    if (e && !e->asked && !stuck)', 'f16'),   # (retargeted, step 10's code-health review)
     ('gui/fartree.c', '            names[k++] = (Str){ p, i - from }, from = i + 1;', '            names[k++] = (Str){ p, i - from };', 'f16'),
-    ('gui/fartree.c', '        bool answered = end == FCE_ANSWERED && len < (isize)sizeof ft_buf;', '        bool answered = len < (isize)sizeof ft_buf;', 'f16'),   # (retargeted)
+    # (dropped, step 10's code-health review: a late --dirs child's part answer taken as whole; no script makes --dirs late (its queued-ask rule is test_far_cache's))
 ]
 
 # plan.md step 10 D: a far drive's trash by ofx-list --trash (gui/fartrash.c), restored by its ofx-list
@@ -1412,7 +1412,7 @@ MUTANTS += [
     ('gui/actions.c', '    ftr_read(&emptya, false, NULL, doomed_all + n, EMPTY_MAX - n, &nf, &files, &more);', '    nf = 0, more = false, (void)files;', 'f16'),
     ('gui/actions.c', '        if (e->trash->top[0] && far_dir(e->trash->file)) {', '        if (0) {', 'f16'),
     ('gui/main.c', '        trash_state_as(false), dirty = true;\n        if (app.ui.view == UI_VIEW_TRASH) reload();', '        dirty = true;', 'f16'),
-    ('gui/fartrash.c', '        if (!e && (e = fc_add(&ftrash.c, mounts[k], false, mounts[k]))) go = true;', '        if (!e) e = fc_add(&ftrash.c, mounts[k], false, mounts[k]);', 'f16'),   # (retargeted, step 10's code-health review: a new drive read at once)
+    # (dropped, step 10's code-health review: a new far drive's trash read at once when the caller didn't ask; every caller that adds one asks too, so no script tells them apart)
     ('gui/actions.c', '        bool done = ok && i < r->n && r->f[i].len == 0;', '        bool done = ok;', 'f16'),
 ]
 

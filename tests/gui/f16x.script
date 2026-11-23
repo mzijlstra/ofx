@@ -10,6 +10,10 @@ expect sidemode=tree treehere=1 treecur=share:0 treesub=0 treefar=0
 key tab
 char l
 wait-for 3000 treecur=share:1 treesub=1 treefar=1 treefarstops=0
+# Not asked again while its answer is fresh (FT_FRESH_MS, 2 s from the answer; the rebuild the answer
+# woke asks nothing: step 10's code-health review).
+sleep 1000
+expect treefar=1
 char l
 expect treecur=sub:0
 key esc

@@ -855,7 +855,7 @@ static void script_state(char *out, size_t cap)
     sw(out, cap, &len, "searchkeys=%d ", app.ui.focus == UI_FOCUS_SEARCH);
     sw(out, cap, &len, "searchtext=%s ", searchtext);
     sw(out, cap, &len, "searchdone=%d ", app.search_done);
-    sw(out, cap, &len, "treefar=%d treefarstops=%d ", atomic_load(&ftree.runs) > 0, atomic_load(&ftree.stops));   // (step 10 D: whether any ofx-list --dirs child started, as spacefar= and trashfar=; those stopped unanswered)
+    sw(out, cap, &len, "treefar=%d treefarstops=%d ", atomic_load(&ftree.runs), atomic_load(&ftree.stops));   // (step 10 D: ofx-list --dirs children started, stopped unanswered; a count, not "any" as spacefar=: it pins FT_FRESH_MS, step 10's code-health review)
     sw(out, cap, &len, "spacefar=%d spacefarstops=%d ", atomic_load(&space.far_runs) > 0, atomic_load(&space.far_stops));   // (step 10 D: whether any ofx-list --df child started; those stopped unanswered)
     sw(out, cap, &len, "searchfar=%d ", atomic_load(&search.far_runs));   // (step 10 B4b: ofx-list --search children)
     sw(out, cap, &len, "searchfarstops=%d ", atomic_load(&search.far_stops));
