@@ -96,15 +96,7 @@ static bool trash_any(void)
 static isize trash_count(void)
 {
     trash_scan(false);
-    isize n = trash_far_files();
-    for (int i = 0; i < trashd.n; i++) {
-        char files[PATH_MAX];
-        if (snprintf(files, sizeof files, "%s/files", trashd.dir[i]) >= (int)sizeof files) continue;
-        DIR *d = opendir(files);
-        for (struct dirent *e; d && (e = readdir(d));) n += strcmp(e->d_name, ".") != 0 && strcmp(e->d_name, "..") != 0;
-        if (d) closedir(d);
-    }
-    return n;
+    return trash_far_files() + trash_files_count(&trashd);
 }
 
 // The Trash place's icon, full or empty (2026-10-30): looked at again at the start, when the mounts

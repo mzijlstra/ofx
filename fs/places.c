@@ -268,26 +268,6 @@ static bool udev_unescape(Str s, char *out, size_t cap)
     return true;
 }
 
-// A small sysfs file's first line, trimmed; STR_EMPTY when it can't be read. Read here, not by
-// read_file: sysfs says every file is 4096 bytes long, and read_file takes a shorter read for a
-// file that changed, and gives nothing (2026-10-30: every drive's dev and size came back empty on
-// Michael's machine; the tests' own files have their true sizes).
-static Str sys_line(Arena *a, const char *dir, const char *name, const char *file)
-{
-    char path[PATH_MAX], buf[256];
-    if (snprintf(path, sizeof path, "%s/%s/%s", dir, name, file) >= (int)sizeof path) return STR_EMPTY;
-    int fd = open(path, O_RDONLY | O_CLOEXEC);
-    if (fd < 0) return STR_EMPTY;
-    ssize_t n = read(fd, buf, sizeof buf - 1);
-    close(fd);
-    if (n <= 0) return STR_EMPTY;
-    isize at = 0;
-    Str line = STR_EMPTY;
-    next_line((Str){ buf, n }, &at, &line);
-    line = str_trim(line);
-    return (Str){ arena_cstr(a, line), line.len };
-}
-
 // Whether a folder has nothing in it but . and .. (or isn't there).
 static bool dir_empty(const char *path)
 {
@@ -326,10 +306,10 @@ static void places_add_unmounted(Arena *scratch, Places *pl, const char *sysbloc
     int nn = 0;
     // Never a drive to mount, and there may be hundreds (loop devices): left out before the count,
     // so they can't crowd out the drives (review, 2026-10-30: 300 loops hid all four).
-    static const char *const NOT[] = { "loop", "ram", "zram", "dm-", "md", "nbd" };
+    static const char *const NOT[] = { "dm-", "md", "nbd" };   // (and sys_never_drive's: mapped, RAID or network ones aren't mounted here)
     for (struct dirent *e; nn < NAMES_MAX && (e = readdir(d));) {
         size_t len = strlen(e->d_name);
-        bool skip = e->d_name[0] == '.' || len >= sizeof names[0];
+        bool skip = e->d_name[0] == '.' || len >= sizeof names[0] || sys_never_drive(e->d_name);
         for (int k = 0; k < COUNT(NOT) && !skip; k++) skip = strncmp(e->d_name, NOT[k], strlen(NOT[k])) == 0;
         if (!skip) memcpy(names[nn++], e->d_name, len + 1);
     }
@@ -338,7 +318,9 @@ static void places_add_unmounted(Arena *scratch, Places *pl, const char *sysbloc
     for (int i = 0; i < nn && pl->n < PLACES_MAX; i++) {
         ArenaMark mark = arena_mark(scratch);
         const char *name = names[i];
-        Str devno = sys_line(scratch, sysblock, name, "dev"), sectors = sys_line(scratch, sysblock, name, "size");
+        char devw[32], secw[32];
+        sys_word(sysblock, name, "dev", devw, sizeof devw), sys_word(sysblock, name, "size", secw, sizeof secw);
+        Str devno = str_from_c(devw), sectors = str_from_c(secw);
         char path[PATH_MAX], dev[256];
         snprintf(dev, sizeof dev, "/dev/%s", name);
         i64 size = sectors.len ? strtoll(arena_cstr(scratch, sectors), NULL, 10) * 512 : 0;

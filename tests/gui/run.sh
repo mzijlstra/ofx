@@ -76,6 +76,16 @@ rs() {
 mi() {   # <T>/mountinfo with / alone on it: ext4, or btrfs (the drive rules differ)
     case $1 in ext4) printf '1 0 0:1 / / rw - ext4 /dev/x rw\n' ;; *) printf '33 1 0:31 / / rw - btrfs /dev/x rw\n' ;; esac > "$T/mountinfo"
 }
+mi_far() {   # <T>/mountinfo with / and one far mount: $1 sshfs or gvfs (gvfs's one FUSE mount), at $2 (step 10's code-health review: 8 copies)
+    case $1 in sshfs) t='fuse.sshfs sshfs' ;; *) t='fuse.gvfsd-fuse gvfsd-fuse' ;; esac
+    printf '1 0 0:1 / / rw - ext4 /dev/x rw\n2 1 0:2 / %s rw,nosuid,nodev - %s rw\n' "$2" "$t" > "$T/mountinfo"
+}
+card_tree() {   # <T>/media/card mounted from sda1, which a stand-in /sys puts on a USB bus (a reader's): f16t's and f16u's removable card
+    mkdir -p "$T/media/card" "$T/sys/devices/pci0/usb2/2-1/block/sda/sda1" "$T/sys/class/block"
+    echo 8:1 > "$T/sys/devices/pci0/usb2/2-1/block/sda/sda1/dev"
+    ln -s ../../devices/pci0/usb2/2-1/block/sda/sda1 "$T/sys/class/block/sda1"
+    printf '1 0 0:1 / / rw - ext4 /dev/x rw\n2 1 8:1 / %s rw - vfat /dev/sda1 rw\n' "$T/media/card" > "$T/mountinfo"
+}
 git_fake() {   # a test's git among <T>/fakes (the guard runs no program outside the run's folder): the real one, after line $2 when given
     { printf '#!/bin/sh\n'; [ -z "${2:-}" ] || printf '%s\n' "$2"; printf 'exec /usr/bin/git "$@"\n'; } > "$1/fakes/git"; chmod +x "$1/fakes/git"
 }
@@ -91,8 +101,8 @@ fresh() {   # $base/<name> as T, emptied (made writable first: a run that stoppe
 home_tree() {   # fresh, with H its home
     fresh "$1"; H=$T/home
 }
-tree() {   # a fresh <T>/tree
-    rm -rf "$1" && mkdir -p "$1/tree/adir" "$1/tree/bdir"
+tree() {   # a fresh <T>/tree (made writable first, as fresh's: a fail-fast run may leave a read-only folder)
+    [ ! -d "$1" ] || chmod -R u+rwx "$1"; rm -rf "$1" && mkdir -p "$1/tree/adir" "$1/tree/bdir"
     touch "$1/tree/adir/inner.txt" "$1/tree/a.txt" "$1/tree/b2.txt" "$1/tree/.hidden"
     printf '0123456789' > "$1/tree/b10.txt"
 }
@@ -459,7 +469,7 @@ rs f16b OFX_TEST_MOUNTINFO="$T/mountinfo" OFX_TEST_GIT_GAP_MS=4000 OFX_TEST_FAR_
 # real/proj, whose nas is ../../share, right only from the real path; share (far) holds f.txt.
 fresh f16c; mkdir -p "$T/tree/real/proj" "$T/tree/share"; : > "$T/tree/share/f.txt"
 ln -s real/proj "$T/tree/proj"; ln -s ../../share "$T/tree/real/proj/nas"
-printf '1 0 0:1 / / rw - ext4 /dev/x rw\n2 1 0:2 / %s rw,nosuid,nodev - fuse.gvfsd-fuse gvfsd-fuse rw\n' "$T/tree/share" > "$T/mountinfo"
+mi_far gvfs "$T/tree/share"
 rs f16c OFX_TEST_MOUNTINFO="$T/mountinfo" -- "$T/tree"
 # f16d (step 3): paths that reach the share through local links, and far folders that turn out to be
 # a file or gone. tree/share (far) holds sub/ and x.txt; tree/local/mylinks is a link to ../links,
@@ -492,46 +502,42 @@ rs f16g OFX_TEST_MOUNTINFO="$T/mountinfo" -- "$T/tree/local/mylinks/nas/x.txt"
 # tree/share (far by the mount list): a.txt (0644) and sub/.
 # An sshfs mount, not gvfs's: gvfs gives a share no trash (net checks that), sshfs a .Trash-uid.
 fresh f16f; mkdir -p "$T/tree/share/sub"; printf 'a\n' > "$T/tree/share/a.txt"; chmod 644 "$T/tree/share/a.txt"
-printf '1 0 0:1 / / rw - ext4 /dev/x rw\n2 1 0:2 / %s rw,nosuid,nodev - fuse.sshfs sshfs rw\n' "$T/tree/share" > "$T/mountinfo"
+mi_far sshfs "$T/tree/share"
 rs f16f OFX_TEST_CROSS=1 OFX_TEST_MOUNTINFO="$T/mountinfo" OFX_TEST_FAR_DO_MS=3000 -- "$T/tree/share"
 # f16r (plan.md step 10A review): far actions not waited for, on f16f's setup (b.txt too) with its
 # 2 s slow --do stand-in: a second action refused while one is on its way never takes over the
 # first one's end, and an action made meanwhile keeps its own undo.
 fresh f16r; mkdir -p "$T/tree/share/sub"; printf 'a\n' > "$T/tree/share/a.txt"; printf 'b\n' > "$T/tree/share/b.txt"; chmod 644 "$T/tree/share/a.txt"
-printf '1 0 0:1 / / rw - ext4 /dev/x rw\n2 1 0:2 / %s rw,nosuid,nodev - fuse.sshfs sshfs rw\n' "$T/tree/share" > "$T/mountinfo"
+mi_far sshfs "$T/tree/share"
 rs f16r OFX_TEST_MOUNTINFO="$T/mountinfo" OFX_TEST_FAR_DO_MS=3000 OFX_TEST_FAR_RELIST_MS=1000 -- "$T/tree/share"
 # f16x (plan.md step 10 B1): a far folder watched by ofx-list --watch (inotify in the child), as a
 # removable drive's will be; OFX_TEST_FAR_INOTIFY takes the stand-in share for one. tree/share holds
 # sub/ and a.txt.
 fresh f16x; mkdir -p "$T/tree/share/sub"; printf 'a\n' > "$T/tree/share/a.txt"
-printf '1 0 0:1 / / rw - ext4 /dev/x rw\n2 1 0:2 / %s rw,nosuid,nodev - fuse.sshfs sshfs rw\n' "$T/tree/share" > "$T/mountinfo"
+mi_far sshfs "$T/tree/share"
 rs f16x OFX_TEST_MOUNTINFO="$T/mountinfo" OFX_TEST_FAR_INOTIFY=1 OFX_TEST_FAR_RELIST_MS=1000 -- "$T/tree/share"
 # f16y (plan.md step 10 B4a): a far folder's deep count on Count, by ofx-list --du. tree/share (far
 # by the mount list): a.txt (2 bytes), sub/ (x.txt 6 bytes, its hard link x2, deep/y.txt 3 bytes).
 fresh f16y; mkdir -p "$T/tree/share/sub/deep"; printf 'a\n' > "$T/tree/share/a.txt"; printf 'hello\n' > "$T/tree/share/sub/x.txt"
 ln "$T/tree/share/sub/x.txt" "$T/tree/share/sub/x2"; printf 'hi\n' > "$T/tree/share/sub/deep/y.txt"
-printf '1 0 0:1 / / rw - ext4 /dev/x rw\n2 1 0:2 / %s rw,nosuid,nodev - fuse.sshfs sshfs rw\n' "$T/tree/share" > "$T/mountinfo"
+mi_far sshfs "$T/tree/share"
 rs f16y OFX_TEST_MOUNTINFO="$T/mountinfo" -- "$T/tree/share"
 # f16t (plan.md step 10 D): a removable drive is far. media/card is mounted from sda1, which the run's
 # stand-in /sys puts on a USB bus (a card reader's); it holds sub/, sub2/ and a.txt, and a trashed t.txt.
-fresh f16t; mkdir -p "$T/media/card/sub" "$T/media/card/sub2" "$T/sys/devices/pci0/usb2/2-1/block/sda/sda1" "$T/sys/class/block"
-: > "$T/media/card/a.txt"; echo 8:1 > "$T/sys/devices/pci0/usb2/2-1/block/sda/sda1/dev"
-ln -s ../../devices/pci0/usb2/2-1/block/sda/sda1 "$T/sys/class/block/sda1"
+fresh f16t; card_tree; mkdir -p "$T/media/card/sub" "$T/media/card/sub2"
+: > "$T/media/card/a.txt"
 mkdir -p "$T/media/card/.Trash-$(id -u)/files" "$T/media/card/.Trash-$(id -u)/info"; : > "$T/media/card/.Trash-$(id -u)/files/t.txt"
 printf '[Trash Info]\nPath=t.txt\nDeletionDate=2026-11-20T10:00:00\n' > "$T/media/card/.Trash-$(id -u)/info/t.txt.trashinfo"
-printf '1 0 0:1 / / rw - ext4 /dev/x rw\n2 1 8:1 / %s rw - vfat /dev/sda1 rw\n' "$T/media/card" > "$T/mountinfo"
 rs f16t OFX_TEST_MEDIA="$T/media" OFX_TEST_MOUNTINFO="$T/mountinfo" OFX_TEST_SYSBLOCK="$T/sys/class/block" -- "$T/media/card"
 # f16m (step 10's code-health review): an empty mount list, so no search (no far drive can be told).
 fresh f16m; mkdir -p "$T/tree/d"; : > "$T/tree/d/a.txt"; : > "$T/mountinfo"
 rs f16m OFX_TEST_MOUNTINFO="$T/mountinfo" -- "$T/tree/d"
 # f16u (step 10 D review): 4,100 items in a removable card's trash, more than ofx takes at once: Restore
 # of them all is refused, as Delete is (it overflowed the far restore's arguments). The f16t card.
-fresh f16u; mkdir -p "$T/media/card" "$T/sys/devices/pci0/usb2/2-1/block/sda/sda1" "$T/sys/class/block"
-: > "$T/media/card/a.txt"; echo 8:1 > "$T/sys/devices/pci0/usb2/2-1/block/sda/sda1/dev"
-ln -s ../../devices/pci0/usb2/2-1/block/sda/sda1 "$T/sys/class/block/sda1"
+fresh f16u; card_tree
+: > "$T/media/card/a.txt"
 tr="$T/media/card/.Trash-$(id -u)"; mkdir -p "$tr/files" "$tr/info"
 i=1; while [ "$i" -le 4100 ]; do : > "$tr/files/t$i"; printf '[Trash Info]\nPath=t%d\n' "$i" > "$tr/info/t$i.trashinfo"; i=$((i + 1)); done
-printf '1 0 0:1 / / rw - ext4 /dev/x rw\n2 1 8:1 / %s rw - vfat /dev/sda1 rw\n' "$T/media/card" > "$T/mountinfo"
 # (its --trash answers 4,100 items: under ASan and the GUI mutants' load past FAR_TRASH_MS's 3 s;
 # step 10's code-health review)
 rs f16u OFX_TEST_MEDIA="$T/media" OFX_TEST_MOUNTINFO="$T/mountinfo" OFX_TEST_SYSBLOCK="$T/sys/class/block" OFX_TEST_FAR_TRASH_MS=20000 -- "$T/media/card"
@@ -539,7 +545,7 @@ rs f16u OFX_TEST_MEDIA="$T/media" OFX_TEST_MOUNTINFO="$T/mountinfo" OFX_TEST_SYS
 # by the mount list): a.txt, sub/foo.md, sub/b.c, node_modules/foo.js.
 fresh f16z; mkdir -p "$T/tree/share/sub" "$T/tree/share/node_modules"; printf 'one\nfoo here\n' > "$T/tree/share/a.txt"
 printf 'x\n' > "$T/tree/share/sub/foo.md"; printf 'foo\n' > "$T/tree/share/sub/b.c"; printf 'foo\n' > "$T/tree/share/node_modules/foo.js"
-printf '1 0 0:1 / / rw - ext4 /dev/x rw\n2 1 0:2 / %s rw,nosuid,nodev - fuse.sshfs sshfs rw\n' "$T/tree/share" > "$T/mountinfo"
+mi_far sshfs "$T/tree/share"
 # Stand-ins for --search, each else the real one beside it (the script swaps them in): slow (a K
 # every 3 s, 12 s, then a match "slow"), quiet (a match "first", then silence), bad (a match, then
 # what isn't a message), many (SEARCH_MAX matches, more than ofx's 1 MiB buffer at once), long (4200
@@ -648,7 +654,7 @@ rs f16v OFX_TEST_AVAHI="$T/avahi" OFX_TEST_GIO="$T/giofake" -- "$T/home"
 # it until the script makes one), an smb:// bookmark; the poll's waits 200 ms doubling to 1600.
 fresh f16w; mkdir -p "$T/home" "$T/gvfs" "$T/config/gtk-3.0"
 printf 'smb://nas/home Home NAS\n' > "$T/config/gtk-3.0/bookmarks"
-printf '1 0 0:1 / / rw - ext4 /dev/x rw\n2 1 0:2 / %s rw,nosuid,nodev - fuse.gvfsd-fuse gvfsd-fuse rw\n' "$T/gvfs" > "$T/mountinfo"
+mi_far gvfs "$T/gvfs"
 RS_HOME=$T/home
 rs f16w OFX_TEST_MOUNTINFO="$T/mountinfo" OFX_TEST_SHARES_MS=3000 OFX_TEST_GVFS_MS=200 OFX_TEST_GVFS_MAX_MS=1600 -- "$T/home"
 fi
@@ -674,7 +680,7 @@ if ( NET_LIB="$here/../net/lib.sh"; . "$NET_LIB"
       printf '#!/bin/sh\nexec env -i HOME="%s" XDG_RUNTIME_DIR="%s" PATH=/usr/bin podman %s %s > /dev/null\n' "$NET_REAL_HOME" "$NET_REAL_RT" "$w" "$NET_C" > "$T/$w"
       chmod +x "$T/$w"
   done
-  printf '1 0 0:1 / / rw - ext4 /dev/x rw\n2 1 0:2 / %s rw,nosuid,nodev - fuse.gvfsd-fuse gvfsd-fuse rw\n' "$T/rt/gvfs" > "$T/mountinfo"
+  mi_far gvfs "$T/rt/gvfs"
   RS_HOME=$T/home fail=0
   rs net OFX_TEST_MOUNTINFO="$T/mountinfo" -- "$NET_SHARE"
   "$T/unpause"   # (a script that failed before its own unpause leaves its server stopped for the next)

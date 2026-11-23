@@ -1954,7 +1954,7 @@ MUTANTS += [
 # ---- unmounted drives, mounted by a click (2026-10-30)
 SP = 'fs/spawn.c'
 MUTANTS += [
-    (PL, '        if (o + 1 >= cap) return false;\n        out[o++] = c;\n    }\n    out[o] = 0;\n    return true;\n}\n\n// A small sysfs', '        out[o++] = c;\n    }\n    out[o] = 0;\n    return true;\n}\n\n// A small sysfs'),
+    ('fs/places.c', '        if (o + 1 >= cap) return false;\n        out[o++] = c;\n    }\n    out[o] = 0;\n    return true;\n}\n\n// Whether a folder', '        out[o++] = c;\n    }\n    out[o] = 0;\n    return true;\n}\n\n// Whether a folder'),   # (retargeted: sys_line gone, step 10's code-health review)
     (PL, "s.p[i + 1] == 'x' && (hi", "(hi"),
     (PL, '            c = (char)(hi * 16 + lo), i += 3;', '            c = (char)(hi * 16 + lo), i += 2;'),
     (PL, " && line.p[2 + kn] == '=')", ")"),
@@ -1993,8 +1993,7 @@ MUTANTS += [
 ]
 MUTANTS += [
     # sysfs's 4096-byte sizes (2026-10-30): read_file in sys_line's place gives nothing
-    (PL, '    int fd = open(path, O_RDONLY | O_CLOEXEC);\n    if (fd < 0) return STR_EMPTY;\n    ssize_t n = read(fd, buf, sizeof buf - 1);\n    close(fd);\n    if (n <= 0) return STR_EMPTY;\n    isize at = 0;\n    Str line = STR_EMPTY;\n    next_line((Str){ buf, n }, &at, &line);',
-         '    (void)buf;\n    isize at = 0;\n    Str line = STR_EMPTY;\n    next_line(read_file(a, path), &at, &line);'),
+    # (dropped: sys_line, places.c's own sysfs reader, gone for paths.c's sys_word; step 10's code-health review)
 ]
 MUTANTS += [
     # Unmount (2026-10-30)
@@ -3188,7 +3187,7 @@ MUTANTS += [
     ('fs/paths.c', '        if (any) return r;', '        if (0) return r;'),
     ('fs/paths.c', '        for (struct dirent *e; !r && (e = readdir(d));)', '        for (struct dirent *e; (e = readdir(d));)'),
     ('fs/paths.c', "            if (e->d_name[0] != '.') any = true, r = sys_removable(sb, e->d_name, depth + 1);", "            if (e->d_name[0] != '.') any = true, r = false;"),
-    ('fs/paths.c', '        if (nm[0] == \'.\' || strncmp(nm, "loop", 4) == 0 || ', '        if (nm[0] == \'.\' || '),
+    ('fs/paths.c', '    return strncmp(nm, "loop", 4) == 0 || ', '    return '),   # (retargeted: sys_never_drive, step 10's code-health review)
     ('fs/paths.c', '    for (isize i = 0; i < n && !any; i++) any = e[i].dev != 0;', '    for (isize i = 0; i < n && !any; i++) any = false;'),
     ('fs/paths.c', '    return t && t[0] ? t : getenv("OFX_GUI_ROOT") ? NULL : "/sys/class/block";', '    return t && t[0] ? t : "/sys/class/block";'),
     ('fs/paths.c', '    if (sp > 0 && sp < (isize)sizeof num) memcpy(num, f.p, (size_t)sp), num[sp] = 0, sscanf(num, "%u:%u", &maj, &min);', '    (void)sp;'),
@@ -3207,7 +3206,8 @@ MUTANTS += [
     ('fs/trash.c', '        if (have || far_next(b, &at, &m) != 1 || m.type != \'E\') goto bad;', '        if (far_next(b, &at, &m) != 1 || m.type != \'E\') goto bad;'),
     ('fs/trash.c', '                *files = v[0], *more = t == \'M\';', '                *files = v[0], *more = false;'),
     ('fs/trash.c', '                    doomed[(*nd)++] = (TrashDoomed){ p, v[0] == 1 };', '                    doomed[(*nd)++] = (TrashDoomed){ p, false };'),
-    ('fs/trash.c', '        for (struct dirent *e; dir && (e = readdir(dir));) files += strcmp(e->d_name, ".") != 0 && strcmp(e->d_name, "..") != 0;', ''),
+    ('fs/trash.c', '        for (struct dirent *e; dir && (e = readdir(dir));) n += strcmp(e->d_name, ".") != 0 && strcmp(e->d_name, "..") != 0;', ''),   # (retargeted: trash_files_count)
+    ('fs/trash.c', '        for (struct dirent *e; dir && (e = readdir(dir));) n += strcmp(e->d_name, ".") != 0 && strcmp(e->d_name, "..") != 0;', '        for (struct dirent *e; dir && (e = readdir(dir));) n++;'),
     ('fs/trash.c', '    if (!trash_list(a, &d, true, (Sort){ 0 }, &l, &err))', '    if (!trash_list(a, &d, false, (Sort){ 0 }, &l, &err))'),
     ('fs/trash.c', '        if (e.name.len < 1 || e.name.len > NAME_MAX) e.name = path_base(str_from_c(t->file));', ''),   # (step 10's code-health review: an odd Path= hid the drive's trash)
     ('fs/trash.c', '        if (e.name.len < 1 || e.name.len > NAME_MAX) e.name', '        if (e.name.len < 1) e.name'),

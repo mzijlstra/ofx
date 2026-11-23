@@ -1437,8 +1437,9 @@ static void test_unmounted(Places *pl)
         if (se->d_name[0] != '.') snprintf(sname, sizeof sname, "%s", se->d_name);
     if (sd) closedir(sd);
     if (sname[0]) {
-        Str sdev = sys_line(&ta, "/sys/class/block", sname, "dev");
-        CHECK(sdev.len >= 3 && str_find(sdev, ':') > 0);
+        char sdev[32];   // (sys_word, the one reader since step 10's code-health review)
+        sys_word("/sys/class/block", sname, "dev", sdev, sizeof sdev);
+        CHECK(strlen(sdev) >= 3 && strchr(sdev, ':') > sdev);
     }
     // No folders given (the guard's way in a test without its own): none.
     places_load(&ta, pl, at("places/none"), at("blk/mountinfo"), NULL, at("blk/udev"));

@@ -705,7 +705,7 @@ MUTANTS = [
     ('gui/remember.c', '    if (rem.due && now >= rem.due) rem.due = 0, remember_write();', '', 'f11'),
     ('gui/restore.c', '    if (tail && tail != restore.last) restore.due = now + write_delay_ms();', '    if (tail && tail != restore.last) restore.due = now;', 'f11'),
     ('gui/restore.c', '    if (tail && tail != restore.last) restore.due = now + write_delay_ms();', '', 'f11'),
-    ('gui/folder.c', '        for (struct dirent *e; d && (e = readdir(d));) n += strcmp(e->d_name, ".") != 0 && strcmp(e->d_name, "..") != 0;', '        for (struct dirent *e; d && (e = readdir(d));) n++;', 'f8'),
+    # (moved: the trash's files/ count is fs/trash.c's trash_files_count now, its mutants in mutants.py; step 10's code-health review)
     ('gui/main.c', '            restore_id = strtol(argv[++i], NULL, 10);', '            restore_id = 0, i++;', 'f11'),
     ('gui/actions.c', '    case UA_RESTORE_WINDOWS: restore_others(a.all); break;   // (F11 step 3)', '    case UA_RESTORE_WINDOWS: break;', 'f11'),
     ('gui/files.c', '    else if (e->mtime) ui_when(buf, cap, e->mtime, now, app.conf.date, app.conf.date_pattern);', '    else if (e->mtime) ui_when(buf, cap, e->mtime, now, DATE_SHORT, "");', 'f10'),   # (retargeted, step 7e)

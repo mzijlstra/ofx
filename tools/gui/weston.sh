@@ -30,8 +30,16 @@ start)
     ;;
 stop)
     # Only that pid if it is still a weston: a stale file could name some other process by now.
-    p=$(cat "$T/weston.pid" 2>/dev/null)
+    p=$(cat "$T/weston.pid" 2>/dev/null) sock=$(cat "$T/weston.socket" 2>/dev/null)
     [ -n "$p" ] && [ "$(cat "/proc/$p/comm" 2>/dev/null)" = weston ] && kill "$p" 2>/dev/null
+    # A weston killed hard leaves its socket and lock behind, as sway.sh's stop says (step 10's
+    # code-health review: weston's were never taken away). Only an ofx-test-N it wrote down, once it
+    # is gone, and only when no compositor holds the lock (libwayland's rule).
+    for i in $(seq 20); do [ -n "$p" ] && kill -0 "$p" 2>/dev/null || break; sleep 0.1; done
+    case $sock in
+    ofx-test-[0-9]*) l="$XDG_RUNTIME_DIR/$sock.lock"
+                     if [ -e "$l" ] && flock -n "$l" true; then rm -f "$XDG_RUNTIME_DIR/$sock" "$l"; fi ;;
+    esac
     rm -f "$T/weston.pid" "$T/weston.socket"
     ;;
 *) echo "usage: weston.sh start|stop <scratch-dir>" >&2; exit 2 ;;

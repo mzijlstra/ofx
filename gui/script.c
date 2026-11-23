@@ -757,7 +757,7 @@ static void script_state(char *out, size_t cap)
     sw(out, cap, &len, "menuhid=%s ", menuhid);
     sw(out, cap, &len, "menumarked=%s ", menumarked);
     sw(out, cap, &len, "menubox=%s ", menubox);
-    sw(out, cap, &len, "menusized=%d menusize=%.0fx%.0f ", menusized, msz.x, msz.y);
+    sw(out, cap, &len, "menusized=%d ", menusized);
     sw(out, cap, &len, "menuin=%d ", menuin);
     sw(out, cap, &len, "menuclear=%d ", menuclear);
     sw(out, cap, &len, "permscols=%d ", app.ui.perms_cols);
@@ -781,7 +781,7 @@ static void script_state(char *out, size_t cap)
     sw(out, cap, &len, "farheld=%d ", far.nkilled);
     sw(out, cap, &len, "farasked=%d ", far.asked);
     sw(out, cap, &len, "fardos=%d fardoing=%d ", far.dos, fdo.on);
-    sw(out, cap, &len, "gtypes=%d farrelists=%d farwatch=%d farwatched=%d ", atomic_load(&gt.asks), app.far_relists, fw.on, atomic_load(&fw.said));   // (gio infos run for a type, off the main thread: plan.md step 10)   // (fardoing: an action on its way, plan.md step 10)
+    sw(out, cap, &len, "farrelists=%d farwatch=%d ", app.far_relists, fw.on);   // (step 10's code-health review: gtypes= and farwatched=, read by no script, gone)
     bool word_bad;
     const char *word = app.have_list && !app.list.n ? list_word(&word_bad) : "";
     char listword[sizeof app.far_note];
@@ -855,7 +855,7 @@ static void script_state(char *out, size_t cap)
     sw(out, cap, &len, "searchkeys=%d ", app.ui.focus == UI_FOCUS_SEARCH);
     sw(out, cap, &len, "searchtext=%s ", searchtext);
     sw(out, cap, &len, "searchdone=%d ", app.search_done);
-    sw(out, cap, &len, "treefar=%d treefarstops=%d ", atomic_load(&ftree.runs), atomic_load(&ftree.stops));   // (step 10 D: ofx-list --dirs children)
+    sw(out, cap, &len, "treefar=%d treefarstops=%d ", atomic_load(&ftree.runs) > 0, atomic_load(&ftree.stops));   // (step 10 D: whether any ofx-list --dirs child started, as spacefar= and trashfar=; those stopped unanswered)
     sw(out, cap, &len, "spacefar=%d spacefarstops=%d ", atomic_load(&space.far_runs) > 0, atomic_load(&space.far_stops));   // (step 10 D: whether any ofx-list --df child started; those stopped unanswered)
     sw(out, cap, &len, "searchfar=%d ", atomic_load(&search.far_runs));   // (step 10 B4b: ofx-list --search children)
     sw(out, cap, &len, "searchfarstops=%d ", atomic_load(&search.far_stops));
@@ -923,7 +923,7 @@ static void script_state(char *out, size_t cap)
     sw(out, cap, &len, "brpsel=%s ", brpsel);
     sw(out, cap, &len, "brptext=%s ", brptext);
     sw(out, cap, &len, "brpinlist=%d ", app.ui.brp.in_list);
-    sw(out, cap, &len, "sharesscans=%d sharesevery=%d ", atomic_load(&gvfsw.scans), atomic_load(&gvfsw.every));   // (F16 step 7d)
+    sw(out, cap, &len, "sharesevery=%d ", atomic_load(&gvfsw.every));   // (F16 step 7d; sharesscans=, read by no script, gone: step 10's code-health review)
     sw(out, cap, &len, "shps=%s ", shplist);
     sw(out, cap, &len, "sidew=%d ", side_w());
     sw(out, cap, &len, "sidebox=%.0f ", Clay_GetElementData(CLAY_ID("side")).boundingBox.width);

@@ -484,6 +484,13 @@ typedef struct {
     bool            unknown;   // the list didn't fit its arena: no path can be judged (clean_real refuses)
 } Mounts;
 
+// Whether block device nm is never a drive: a loop, RAM or zram device (there may be hundreds:
+// snaps). The removable rule's and the Mount list's (step 10's code-health review: two lists).
+static bool sys_never_drive(const char *nm)
+{
+    return strncmp(nm, "loop", 4) == 0 || strncmp(nm, "ram", 3) == 0 || strncmp(nm, "zram", 4) == 0;
+}
+
 // Which of e[0, n) are on a removable drive (sys_removable): one look through sb's devices, each
 // device's number matched against the mounts'. Loop, RAM and zram devices are never looked at
 // (there may be hundreds: snaps).
@@ -496,7 +503,7 @@ static void mounts_removable(const char *sb, MountEnt *e, isize n)
     char w[32];
     for (struct dirent *de; (de = readdir(d));) {
         const char *nm = de->d_name;
-        if (nm[0] == '.' || strncmp(nm, "loop", 4) == 0 || strncmp(nm, "ram", 3) == 0 || strncmp(nm, "zram", 4) == 0) continue;
+        if (nm[0] == '.' || sys_never_drive(nm)) continue;
         sys_word(sb, nm, "dev", w, sizeof w);
         unsigned maj, min;
         if (sscanf(w, "%u:%u", &maj, &min) != 2) continue;

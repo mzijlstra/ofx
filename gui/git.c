@@ -82,7 +82,8 @@ static bool git_far_run(const char *op, const char *dir, const char *name, char 
 {
     const char *args[] = { "--git", op, dir, name, NULL };
     GitFarAsk k = { gen, want };
-    return far_child_run(app.exe, dir, args, buf, cap, len, ms, 0, git_far_stop, &k, !gen, &git.far_runs[op[0] == 's' ? (op[1] == 't' ? 0 : 2) : 1], &git.far_stops) == FCE_ANSWERED;
+    int i = strcmp(op, "status") == 0 ? 0 : strcmp(op, "branches") == 0 ? 1 : 2;   // (by its name: its letters picked it, step 10's code-health review)
+    return far_child_run(app.exe, dir, args, buf, cap, len, ms, 0, git_far_stop, &k, !gen, &git.far_runs[i], &git.far_stops) == FCE_ANSWERED;
 }
 
 // The branches asked for, run with git.mu held as it is taken (and held again as it returns): none

@@ -50,7 +50,6 @@ static struct {
     int             kick;   // an eventfd: watch_gvfs_kick lists them again at once (-1: none)
     atomic_int      held;   // a lister that didn't answer, killed, not yet seen gone (its pidfd; -1 none: the scripts' sharesheld=, read by the main thread: atomic, the code-health review)
     atomic_bool     held_moved;   // held set or cleared, or every changed, since the main loop last looked (a frame for the scripts)
-    atomic_int      scans;   // listings started so far (the scripts' sharesscans=)
     atomic_int      every;   // the wait before the next one, in ms (the scripts' sharesevery=)
     char            exe[PATH_MAX];   // this ofx's binary (ofx-list is beside it), read at watch_start
 } gvfsw = { .mu = PTHREAD_MUTEX_INITIALIZER, .kick = -1, .held = -1 };
@@ -277,7 +276,6 @@ static bool watch_gvfs_scan(void)
     Err err;
     if (!far_prog(gvfsw.exe, S("A share"), prog, sizeof prog, &err)) return false;
     char *argv[] = { prog, "--shares", NULL };
-    atomic_fetch_add(&gvfsw.scans, 1);
     static int answer_ms = -1;   // (OFX_TEST_SHARES_MS: longer for the stand-in tests, whose ASan lister starts slowly under load)
     if (answer_ms < 0) answer_ms = env_int("OFX_TEST_SHARES_MS", SHARES_MS, 100, 60000);
     Child c;

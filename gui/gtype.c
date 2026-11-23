@@ -17,7 +17,6 @@ static struct {
     bool            ok;
     u32             answer_gen;
     atomic_bool     ready;
-    atomic_int      asks;              // gio infos run (the scripts' gtypes=)
 } gt = { .mu = PTHREAD_MUTEX_INITIALIZER };
 
 static void *gtype_thread(void *arg)
@@ -31,7 +30,6 @@ static void *gtype_thread(void *arg)
         gt.pending = false;
         pthread_mutex_unlock(&gt.mu);
         bool ok = spawn_gio_type(path, type, sizeof type, 1000);
-        atomic_fetch_add(&gt.asks, 1);
         pthread_mutex_lock(&gt.mu);
         snprintf(gt.type, sizeof gt.type, "%s", ok ? type : "");
         gt.ok = ok, gt.answer_gen = g;

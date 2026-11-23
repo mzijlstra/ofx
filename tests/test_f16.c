@@ -567,19 +567,32 @@ static void test_search_far(void)
 
 // ofx-list --do (step 3b): each action run as ofx would run it, its answer parsed as ofx parses it.
 static Str fd_buf;
+// A serve function's output caught (step 10's code-health review: each --do, --git, --thumb, --du
+// and --search test wrote this out): cap_begin's FILE, closed by cap_end, its bytes copied into ta.
+static char  *cap_mem;
+static size_t cap_len;
+
+static FILE *cap_begin(void)
+{
+    free(cap_mem), cap_mem = NULL, cap_len = 0;
+    return open_memstream(&cap_mem, &cap_len);
+}
+
+static Str cap_end(FILE *f)
+{
+    fclose(f);
+    return (Str){ arena_cstr(&ta, (Str){ cap_mem, (isize)cap_len }), (isize)cap_len };
+}
+
 static FarReply fd_r;
 static bool fd_parsed;   // (the answer was a whole one, whatever its rc)
 
 static bool fd_run(int argc, char **argv)
 {
-    static char *mem;
-    static size_t len;
-    free(mem), mem = NULL, len = 0;
-    FILE *f = open_memstream(&mem, &len);
+    FILE *f = cap_begin();
     if (!f) return false;
     int rc = far_do_serve(f, argc, argv);
-    fclose(f);
-    fd_buf = (Str){ arena_cstr(&ta, (Str){ mem, (isize)len }), (isize)len };
+    fd_buf = cap_end(f);
     fd_parsed = far_reply_parse(fd_buf, &fd_r);
     return fd_parsed && rc == 0;
 }
@@ -694,16 +707,12 @@ static void test_far_watch(void)
 static Str fg_buf;
 static int fg_run(int argc, char **argv)
 {
-    static char *mem;
-    static size_t len;
     static char out[GIT_OUT_MAX];
     static GitBranches b;
-    free(mem), mem = NULL, len = 0;
-    FILE *f = open_memstream(&mem, &len);
+    FILE *f = cap_begin();
     if (!f) return -1;
     int rc = far_git_serve(f, argc, argv, out, sizeof out, &b);
-    fclose(f);
-    fg_buf = (Str){ arena_cstr(&ta, (Str){ mem, (isize)len }), (isize)len };
+    fg_buf = cap_end(f);
     return rc;
 }
 
@@ -794,16 +803,12 @@ static void test_far_git(void)
 static Str ft_buf;
 static int ft_run(int argc, char **argv)
 {
-    static char *mem;
-    static size_t len;
-    free(mem), mem = NULL, len = 0;
-    FILE *f = open_memstream(&mem, &len);
+    FILE *f = cap_begin();
     if (!f) return -1;
     Arena a;
     arena_init(&a, "far thumb test", thumb_test_mem, sizeof thumb_test_mem);
     int rc = far_thumb_serve(f, argc, argv, &a);
-    fclose(f);
-    ft_buf = (Str){ arena_cstr(&ta, (Str){ mem, (isize)len }), (isize)len };
+    ft_buf = cap_end(f);
     return rc;
 }
 
@@ -868,14 +873,10 @@ static char    fdu_pts[KiB(4)];
 static Str     fdu_buf;
 static int fdu_run(const char *mi, int argc, char **argv)
 {
-    static char *mem;
-    static size_t len;
-    free(mem), mem = NULL, len = 0;
-    FILE *f = open_memstream(&mem, &len);
+    FILE *f = cap_begin();
     if (!f) return -1;
     int rc = far_du_serve(f, argc, argv, mi, fdu_inodes, fdu_pts, sizeof fdu_pts);
-    fclose(f);
-    fdu_buf = (Str){ arena_cstr(&ta, (Str){ mem, (isize)len }), (isize)len };
+    fdu_buf = cap_end(f);
     return rc;
 }
 #define FDU(mi, ...) fdu_run(mi, (int)COUNT(((char *[]){ __VA_ARGS__ })), (char *[]){ __VA_ARGS__ })
@@ -968,17 +969,13 @@ static int fse_run(int argc, char **argv)
     if (!far_search_args(argc, argv, &q)) return 2;
     ui_matcher_set(&fse_m, q.text, (UiMatchOpts){ q.cased, q.word, q.regex });
     ui_matcher_set(&fse_im, q.inside, (UiMatchOpts){ q.icased, q.iword, q.iregex });
-    static char *mem;
-    static size_t len;
-    free(mem), mem = NULL, len = 0;
-    FILE *f = open_memstream(&mem, &len);
+    FILE *f = cap_begin();
     if (!f) return -1;
     static u8 amem[KiB(64)];
     Arena a;
     arena_init(&a, "far search test", amem, sizeof amem);
     int rc = far_search_serve(f, &q, fse_match, q.inside.len ? fse_line : NULL, NULL, fse_buf, &a);
-    fclose(f);
-    fse_out = (Str){ arena_cstr(&ta, (Str){ mem, (isize)len }), (isize)len };
+    fse_out = cap_end(f);
     return rc;
 }
 #define FSE(...) fse_run((int)COUNT(((char *[]){ __VA_ARGS__ })), (char *[]){ __VA_ARGS__ })

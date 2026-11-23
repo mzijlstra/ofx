@@ -594,7 +594,6 @@ static struct {
     u32        gen;        // each watch's number (its reader's)
     Child      c;
     char       dir[PATH_MAX];
-    atomic_int said;       // its lines so far (the scripts' farwatched=)
     atomic_uint ended;     // the number of a watch whose child ended (died, couldn't watch, the folder gone)
 } fw;
 
@@ -613,7 +612,6 @@ static void *far_watch_read(void *arg)
                 continue;
             }
             line[ln] = 0, ln = 0;
-            atomic_fetch_add(&fw.said, 1);
             // ("git": the repository's index or HEAD, asked again as watch_git's; step 10 B2)
             atomic_store(strcmp(line, "git") == 0 ? &watch.git_ready : &watch.list_ready, true), wake_main();
         }
