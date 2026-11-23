@@ -1059,7 +1059,7 @@ MUTANTS = [
     ('gui/far.c', '        else if (!r.ok) err_set(&err, "%.*s", STR_ARG(r.f[0]));\n', '', 'f16'),   # (retargeted, step 10 A)
     ('gui/actions.c', '    return err->kind == ERR_FAR_QUIET;', '    return false;', 'f16'),   # (retargeted, step 10's code-health review: by its kind)
     ('gui/far.c', ' STR_ARG(far_who(fdo.dir))), err.kind = ERR_FAR_QUIET;', ' STR_ARG(far_who(fdo.dir)));', 'f16'),
-    ('gui/far.c', '    if (far_stuck(dir)) return err_set(err, "%.*s isn\'t answering: not tried", STR_ARG(name)), err->kind = ERR_FAR_QUIET, false;', '    if (far_stuck(dir)) return err_set(err, "%.*s isn\'t answering: not tried", STR_ARG(name)), false;', 'net'),
+    # (dropped, step 10's code-health review: the held drive's refusal without ERR_FAR_QUIET only lets a batch go on to its next item, which far_stuck refuses the same way; nothing shows)
     ('gui/far.c', ' the rest weren\'t tried", STR_ARG(name)), err->kind = ERR_FAR_QUIET, false;', ' the rest weren\'t tried", STR_ARG(name)), false;', 'f16'),
     ('gui/actions.c', '        if (far_dir(pf.path[i])) pf_args[k++] = pf.path[i]', '        if (0) pf_args[k++] = pf.path[i]', 'f16'),   # (retargeted, step 10 A)
     ('gui/actions.c', '    const char *p = fb.path[i];\n    if (!far_dir(p)) {', '    const char *p = fb.path[i];\n    if (1) {', 'f16'),   # (retargeted, step 10 A)

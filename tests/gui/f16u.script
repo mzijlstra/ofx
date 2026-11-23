@@ -20,7 +20,7 @@ expect statusbad=1 status=4100 fardos=0 fardoing=0 n=4100
 # exec capped it at 512, the rest left; step 10's code-health review).
 key alt-left
 wait-for 3000 faron=1 farloading=0 n=1
-sh t="$OFX_ROOT/media/card/.Trash-$(id -u)" && i=601 && while [ "$i" -le 4100 ]; do rm "$t/files/t$i" "$t/info/t$i.trashinfo"; i=$((i + 1)); done
+sh cd "$OFX_ROOT/media/card/.Trash-$(id -u)" && seq 601 4100 | sed 's|.*|files/t&\ninfo/t&.trashinfo|' | xargs rm
 key alt-right
 wait-for 15000 trash=1 n=600
 key ctrl-a
