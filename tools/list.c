@@ -1,5 +1,5 @@
-// ofx-list <folder> [--hidden]: a folder on a far drive (a network share, a FUSE mount) read for
-// ofx, which never reads one itself (F16 step 2; fs/farlist.c says why, and what it writes). Its
+// ofx-list <folder> [--hidden]: a folder on a far drive (a network share, a FUSE mount, a removable
+// drive: plan.md step 10 D) read for ofx, which never reads one itself (F16 step 2; fs/farlist.c says why, and what it writes). Its
 // entries, then the item counts ofx asks for on its input, until that ends. No window: fs/ only.
 // ofx-list --do <action> <args>: one action there (step 3b, fs/fardo.c).
 // ofx-list --watch <folder> [--git]: the folder watched for ofx (plan.md step 10 B1, fs/farwatch.c);

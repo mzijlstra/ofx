@@ -1,4 +1,5 @@
-// A folder on a far drive (F16 step 2: a network share, any FUSE mount) is read by a child,
+// A folder on a far drive (F16 step 2: a network share, any FUSE mount; step 10 D: a removable
+// drive) is read by a child,
 // ofx-list (tools/list.c), never by ofx itself. A read there can block for as long as the server
 // takes to be given up on (gvfs: about 90 s), and a reader killed meanwhile stays in D until gvfsd
 // answers (about 20 s, measured in tests/net). A thread of ofx's own would hold the whole process,

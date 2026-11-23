@@ -1,4 +1,5 @@
-// ofx-list --do <action> <args>: one action on a far drive (a network share, a FUSE mount), done in
+// ofx-list --do <action> <args>: one action on a far drive (a network share, a FUSE mount, a
+// removable drive), done in
 // this child rather than on ofx's main thread (F16 step 3b; Michael, 2026-11-09: "child, bounded
 // wait"). A dead share then holds this process, not the window: ofx waits for the answer a moment
 // (gui/far.c, far_do), and goes on without it after that. Every write goes through ops_allowed, as

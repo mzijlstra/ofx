@@ -338,12 +338,12 @@ static void props_open(const char *path)
         snprintf(props.name, sizeof props.name, "%.*s", STR_ARG(base.len ? base : S("/")));
         if (app.ui.view == UI_VIEW_TRASH && props.idx >= 0) snprintf(props.name, sizeof props.name, "%.*s", STR_ARG(app.list.e[props.idx].name));
         // The type gio opens it as, its content read (Michael, 2026-10-26), when it comes (asked off
-        // the main thread, gtype.c: plan.md step 10); the name's meanwhile, and on a network drive,
+        // the main thread, gtype.c: plan.md step 10); the name's meanwhile, and on a far drive,
         // whose reads can hang (F6.4; a far link too, F16 step 3b), or when gio doesn't say.
         Str type = props.idx >= 0 ? entry_mime(props.idx) : S("inode/directory");
         snprintf(props.type, sizeof props.type, "%.*s", STR_ARG(type));
         props.type_by_name = true;
-        props.type_gen = app.here_local && !far_dir(props_path[0]) ? gtype_ask(props_path[0]) : 0;
+        props.type_gen = !far_dir(props_path[0]) ? gtype_ask(props_path[0]) : 0;
         mime_comment(&scratch, str_from_c(props.type), props.type_name, sizeof props.type_name);
     }
     if (app.ui.view == UI_VIEW_TRASH) snprintf(props.where, sizeof props.where, "Trash");
@@ -357,7 +357,7 @@ static void props_open(const char *path)
     // asked by its menu was (F16's).
     props.local = true;
     for (isize i = 0; i < n && props.local; i++) props.local = !far_dir(props_path[i]);
-    // On a network drive, whether a folder is among them: by the listing's kinds, never looked at
+    // On a far drive, whether a folder is among them: by the listing's kinds, never looked at
     // (F16 step 3b). A path asked (a folder's menu) or the folder shown, empty, is one.
     bool any_dir = !props.local && (here || app.list.n == 0);
     for (isize j = 0; !props.local && j < app.list.n; j++)
@@ -365,7 +365,7 @@ static void props_open(const char *path)
     props.walking = props.local, props.late = props.none = false, props.far_dir = !props.local && any_dir;
     app.ui.prop_count = props.far_dir;
     if (props.local) walk_ask(props_path, n);
-    else if (!any_dir) {   // files on a network drive: the listing's sizes
+    else if (!any_dir) {   // files on a far drive: the listing's sizes
         for (isize i = 0; i < app.list.n; i++)
             if (app.ui.marked ? app.ui.mark[i] : i == app.ui.list.sel) props.sum.files++, props.sum.bytes += app.list.e[i].size;
         props.done = true;

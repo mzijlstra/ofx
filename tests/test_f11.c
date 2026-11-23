@@ -451,8 +451,8 @@ static void test_review_fs(void)
         arena_init(&a2, "f11-mounts", mem2, sizeof mem2);
         Mounts all = mounts_parse(&a2, str_from_c(MI));
         CHECK(all.n == 6 && !mounts_local(&all, "/n/y/f") && mounts_at(&all, "/n/y/f") == &all.e[1]);
-        CHECK(mounts_at(&all, "/m/f") == &all.e[5] && all.e[5].far && !all.e[4].far);   // (the later on /m)
-        CHECK(all.e[3].far && !all.e[3].gvfs && !mounts_at(&(Mounts){ 0 }, "/x") && mounts_local(NULL, "/x"));
+        CHECK(mounts_at(&all, "/m/f") == &all.e[5] && all.e[5].net && !all.e[4].net);   // (the later on /m)
+        CHECK(all.e[3].net && !all.e[3].gvfs && !mounts_at(&(Mounts){ 0 }, "/x") && mounts_local(NULL, "/x"));
         CHECK(mounts_local(&all, "/n/x/f") && !mounts_local(&all, "/n/f") && !mounts_local(&all, "/s/f") && !mounts_local(&all, "/m/f") && mounts_local(&all, "/f"));
     }
     ops_guard(root);

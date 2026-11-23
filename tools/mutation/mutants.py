@@ -806,8 +806,9 @@ MUTANTS += [
     # (dropped, step C: a line with no type is left out now, not given its parent's verdict)
     # Not a mutant: `>` for `>=` in clean_local is equivalent, as far is thumb_local's verdict on
     # the mount point, the same for every line on that point.
-    ('fs/paths.c', '    return !m || !(m->far || m->removable);', '    return !m || (m->far || m->removable);'),   # (retargeted, step C, step 10 D)
-    ('fs/paths.c', '    return !m || !(m->far || m->removable);', '    return !m || !m->far;'),   # (step 10 D: removable drives far)
+    ('fs/paths.c', '    return !mount_far(mounts_at(ms, path));', '    return mount_far(mounts_at(ms, path));'),   # (retargeted, step C, step 10 D, its code-health review)
+    ('fs/paths.c', '    return m && (m->net || m->removable);', '    return m && m->net;'),   # (step 10 D: removable drives far)
+    ('fs/paths.c', '    return m && (m->net || m->removable);', '    return m && m->removable;'),
     ('fs/clean.c', '        if (strcmp(ms->e[i].mp, dir) == 0) return true;', '        if (strncmp(ms->e[i].mp, dir, strlen(dir)) == 0) return true;'),   # (retargeted, step C)
     # (dropped, step C: clean_real's own walk is path_walk now, whose own mutants cover this step)
     # (dropped, step C: clean_real's own walk is path_walk now, whose own mutants cover this step)
@@ -3012,7 +3013,8 @@ MUTANTS += [
     ('fs/clean.c', 'path_walk(ms, path, out, cap, WALK_MISSING_OK | WALK_STOP_FAR, &far)', 'path_walk(ms, path, out, cap, WALK_MISSING_OK, &far)'),
     ('fs/list.c', '            if (flags & WALK_STOP_FAR) return snprintf(out, cap, "%s", cand), *far = true, true;\n', ''),
     ('fs/paths.c', '        if (!mountinfo_line(line, mp, sizeof mp, &type, &src) || !type.len) continue;', '        if (!mountinfo_line(line, mp, sizeof mp, &type, &src)) continue;'),
-    ('fs/paths.c', 'e[n++] = (MountEnt){ p, k, far, str_eq(type, S("fuse.gvfsd-fuse")), ', 'e[n++] = (MountEnt){ p, k, far, false, '),   # (retargeted, step 10 D)
+    ('fs/paths.c', 'e[n++] = (MountEnt){ p, k, mount_far_type(type), str_eq(type, S("fuse.gvfsd-fuse")), ', 'e[n++] = (MountEnt){ p, k, mount_far_type(type), false, '),   # (retargeted, step 10 D)
+    ('fs/paths.c', 'e[n++] = (MountEnt){ p, k, mount_far_type(type), str_eq', 'e[n++] = (MountEnt){ p, k, false, str_eq'),
     # The milestone's code-health cleanup, step D: the lister's refusal carries its errno
     ('fs/farlist.c', 'fprintf(out, "X %d: %s\\n", errno, strerror(errno))', 'fprintf(out, "X %d: %s\\n", 1, strerror(errno))'),   # (retargeted, step D review)
     ('fs/farlist.c', '        m->text = (Str){ line.p + c + 2, line.len - c - 2 };', '        m->text = (Str){ line.p + 2, line.len - 2 };'),   # (retargeted, step D review)

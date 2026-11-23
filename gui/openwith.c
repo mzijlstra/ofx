@@ -62,7 +62,7 @@ static void ow_open(void)
         if (app.ui.mark[k]) i = k;
     Str t = i >= 0 ? entry_mime(i) : S("application/octet-stream");
     snprintf(ow.type, sizeof ow.type, "%.*s", STR_ARG(t));
-    ow.type_gen = app.here_local && !far_dir(ow.paths[0]) ? gtype_ask(ow.paths[0]) : 0;
+    ow.type_gen = !far_dir(ow.paths[0]) ? gtype_ask(ow.paths[0]) : 0;   // (the path's own drive: far_dir, never the folder shown's)
     if (ow.n == 1) snprintf(ow.what, sizeof ow.what, "%.*s", STR_ARG(path_base(str_from_c(ow.paths[0]))));
     else snprintf(ow.what, sizeof ow.what, "%td items", ow.n);
     apps_all(&owa, &ow.apps);

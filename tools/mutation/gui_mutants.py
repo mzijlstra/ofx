@@ -231,10 +231,10 @@ MUTANTS = [
     (WK, '        if (whole && gen == atomic_load(&walk.gen)) walk.sum = s, walk.sum_gen = gen, walk.done = walk.fresh = true;', '', 'f72'),
     # ---- F7.2 follow-ups: hard links, the MIME type (Michael, 2026-10-26)
     (WK, '.ctx = (void *)(uintptr_t)gen, .inodes = walk_inodes,', '.ctx = (void *)(uintptr_t)gen, .inodes = NULL,', 'f72'),   # (retargeted, step 8 A)
-    ('gui/panels.c', '        props.type_gen = app.here_local && !far_dir(props_path[0]) ? gtype_ask(props_path[0]) : 0;', '        props.type_gen = 0;', 'f73'),   # (retargeted, step 10 A)
+    ('gui/panels.c', '        props.type_gen = !far_dir(props_path[0]) ? gtype_ask(props_path[0]) : 0;', '        props.type_gen = 0;', 'f73'),   # (retargeted, step 10 A, its code-health review)
     ('gui/panels.c', '        mime_comment(&scratch, str_from_c(props.type), props.type_name, sizeof props.type_name);', '', 'f72'),
     # ---- F7.3: Open With, Enter on several, find's toggles
-    ('gui/openwith.c', '    ow.type_gen = app.here_local && !far_dir(ow.paths[0]) ? gtype_ask(ow.paths[0]) : 0;', '    ow.type_gen = 0;', 'f73'),   # (retargeted, step 10 A)
+    ('gui/openwith.c', '    ow.type_gen = !far_dir(ow.paths[0]) ? gtype_ask(ow.paths[0]) : 0;', '    ow.type_gen = 0;', 'f73'),   # (retargeted, step 10 A, its code-health review)
     (OW, '    ow.shown = apps_rank(&owa, &ow.apps, str_from_c(ow.type));', '    ow.shown = ow.apps.n;', 'f73'),
     (OW, '    for (isize i = 0; i < ow.shown && i < UI_APPS_MAX; i++) ow.names[i] = ow.apps.a[i].name;', '    for (isize i = 0; i < ow.shown && i < UI_APPS_MAX; i++) ow.names[i] = ow.apps.a[i].id;', 'f73'),
     # Not a mutant: ow_launch's `i >= ow.shown` is inert, ui/ hands only the listed apps' places.

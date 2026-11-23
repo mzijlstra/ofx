@@ -1937,7 +1937,7 @@ static void test_mounts_removable(void)
         CHECK(strcmp(m->e[i].mp, want[i].mp) == 0 && m->e[i].removable == want[i].rm);
         if (m->e[i].removable != want[i].rm) fprintf(stderr, "  removable %s: %d\n", want[i].mp, m->e[i].removable);
     }
-    CHECK(m->e[9].far && !m->e[1].far);
+    CHECK(m->e[9].net && !m->e[1].net);
     // Far since the flip (step 10 D): a removable drive's files are never looked at in ofx.
     CHECK(!mounts_local(m, "/mnt/sd/code/x") && !mounts_local(m, "/m/usb") && mounts_local(m, "/m/sata/x") && mounts_local(m, "/x"));
     // ofx-clean's table judges none removable: the card's previews are cleaned as a local drive's.

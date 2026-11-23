@@ -46,7 +46,7 @@ typedef struct {
     bool       shift_add;                         // shift-select = add (F12; range: false)
     bool       git_status;                        // git-status (F12 step 5)
     bool       previews;                          // previews in the icon view (F6.4)
-    bool       previews_far;                      // and on a far drive: a network share, a FUSE mount (plan.md step 10 C)
+    bool       previews_far;                      // and on a far drive: a network share, a FUSE mount, a removable drive (plan.md step 10 C, D)
     bool       thumbnailers;                      // and the system's thumbnailers for them (F12)
     i64        preview_max;                       // the largest image previewed, in bytes
     DateFormat date;

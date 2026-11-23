@@ -384,13 +384,14 @@ static struct {
     i64       spring_at;    // since when
     int       side_px;      // the sidebar's width dragged to, UI_SIDE_W at first (fitted to the window: ui_side_fit)
     UiPress   edge_press;   // the sidebar edge's presses, for its double click
-    bool      here_local;   // the folder shown is on a local drive, not a far one: previews made there (F6.4), types asked of gio
+    bool      here_local;   // !far_dir of the folder shown (a search's root), kept per folder: its previews made here (F6.4). A path's own question is far_dir's
     float     ctx_x, ctx_y;       // a right-click menu's top left (F8): where it opens, kept inside the window
     bool      ctx_placed;         // one is up and placed (ctx_place)
     char      ctx_path[PATH_MAX]; // the folder a folder menu is on (ctx_facts)
     char      exe[PATH_MAX];      // this ofx's binary, for New Window (F7.1); "ofx" when unknown
     char      windows[PATH_MAX];  // the window registry's folder (fs/windows.c); "" for none
-    // A far folder (F16 step 2: a network share, gui/far.c), read by ofx-list:
+    // A far folder (F16 step 2: a network share; step 10 D a removable drive too; gui/far.c), read
+    // by ofx-list:
     bool      far_on;             // the folder shown is one
     bool      far_loading;        // its listing hasn't come yet (the list shown: none, or the last one's)
     bool      far_waiting;        // its last lister is still in the kernel: a new one waits for it

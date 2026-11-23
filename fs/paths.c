@@ -443,7 +443,8 @@ static dev_t mount_dev(Str line, Str source)
 typedef struct {
     const char *mp;         // its mount point, decoded
     isize       n;          // strlen(mp)
-    bool        far;        // mount_far_type of its type
+    bool        net;        // mount_far_type of its type: a network or FUSE drive. Far is net or
+                            // removable: ask mount_far, never this alone (step 10's code-health review)
     bool        gvfs;       // gvfs's one FUSE mount for every share (fuse.gvfsd-fuse)
     bool        removable;  // on a removable drive (sys_removable): inotify works there
     dev_t       dev;        // its block device (mount_dev); 0 for none
@@ -498,8 +499,7 @@ static Mounts mounts_parse_in(Arena *a, Str text, const char *sb)
         char *p = arena_try_push(a, k + 1, 1);
         if (!p) return (Mounts){ NULL, 0, true };
         memcpy(p, mp, (size_t)k + 1);
-        bool far = mount_far_type(type);
-        e[n++] = (MountEnt){ p, k, far, str_eq(type, S("fuse.gvfsd-fuse")), false, sb ? mount_dev(line, src) : 0 };
+        e[n++] = (MountEnt){ p, k, mount_far_type(type), str_eq(type, S("fuse.gvfsd-fuse")), false, sb ? mount_dev(line, src) : 0 };
     }
     mounts_removable(sb, e, n);
     return (Mounts){ e, n, false };
@@ -532,11 +532,16 @@ static const MountEnt *mounts_at(const Mounts *ms, const char *path)
     return best;
 }
 
+// Whether m is a far drive: a network or FUSE one, or a removable one (plan.md step 10 D). NULL: no.
+static bool mount_far(const MountEnt *m)
+{
+    return m && (m->net || m->removable);
+}
+
 // Whether path is on a local drive by the list (none holding it: local): not a network or FUSE one,
 // nor a removable one (plan.md step 10 D: a dying USB stick or SD card holds a read as a dead share
 // does, so ofx touches it only through ofx-list's children).
 static bool mounts_local(const Mounts *ms, const char *path)
 {
-    const MountEnt *m = mounts_at(ms, path);
-    return !m || !(m->far || m->removable);
+    return !mount_far(mounts_at(ms, path));
 }
