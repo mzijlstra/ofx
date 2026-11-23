@@ -2183,6 +2183,8 @@ static void test_far_request(void)
     memset(small, 'Z', sizeof small);
     CHECK(far_request_put(small, 12, args) == -1 && small[12] == 'Z');
     CHECK(far_request_put(small, 3, args) == -1);
+    const char *two[] = { "ab", "c", NULL };   // ("do 2\n2\nab" is 9 bytes: cap reached, "c" left)
+    CHECK(far_request_put(small, 9, two) == -1 && far_request_put(small, 12, two) == 12);
     // More fields than a request takes: refused.
     static const char *many[FAR_REQ_FIELDS + 2];
     for (int i = 0; i <= FAR_REQ_FIELDS; i++) many[i] = "x";

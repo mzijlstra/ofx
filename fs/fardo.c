@@ -105,13 +105,14 @@ static isize far_request_put(char *buf, isize cap, const char *const *args)
     while (args[n]) n++;
     if (n > FAR_REQ_FIELDS) return -1;
     isize at = snprintf(buf, (size_t)cap, "do %d\n", n);
-    for (int i = 0; i < n && at < cap; i++) {
+    int i = 0;
+    for (; i < n && at < cap; i++) {
         size_t k = strlen(args[i]);
         at += snprintf(buf + at, (size_t)(cap - at), "%zu\n", k);
         if (at + (isize)k > cap) return -1;
         memcpy(buf + at, args[i], k), at += (isize)k;
     }
-    return at <= cap ? at : -1;
+    return i == n && at <= cap ? at : -1;   // (cap reached with fields left: doesn't fit either; reviewer-2's nit)
 }
 
 // b read as a request into argv (at most max, NULL ended after them; each field a C string in a):

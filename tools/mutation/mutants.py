@@ -3242,7 +3242,8 @@ MUTANTS += [
     # fs/fardo.c: --do's request on its input (step 10's code-health review)
     ('fs/fardo.c', '    if (n > FAR_REQ_FIELDS) return -1;', ''),
     ('fs/fardo.c', '        if (at + (isize)k > cap) return -1;', ''),
-    ('fs/fardo.c', '    return at <= cap ? at : -1;', '    return at;'),
+    ('fs/fardo.c', '    return i == n && at <= cap ? at : -1;', '    return at;'),
+    ('fs/fardo.c', '    return i == n && at <= cap ? at : -1;', '    return at <= cap ? at : -1;'),
     ('fs/fardo.c', '|| line.len < 4 || memcmp(line.p, "do ", 3) != 0) return -1;', '|| line.len < 4) return -1;'),
     ('fs/fardo.c', 'max - 1, &n) || n < 1) return -1;', 'max, &n) || n < 1) return -1;'),
     ('fs/fardo.c', 'max - 1, &n) || n < 1) return -1;', 'max - 1, &n)) return -1;'),
