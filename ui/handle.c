@@ -118,13 +118,21 @@ static bool ui_find_event(Ui *u, UiNames names, UiEvent e, const UiInput *in)
     }
 }
 
-// The panels' and the bars' pointer (ui_handle): Open With's rows, toggles and buttons, the
-// branches', Edit Bookmarks', Keyboard Shortcuts', About's and the bar note's; the find bar's
-// chevrons; a text bar's field or toggle; the search's In files. True when it is the frame's
-// (*out: what gui/ does).
+// The panels' and the bars' pointer (ui_handle): Properties' boxes and buttons, Open With's rows,
+// toggles and buttons, the branches', Edit Bookmarks', Keyboard Shortcuts', About's, Connect's
+// question's and the bar note's; the find bar's chevrons; a text bar's field or toggle; the search's
+// In files. True when it is the frame's (*out: what gui/ does).
 static bool ui_handle_panels(Ui *u, UiNames names, const UiInput *in, UiOnTop on, bool prompt, UiAction *out)
 {
     UiPickDo d;
+    // The Properties panel's pointer (F7.2): a checkbox takes the focus and flips; Count counts (step
+    // 10 B4a); Close closes. (With the other panels' since step 10's code-health review.)
+    if (on == UI_ON_PROPS && in->prop_box >= 0 && in->prop_box < 9) {
+        u->prop_at = in->prop_box;
+        return *out = u->prop_can ? (UiAction){ UA_CHMOD, in->prop_box, false } : UI_NONE, true;
+    }
+    if (on == UI_ON_PROPS && in->modal == UI_MODAL_COUNT) return *out = ui_props_count(u), true;
+    if (on == UI_ON_PROPS && in->modal == UI_MODAL_OK) return ui_panel_close(u, UI_PANEL_PROPS), *out = UI_NONE, true;
     // Open With (F7.3): a toggle flips.
     if (on == UI_ON_OW) {
         if (in->toggle == UI_TOGGLE_ALWAYS) {
@@ -257,13 +265,6 @@ static bool ui_handle_pointer(Ui *u, UiNames names, const UiInput *in, UiOnTop o
         ui_menu_open(u, UI_CTX_TAB, false);   // (it closes an edit line, as the bar's menus do)
         return *out = (UiAction){ UA_TAB_SHOW, in->ctx_tab, false }, true;
     }
-    // The Properties panel's pointer (F7.2): a checkbox takes the focus and flips; Close closes.
-    if (on == UI_ON_PROPS && in->prop_box >= 0 && in->prop_box < 9) {
-        u->prop_at = in->prop_box;
-        return *out = u->prop_can ? (UiAction){ UA_CHMOD, in->prop_box, false } : UI_NONE, true;
-    }
-    if (on == UI_ON_PROPS && in->modal == UI_MODAL_COUNT) return *out = u->prop_count ? (UiAction){ UA_PROPS_COUNT, 0, false } : UI_NONE, true;
-    if (on == UI_ON_PROPS && in->modal == UI_MODAL_OK) return ui_panel_close(u, UI_PANEL_PROPS), *out = UI_NONE, true;
     if (!prompt && in->job_x >= 0 && in->job_x < in->job_n) {
         u->cancel_asking = true, u->cancel_id = in->job_id[in->job_x];
         return *out = UI_NONE, true;

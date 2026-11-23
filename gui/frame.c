@@ -225,7 +225,9 @@ static const char *footer_hint(void)
 {
     UiOnTop on = modal_kind();
     switch (on) {
-    case UI_ON_PROPS: return "Properties: \xE2\x86\x90 \xE2\x86\x91 \xE2\x86\x93 \xE2\x86\x92 (h j k l) move \xC2\xB7 Space or Enter changes \xC2\xB7 Esc closes";
+    case UI_ON_PROPS:   // (c when Count is offered: step 10's code-health review, it was said nowhere)
+        return app.ui.prop_count ? "Properties: \xE2\x86\x90 \xE2\x86\x91 \xE2\x86\x93 \xE2\x86\x92 (h j k l) move \xC2\xB7 Space or Enter changes \xC2\xB7 c counts \xC2\xB7 Esc closes"
+                                 : "Properties: \xE2\x86\x90 \xE2\x86\x91 \xE2\x86\x93 \xE2\x86\x92 (h j k l) move \xC2\xB7 Space or Enter changes \xC2\xB7 Esc closes";
     case UI_ON_BAR: return "Menu bar hidden: Enter or Esc closes this";
     case UI_ON_ABOUT: return "About: Esc or Enter closes";
     case UI_ON_KEYS: {

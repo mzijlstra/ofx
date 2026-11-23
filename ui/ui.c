@@ -294,7 +294,9 @@ enum { UI_ANS_SKIP = 1, UI_ANS_REPLACE = 2, UI_ANS_KEEP = 3, UI_ANS_CANCEL = 4 }
 
 // The modal panels' buttons (F5.1): the delete question's, then the clash question's (the answers
 // above, and the "same for the rest" box). The cancel, quit, Empty Trash, Bring back (F11) and
-// Clear Previews (F12) questions use YES and NO, the queue-full note OK; the panels' Close is NO, Open With's Open YES.
+// Clear Previews (F12) questions use YES and NO, the queue-full note OK; the panels' Close is NO
+// (Properties' OK), Open With's Open YES; Connect's As a guest GUEST (F16 step 4); Properties'
+// Count COUNT (step 10 B4a). (Step 10's code-health review: the last three weren't said.)
 enum { UI_MODAL_YES = 1, UI_MODAL_NO, UI_MODAL_SKIP, UI_MODAL_REPLACE, UI_MODAL_KEEP, UI_MODAL_CANCEL, UI_MODAL_ALL, UI_MODAL_OK, UI_MODAL_GUEST, UI_MODAL_COUNT };
 // Connect's question's fields (F16 step 4), in their order.
 enum { UI_LOGIN_USER, UI_LOGIN_DOMAIN, UI_LOGIN_PASS, UI_LOGIN_FIELDS };
@@ -536,12 +538,13 @@ _Static_assert(sizeof UI_MENU / sizeof UI_MENU[0] == UI_MENUS_ALL, "UI_MENU: the
 // A menu entry with a key has a row of the same name and key (test_f75.c checks).
 typedef enum {
     KS_MOVE, KS_OPEN, KS_SELECT, KS_CHANGE, KS_TABS, KS_VIEW, KS_SIDE, KS_CRUMBS, KS_FIND, KS_SEARCH, KS_EDIT, KS_JOBS, KS_OW, KS_BM,
-    KS_SECTIONS
+    KS_PROPS, KS_LOGIN, KS_SECTIONS
 } UiKeySection;
 
 static const char *const UI_KEY_SECTION[KS_SECTIONS] = {
     "Moving", "Opening", "Selecting", "Changing files", "Tabs and windows", "View", "The sidebar", "The path buttons",
     "The find bar", "Search below the folder", "Text fields (rename, location, find, search, filters)", "The job rows", "Open With", "Edit Bookmarks",
+    "Properties", "Connect's question",
 };
 
 static const struct { UiKeySection sec; const char *action; UiKey cmd; const char *key, *key2; } UI_KEYS[] = {
@@ -675,6 +678,15 @@ static const struct { UiKeySection sec; const char *action; UiKey cmd; const cha
     { KS_BM, "Rename", UK_NONE, "F2", "" },
     { KS_BM, "Move it up, down", UK_NONE, "Alt+Up, Alt+Down", "" },
     { KS_BM, "Go there", UK_NONE, "Enter", "a double click" },
+    // (Properties' and Connect's question's own keys, which no row said: step 10's code-health review)
+    { KS_PROPS, "Move in the permissions", UK_NONE, "Arrows", "h, j, k, l" },
+    { KS_PROPS, "Change that one", UK_NONE, "Space, Enter", "a click" },
+    { KS_PROPS, "Count a far folder", UK_NONE, "c", "Count" },
+    { KS_PROPS, "Close", UK_PROPERTIES, "Esc", NULL },
+    { KS_LOGIN, "The next field, the one before", UK_NONE, "Tab, Shift+Tab", "Down, Up" },
+    { KS_LOGIN, "Connect", UK_NONE, "Enter", "" },
+    { KS_LOGIN, "As a guest", UK_NONE, "Alt+G", "" },
+    { KS_LOGIN, "Don't connect", UK_NONE, "Esc", "" },
 };
 enum { UI_KEYS_N = sizeof UI_KEYS / sizeof UI_KEYS[0], UI_KEYS_LINES = UI_KEYS_N + KS_SECTIONS };
 
