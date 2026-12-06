@@ -18,6 +18,7 @@ static void layout_about_panel(void)
         text(cz(OFX_VERSION), cc(t->fg_dim));
         text(cz("MIT License"), cc(t->fg_dim));
         text(cz("Built with raylib, Clay and nanosvg"), cc(t->fg_dim));
+        text(cz("Line icons from Folio (MIT)"), cc(t->fg_dim));   // (fs/glyphs.c; its notice in LICENSE)
         CLAY_AUTO_ID({ .layout = { .sizing = { CLAY_SIZING_FIT(0), CLAY_SIZING_FIXED(8) } } }) {}
         modal_button(UI_MODAL_NO, "Close", true, false);
     }
