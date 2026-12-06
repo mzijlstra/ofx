@@ -855,6 +855,8 @@ sample names and all 1,125 of its types (Michael agreed the changes from Folio t
   template and `font/otf`, both weight 50); ofx takes the first, as for the icon today, so a font
   file shows the blank page.
 - Desktop, Templates and Public: a plain folder; Home's house only on home itself.
+- **The drive:** ofx's own, a box with a front panel and its light on the right (Michael picked
+  it over Folio's box with one light, which took him a moment to read; five compared on a page).
 
 **Later list (line icons):** round caps and corners on themes that round their windows; previews in
 the list's rows, as Folio shows them.

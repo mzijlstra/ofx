@@ -1,8 +1,9 @@
 // The files' and places' pictures: one family of line glyphs on a 24-unit grid, drawn as strokes
 // in the theme's colours (docs/plan.md, "Line icons design", 2026-12-06), in place of the icon
-// theme's. The paths are Folio's (omacom/folio, src/LineGlyph.qml, the square-cornered ones; MIT,
+// theme's. Most paths are Folio's (omacom/folio, src/Glyph.qml, the square-cornered ones; MIT,
 // David Heinemeier Hansson: LICENSE), as is the table of which file gets which (foldermodel.cpp's
-// kindForMime, Format.js's kindGlyph). home, trash-full, share and broken are ofx's own, on the same grid.
+// kindForMime, Format.js's kindGlyph). home, trash-full, share, broken and drive are ofx's own, on
+// the same grid.
 //
 // gui/icons.c draws a glyph by nanosvg from glyph_svg's document; tools/glyph-sheet.c draws all of
 // them on a sheet, and checks each one parses and stays inside the grid (make test).
@@ -62,7 +63,7 @@ static const struct { const char *name, *path; bool own; } GLYPHS[GLYPH_COUNT] =
     [GLYPH_EXECUTABLE] = { "executable", "M3 4h18v16h-18zM7 10l3 2.5L7 15M12 15h5", false },
     [GLYPH_TRASH] = { "trash", "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13", false },
     [GLYPH_TRASH_FULL] = { "trash-full", "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6", true },
-    [GLYPH_DRIVE] = { "drive", "M3 6h18v12h-18zM7 14h2", false },
+    [GLYPH_DRIVE] = { "drive", "M3 5h18v14h-18zM3 13h18M15 16h2", true },   // (Michael picked it over Folio's box with one light, 2026-12-06)
     [GLYPH_SERVER] = { "server", "M4 4h16v11h-16zM9 20h6M12 15v5", false },
     [GLYPH_NETWORK] = { "network", "M9.5 5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M2.5 18a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M16.5 18a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M10.8 7.2L6.2 15.8M13.2 7.2l4.6 8.6M7.5 18h9", false },
     [GLYPH_SHARE] = { "share", "M3 5h7l2 2h9v10H3zM12 17v4M7 21h10", true },

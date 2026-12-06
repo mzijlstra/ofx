@@ -23,7 +23,7 @@ static void test_glyphs(void)
 
     char svg[512];
     CHECK(glyph_svg(svg, sizeof svg, GLYPH_DRIVE, 1.6f));
-    CHECK(strstr(svg, "d=\"M3 6h18v12h-18zM7 14h2\"") && strstr(svg, "stroke-width=\"1.600\"") && strstr(svg, "stroke-linecap=\"square\"") &&
+    CHECK(strstr(svg, "d=\"M3 5h18v14h-18zM3 13h18M15 16h2\"") && strstr(svg, "stroke-width=\"1.600\"") && strstr(svg, "stroke-linecap=\"square\"") &&
           strstr(svg, "fill=\"none\"") && strstr(svg, "viewBox=\"0 0 24 24\"") && strstr(svg, "</svg>"));
     size_t whole = strlen(svg);
     CHECK(glyph_svg(svg, whole + 1, GLYPH_DRIVE, 1.6f));
