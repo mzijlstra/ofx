@@ -1,4 +1,6 @@
-// The icons: the theme's PNGs and SVGs, cached by name and size, and the previews' textures. Included by main.c.
+// The icons: the files' and places' line glyphs (fs/glyphs.c, 2026-12-06), the apps' and the top
+// bar's PNGs and SVGs from the theme, cached by name and size, and the previews' textures. Included
+// by main.c.
 
 // ---- icons ----------------------------------------------------------------------------------
 
@@ -104,18 +106,71 @@ static IconSlot *icon_for(Str key, const Str *given, isize ngiven)
     return icon_for_px(key, given, ngiven, ICON_PX);
 }
 
-// The badge's icon: by its key, looked up as it is drawn (a slot kept across an icon cache reset would
-// be another icon's: code-health review, 2026-11-06).
-static void drag_icon_set(Str key, bool named)
+// ---- line glyphs (fs/glyphs.c, 2026-12-06) ---------------------------------------------------
+
+// Glyph g drawn white into s's texture, px logical pixels square: nanosvg from glyph_svg's
+// document, at the output's scale, the stroke not snapped to the pixel grid (Michael's pick: its
+// soft edge). The window tints it where it is drawn (glyph_box).
+static void line_glyph_load(IconSlot *s, LineGlyph g, int px)
 {
-    snprintf(app.drag_icon, sizeof app.drag_icon, "%.*s", STR_ARG(key));
-    app.drag_icon_named = named;
+    enum { GLYPH_TEX_PX_MAX = 512 };
+    static u8 pixels[GLYPH_TEX_PX_MAX * GLYPH_TEX_PX_MAX * 4];
+    static NSVGrasterizer *r;
+    int w = px * app.icon_scale;
+    char svg[1024];
+    if (w < 1 || w > GLYPH_TEX_PX_MAX || !glyph_svg(svg, sizeof svg, g, glyph_stroke(px))) return;
+    if (!r) r = nsvgCreateRasterizer();
+    NSVGimage *im = r ? nsvgParse(svg, "px", 96.0f) : NULL;   // (it parses in place: svg is ours)
+    if (!im) return;
+    memset(pixels, 0, (size_t)w * (size_t)w * 4);
+    nsvgRasterize(r, im, 0, 0, (float)w / 24.0f, pixels, w, w, w * 4);
+    nsvgDelete(im);
+    s->tex = LoadTextureFromImage((Image){ .data = pixels, .width = w, .height = w, .mipmaps = 1, .format = PIXELFORMAT_UNCOMPRESSED_R8G8B8A8 });
+    if (s->tex.id) SetTextureFilter(s->tex, TEXTURE_FILTER_BILINEAR);
+}
+
+// Glyph g's texture at px, in the icon cache beside the apps' icons (its full-cache rules hold
+// for both); NULL when the cache is full.
+static IconSlot *line_glyph_slot(LineGlyph g, int px)
+{
+    int k;
+    ArenaMark mark = arena_mark(&scratch);
+    Str key = str_from_c(arena_sprintf(&scratch, "glyph:%d:%.*s", px, STR_ARG(glyph_name(g))));
+    if (strmap_get(&app.slot_of, key, &k)) return arena_restore(&scratch, mark), &app.slot[k];
+    if (app.nslots >= app.icons_max) return app.icons_missed = true, arena_restore(&scratch, mark), NULL;
+    IconSlot *s = &app.slot[app.nslots];
+    *s = (IconSlot){ .key = { arena_cstr(&icona, key), key.len } };
+    arena_restore(&scratch, mark);
+    line_glyph_load(s, g, px);
+    strmap_put(&app.slot_of, s->key, app.nslots);
+    return &app.slot[app.nslots++];
+}
+
+// Glyph g in a px box, in colour tint: the image element's userData carries it to render_image
+// (an element's background colour would draw a box behind it as well).
+static void glyph_box(Clay_ElementId id, LineGlyph g, int px, Clay_Color tint)
+{
+    IconSlot *s = line_glyph_slot(g, px);
+    Clay_Color *c = arena_push(&frame, sizeof *c, _Alignof(Clay_Color));
+    *c = tint;
+    CLAY(id, { .layout = { .sizing = { CLAY_SIZING_FIXED(px), CLAY_SIZING_FIXED(px) } },
+               .image = { .imageData = s && s->tex.id ? &s->tex : NULL }, .userData = c }) {}
+}
+
+// The badge's glyph, and whether it is a folder's (in the accent).
+static void drag_icon_set(LineGlyph g, bool dir)
+{
+    app.drag_glyph = g, app.drag_dir = dir;
 }
 
 static IconSlot *drag_icon_slot(void)
 {
-    Str k = str_from_c(app.drag_icon);
-    return icon_for_px(k, app.drag_icon_named ? &k : NULL, app.drag_icon_named, ICON_PX);
+    return line_glyph_slot(app.drag_glyph, ICON_PX);
+}
+
+static Clay_Color drag_tint(void)
+{
+    return app.drag_dir ? cc(app.theme.accent) : cc(app.theme.fg);
 }
 
 // The icon view's icon size and its cells' (F6.3): as wide as the icon and a little, a cell's width
@@ -142,21 +197,23 @@ static int entry_px(void)
     return app.ui.grid ? grid_px() : ICON_PX;
 }
 
-// The texture for entry i, at the view's size.
-static IconSlot *entry_icon(isize i)
+// Entry i's glyph: a server's share and a server in Browse Network (F16 step 7e), a folder by its
+// user dir (not in the trash view: its paths aren't the folder's), a file by its MIME type.
+static LineGlyph entry_glyph(isize i)
 {
     const Entry *e = &app.list.e[i];
-    int px = entry_px();
-    if (e->net && e->net->share) return icon_for_px(S("folder-remote"), NULL, 0, px);   // (a server's share, F16 step 7e)
-    if (e->net) return icon_for_px(S("network-server"), (Str[]){ S("network-server"), S("folder-remote") }, 2, px);   // (Browse Network's servers, F16 step 7e)
-    if (!kind_is_dir(e->kind)) return icon_for_px(entry_mime(i), NULL, 0, px);
-    Str names[2];
-    isize n = 0;
+    if (e->net) return e->net->share ? GLYPH_SHARE : GLYPH_SERVER;
+    if (!kind_is_dir(e->kind)) return glyph_of_mime(&app.mime_db, entry_mime(i), e->name);
     char path[PATH_MAX];
-    Str special = !e->trash && entry_path(i, path, sizeof path) ? user_dir_icon(&app.user_dirs, path) : STR_EMPTY;
-    if (special.len) names[n++] = special;
-    names[n++] = S("folder");
-    return icon_for_px(names[0], names, n, px);
+    return !e->trash && entry_path(i, path, sizeof path) ? user_dir_glyph(&app.user_dirs, path) : GLYPH_FOLDER;
+}
+
+// Its colour in the files area (t: theme_fit_list's): a folder's and a server's in the accent,
+// a broken link's red as its name, a file's in the foreground (Michael, 2026-12-06).
+static Clay_Color entry_tint(isize i, const Theme *t)
+{
+    const Entry *e = &app.list.e[i];
+    return e->kind == K_LINK_BROKEN ? cc(t->red) : kind_is_dir(e->kind) || e->net ? cc(t->accent) : cc(t->fg);
 }
 
 // Entry i's preview in the icon view (F6.4), asked for when not known yet; NULL while there is none.
@@ -169,9 +226,7 @@ static Texture2D *entry_thumb(isize i, bool draw)
     return thumb_for(path, e->mtime, e->size, entry_mime(i), app.here_local, grid_px() * app.icon_scale, draw);   // (a link into a far drive is a folder's: never here)
 }
 
-static IconSlot *place_icon(int i)
+static LineGlyph place_glyph(int i)
 {
-    Str names[4];
-    isize n = place_icon_names(&app.places.p[i], &app.user_dirs, app.trash_full, names);
-    return icon_for(names[0], names, n);
+    return glyph_of_place(&app.places.p[i], &app.user_dirs, app.trash_full);
 }

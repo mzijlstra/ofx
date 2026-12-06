@@ -858,6 +858,23 @@ sample names and all 1,125 of its types (Michael agreed the changes from Folio t
 - **The drive:** ofx's own, a box with a front panel and its light on the right (Michael picked
   it over Folio's box with one light, which took him a moment to read; five compared on a page).
 
+**Step 2 done (2026-12-06):** the list, the icon view's cells (step 3 tunes their sizes), the
+sidebar's places and tree, the path buttons' home and share, the drag badge and the drag's own
+image, Properties: each a glyph drawn by nanosvg into a white texture (`line_glyph_slot`, in the
+icon cache's slots under `glyph:<px>:<name>`) and tinted by the element (`glyph_box`; the tint
+rides in Clay's `userData`, as a background colour would draw a box). Folders, shares, servers and
+places in the accent, files in the foreground, a broken link red, a place with no folder (Browse
+Network) dimmed. The scripts' state words: `glyph=`, `glyphtint=`, `trashglyph=`, `dragglyph=`.
+f63c/f63d now fill a cache of 14 slots (the glyphs of a folder of 12 types are 6, never 24).
+`tools/gui/weston.sh` takes `OFX_TEST_SCALE` (2 by default) for scale-1 shots.
+- **Not done, as the plan said:** a cut or hidden file's name isn't dimmed in ofx (only a
+  git-ignored one is), so no glyph follows one. Whether an ignored file's glyph dims with its name
+  is Michael's to say.
+- **The icon theme still does** Open With's app icons (step 4 leaves them). Omarchy removed Yaru on
+  2026-12-04 and the themes no longer name one (`icons.theme`), so they come from Adwaita now and
+  `f73` fails on master as here (its `owicon=utilities-terminal.png`, Yaru's); Omarchy's own app
+  icons in `~/.local/state/omarchy/current/icons/` are a possible source.
+
 **Later list (line icons):** round caps and corners on themes that round their windows; previews in
 the list's rows, as Folio shows them.
 

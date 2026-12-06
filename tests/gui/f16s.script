@@ -13,7 +13,7 @@ expect conn=1 statusbad=0
 wait-for 4000 conn=0 network=1 n=2 shps=Music|pub sel=Music sizecell=SMB seldate=smb://nas/Music statusbad=0 status=2
 expect shares on nas
 # (a share's icon, not a server's; nothing kept for a server that asked nothing)
-expect icon=/usr/share/icons/Yaru-magenta/24x24@2x/places/folder-remote.png
+expect glyph=share
 sh ! grep -q "^login\." "$OFX_ROOT/state/ofx/state"
 shot f16s-shares.png
 # Enter on a share connects to it by its address (the server's, and its name).

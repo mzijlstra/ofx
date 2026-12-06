@@ -6,11 +6,11 @@ expect n=2 sel=adir
 point-ui row 1
 press-here
 move-by 0 10
-expect drag=files dragname=a.txt dragicon=text/plain
+expect drag=files dragname=a.txt dragglyph=documents
 sh C="$OFX_ROOT/state/omarchy/current"; rm -rf "$C/next-theme"; mkdir "$C/next-theme" && printf 'accent = "#112233"\n' > "$C/next-theme/colors.toml" && echo Yaru-blue > "$C/next-theme/icons.theme" && rm -rf "$C/theme" && mv "$C/next-theme" "$C/theme"
 wait-for 3000 themes=1 icons=Yaru-blue
 move-by 0 10
-expect drag=files dragicon=text/plain
+expect drag=files dragglyph=documents
 key esc
-expect drag=- dragicon=-
+expect drag=- dragglyph=-
 quit

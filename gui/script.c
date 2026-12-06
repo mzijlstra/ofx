@@ -230,7 +230,7 @@ static int state_drag(char *out, size_t cap)
     const char *dropop = files_over() && app.drop.ok ? OP_WORDS[drop_op(&app.drop)] : "-";
     const char *badge = !badge_drawn ? "-" : app.in_nofiles && app.drag == DRAG_NONE ? "nofiles" : badge_op ? badge_op : "none";
     return snprintf(out, cap,
-                    " drag=%s edgelit=%d resizeptr=%d dragn=%td dragname=%s dragicon=%s drop=%s dropok=%d dropop=%s dropdir=%s dropmark=%d badge=%s"
+                    " drag=%s edgelit=%d resizeptr=%d dragn=%td dragname=%s dragglyph=%s drop=%s dropok=%d dropop=%s dropdir=%s dropmark=%d badge=%s"
                     " spring=%d springbar=%d badgein=%d dndok=%d dndpress=%d dndover=%d dndat=%.0f,%.0f dndaction=%u dndreading=%d drops=%d"
                     " dropfail=%d dropn=%td dropfirst=%s owndrops=%d dndout=%s dndoutact=%u dndsent=%lld dndwrote=%d dndicon=%d",
                     DRAG_WORDS[app.drag], edge_lit && side_w(), cursor_now == MOUSE_CURSOR_RESIZE_EW, files_over() ? dragged.n : (isize)0,
@@ -256,14 +256,18 @@ static void sw(char *out, size_t cap, int *len, const char *fmt, ...)
 
 static void script_state(char *out, size_t cap)
 {
-    const char *icon = "-";
+    Str glyph = S("-");
     Str sel = S("-");
-    int icontex = 0;   // the width of the cursor's icon texture as loaded (F6.2: the view's size)
+    char tint[8] = "-";   // the cursor's glyph colour, rrggbb (2026-12-06: a theme switch recolours it)
+    int icontex = 0;   // the width of the cursor's glyph texture as drawn (F6.2: the view's size, times the scale)
     if (app.have_list && app.ui.list.n > 0) {
         sel = app.list.e[app.ui.list.sel].name;
-        IconSlot *s = entry_icon(app.ui.list.sel);
-        if (s && s->file[0]) icon = s->file;
+        LineGlyph g = entry_glyph(app.ui.list.sel);
+        glyph = glyph_name(g);
+        IconSlot *s = line_glyph_slot(g, entry_px());
         if (s) icontex = s->tex.width;
+        Clay_Color c = entry_tint(app.ui.list.sel, &app.theme_list);
+        snprintf(tint, sizeof tint, "%02x%02x%02x", (int)c.r, (int)c.g, (int)c.b);
     }
     Theme *t = &app.theme;
     // The edit line's text, its spaces as '_' (the state line is words).
@@ -494,12 +498,10 @@ static void script_state(char *out, size_t cap)
     datew[0] = 0;
     if (app.have_list && app.ui.list.sel < app.list.n) entry_when(&app.list.e[app.ui.list.sel], (i64)time(NULL), datew, sizeof datew);
     state_word(seldate, sizeof seldate, str_from_c(datew));
-    // The Trash place's icon by its name (2026-10-30: full or empty).
-    const char *trashicon = "-";
-    for (int i = 0; i < app.places.n; i++) {
-        IconSlot *ic = app.places.p[i].kind == PL_TRASH ? place_icon(i) : NULL;
-        if (ic) trashicon = ic->key.p;
-    }
+    // The Trash place's glyph by its name (2026-10-30: full or empty).
+    Str trashglyph = S("-");
+    for (int i = 0; i < app.places.n; i++)
+        if (app.places.p[i].kind == PL_TRASH) trashglyph = glyph_name(place_glyph(i));
     // The open menu's box as the last frame drew it (F8: a right-click menu inside the window).
     char menubox[64] = "-";
     Clay_ElementData mb = Clay_GetElementData(CLAY_ID("menu"));
@@ -629,7 +631,7 @@ static void script_state(char *out, size_t cap)
     sw(out, cap, &len, "h=%d ", GetScreenHeight());
     sw(out, cap, &len, "themes=%d ", app.themes);
     sw(out, cap, &len, "maxframe=%d maxframeat=%d ", (int)(turn_us_max / 1000), turn_max_line);   // (the Doherty check, plan.md step 9)
-    sw(out, cap, &len, "icon=%s ", icon);
+    sw(out, cap, &len, "glyph=%.*s glyphtint=%s ", STR_ARG(glyph), tint);
     sw(out, cap, &len, "shown=%d ", app.show_hidden);
     sw(out, cap, &len, "sort=%s ", app.ui.sort.key == SORT_NAME ? "name" : app.ui.sort.key == SORT_SIZE ? "size" : "mtime");
     sw(out, cap, &len, "rev=%d ", app.ui.sort.reverse);
@@ -893,7 +895,7 @@ static void script_state(char *out, size_t cap)
     sw(out, cap, &len, "selowner=%s selperms=%s ", se && !entry_unknown(se) ? id_name(false, se->uid) : "-", selperms);
     sw(out, cap, &len, "trashfull=%d ", app.trash_full);
     sw(out, cap, &len, "trashfar=%d trashfarstops=%d ", atomic_load(&ftrash.runs) > 0, atomic_load(&ftrash.stops));   // (step 10 D: ofx-list --trash children: any started; stopped unanswered)
-    sw(out, cap, &len, "trashicon=%s ", trashicon);
+    sw(out, cap, &len, "trashglyph=%.*s ", STR_ARG(trashglyph));
     sw(out, cap, &len, "spawned=%d ", spawn_started);
     sw(out, cap, &len, "closingall=%d ", closing_all);
     sw(out, cap, &len, "closedtabs=%d ", closed_tabs.n);

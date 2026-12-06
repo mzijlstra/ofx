@@ -177,14 +177,10 @@ static void layout_tree(float h)
                                                                .childAlignment = { .x = CLAY_ALIGN_X_CENTER, .y = CLAY_ALIGN_Y_CENTER } } }) {
                     text(cz(row->open ? "\xE2\x96\xBE" : "\xE2\x96\xB8"), cc(t->fg_dim));   // ▾ ▸
                 }
-                Str names[2];
-                isize n = 0;
                 char path[PATH_MAX];
                 snprintf(path, sizeof path, "%.*s", STR_ARG(row->path));
-                Str special = row->depth == 0 ? S("drive-harddisk") : user_dir_icon(&app.user_dirs, path);
-                if (special.len) names[n++] = special;
-                names[n++] = S("folder");
-                icon_box(CLAY_IDI("side-icon", r), icon_for(names[0], names, n), SIDE_ICON_PX);
+                LineGlyph g = row->depth == 0 ? GLYPH_DRIVE : user_dir_glyph(&app.user_dirs, path);
+                glyph_box(CLAY_IDI("side-icon", r), g, SIDE_ICON_PX, cc(t->accent));
                 float room = side_w() - PAD / 2 - indent - 16 - 4 - SIDE_ICON_PX - 4 - PAD;
                 if (room > 0) text(fit(row->name, room, false), here ? cc(t->accent) : cc(t->fg));
             }
@@ -237,7 +233,8 @@ static void layout_side(float h)
                         text(cz("\xE2\x8F\x8F"), on ? cc(t->accent) : cc(t->fg));   // ⏏
                     }
                 } else {
-                    icon_box(CLAY_IDI("side-icon", r), place_icon(i), SIDE_ICON_PX);
+                    // (in the accent; dim as its name when it has no folder yet)
+                    glyph_box(CLAY_IDI("side-icon", r), place_glyph(i), SIDE_ICON_PX, place_folderless(p->kind) ? cc(t->fg_dim) : cc(t->accent));
                 }
                 CLAY(CLAY_IDI("side-text", r), { .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIT(0) }, .layoutDirection = CLAY_TOP_TO_BOTTOM,
                                                              .childGap = 3 } }) {
@@ -614,7 +611,6 @@ static void layout_row(int r, isize i, float w, i64 now)
     bool sel = i == app.ui.list.sel, hover = r == app.hov.row, marked = ui_marked(&app.ui, i);
     // Marked rows: the accent mixed into the background; the cursor keeps the selection colour.
     Clay_Color bg = sel ? cc(t->selection) : marked ? mix(t->accent, t->bg, 0.28f) : hover ? cc(t->bg_light) : cc(t->bg);
-    IconSlot *icon = entry_icon(i);
     char size[32] = "", when[96];
     size_cell(i, size, sizeof size, true);
     entry_when(e, now, when, sizeof when);
@@ -627,7 +623,7 @@ static void layout_row(int r, isize i, float w, i64 now)
                                            .childAlignment = { .y = CLAY_ALIGN_Y_CENTER } },
                                .backgroundColor = bg,
                                .border = { .color = cc(t->accent), .width = { .left = sel && app.ui.focus != UI_FOCUS_SIDE ? 3 : 0 } } }) {
-        icon_box(CLAY_IDI("icon", r), icon, ICON_PX);
+        glyph_box(CLAY_IDI("icon", r), entry_glyph(i), ICON_PX, entry_tint(i, t));
         CLAY(CLAY_IDI("name", r), { .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIT(0) }, .childGap = 6 } }) {
             if (sel && app.ui.focus == UI_FOCUS_EDIT && !app.ui.edit_path) {
                 layout_edit(t, name_w);
@@ -731,7 +727,7 @@ static void layout_cell(int k, isize i)
                                              .image = { .imageData = th } }) {}
             }
         } else {
-            icon_box(CLAY_IDI("icon", k), entry_icon(i), px);
+            glyph_box(CLAY_IDI("icon", k), entry_glyph(i), px, entry_tint(i, t));
         }
         if (gs > GS_IGNORED) {   // (the list's ● on the icon's corner: the renderer draws no round boxes)
             CLAY(CLAY_IDI("git-dot", k), { .floating = { .attachTo = CLAY_ATTACH_TO_ELEMENT_WITH_ID, .parentId = CLAY_IDI("icon", k).id, .zIndex = 2,

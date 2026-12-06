@@ -295,15 +295,15 @@ for i in $(seq -w 1 60); do touch "$T/tree/f$i"; done
 mi btrfs
 rs f63 OFX_TEST_MOUNTINFO="$T/mountinfo" -- "$T/tree"
 rs f63b OFX_TEST_MOUNTINFO="$T/mountinfo" -- "$T/tree"
-# A full icon cache at a zoom (F6.3 review): 24 slots, 12 MIME types.
+# A full icon cache at a zoom (F6.3 review): 14 slots, 12 MIME types (6 line glyphs since 2026-12-06).
 fresh f63c; mkdir -p "$T/tree"
 for f in a.txt b.png c.jpg d.pdf e.c f.py g.sh h.html i.md j.zip k.mp3 l.mp4; do touch "$T/tree/$f"; done
-rs f63c OFX_TEST_ICONS_MAX=24 OFX_TEST_MOUNTINFO="$base/f63/mountinfo" -- "$T/tree"
+rs f63c OFX_TEST_ICONS_MAX=14 OFX_TEST_MOUNTINFO="$base/f63/mountinfo" -- "$T/tree"
 # The same 12 types again in in/, remembered as icons (F11): entered from the list (f63d)
 fresh f63d; mkdir -p "$T/tree/in"
 for f in a.txt b.png c.jpg d.pdf e.c f.py g.sh h.html i.md j.zip k.mp3 l.mp4; do touch "$T/tree/$f" "$T/tree/in/$f"; done
 mkdir -p "$T/state/ofx" && printf 'folder %s 1 icons - - - -\n' "$T/tree/in" > "$T/state/ofx/state"
-rs f63d OFX_TEST_ICONS_MAX=24 OFX_TEST_MOUNTINFO="$base/f63/mountinfo" -- "$T/tree"
+rs f63d OFX_TEST_ICONS_MAX=14 OFX_TEST_MOUNTINFO="$base/f63/mountinfo" -- "$T/tree"
 fi
 if want f64; then
 # F6.4: previews in the icon view (tests/gui/f64/ has the images), then f64b on the same tree and

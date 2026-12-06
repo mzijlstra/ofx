@@ -8,7 +8,7 @@ sh [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ "$XDG_RUNTIME_DIR" = "$OFX_ROOT/x
 char j
 expect sel=bdir
 key down
-expect sel=a.txt icon=/usr/share/icons/Yaru/24x24@2x/mimetypes/text-plain.png
+expect sel=a.txt glyph=documents
 char G
 expect sel=b10.txt
 char g

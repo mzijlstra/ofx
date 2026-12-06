@@ -196,9 +196,9 @@ enum { GIT_W = 16 };   // the git letter's column, after the name, in a reposito
 // ---- state ----------------------------------------------------------------------------------
 
 typedef struct {
-    Str        key;       // the MIME type, or a folder's icon name
+    Str        key;       // an app's or the top bar's icon name; a line glyph's "glyph:<px>:<name>"
     Texture2D  tex;       // id 0: no file for it, or it would not load
-    char       file[PATH_MAX];
+    char       file[PATH_MAX];   // "" for a glyph
 } IconSlot;
 
 // What the left button holds, from its press until it is let go (input.c's drag_at): the zoom
@@ -370,9 +370,9 @@ static struct {
     bool      drag_tree;    // a tree row: let go without a drag, it opens
     int       drag_side;    // its row on screen: a press let go there without a drag opens it
     char      drag_name[NAME_MAX + 1];   // the badge's: the entry pressed, or the tree row's folder
-    char      drag_icon[128];   // its icon's key (a MIME type, or "folder" by that name): looked up when
-                                // drawn, as an icon cache reset mid-drag gives its slot to another (drag_icon_slot)
-    bool      drag_icon_named;  // the key is the icon's name, not a MIME type
+    LineGlyph drag_glyph;   // its glyph (fs/glyphs.c): its texture looked up when drawn, as an icon cache
+                            // reset mid-drag gives its slot to another (drag_icon_slot)
+    bool      drag_dir;     // a folder: the glyph in the accent
     bool      out_failed;   // (DRAG_FILES) the hand-off to the compositor failed: not tried again this drag
     int       drag_mods;    // Ctrl, Shift held (UI_MOD_*): a copy, a move
     Drop      drop;         // where it would land now

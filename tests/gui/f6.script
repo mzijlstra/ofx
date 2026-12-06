@@ -3,7 +3,7 @@
 # modes, the mode remembered (f6b.script reads it after a restart). The mount list is
 # $OFX_ROOT/mountinfo (OFX_TEST_MOUNTINFO); run.sh makes the tree, the bookmark Bee, the list.
 settle
-expect sidemode=places sides=^Places|Home|Bee|Trash|^Drives|File_System|^Network|Browse_Network trash=0 trashfull=0 trashicon=user-trash
+expect sidemode=places sides=^Places|Home|Bee|Trash|^Drives|File_System|^Network|Browse_Network trash=0 trashfull=0 trashglyph=trash
 # ofx keeps no folder busy by its own working directory (F6.1 review)
 sh test "$(readlink /proc/$(cat "$OFX_ROOT/run.pid")/cwd)" = /
 wait-for 2000 spaced=1
@@ -132,7 +132,7 @@ press 2
 expect sel=a.txt
 key delete
 wait-for 2000 n=4
-wait-for 2000 trashfull=1 trashicon=user-trash-full
+wait-for 2000 trashfull=1 trashglyph=trash-full
 shot f6-trash-full.png
 press 0
 expect sel=adir
@@ -209,7 +209,7 @@ sh test "$(cd "$OFX_ROOT/data/Trash" && find files info -mindepth 1 -maxdepth 1 
 sh chmod 700 "$OFX_ROOT/data/Trash/files/locked/sub" && rm -r "$OFX_ROOT/data/Trash/files/locked" "$OFX_ROOT/data/Trash/info/locked.trashinfo"
 wait-for 3000 n=0
 # emptied by another program: the icon follows (the trash folder's watch)
-wait-for 2000 trashfull=0 trashicon=user-trash
+wait-for 2000 trashfull=0 trashglyph=trash
 # The trash works on after it (its folders kept, emptied)
 key alt-left
 press 1
@@ -223,7 +223,7 @@ wait-for 2000 n=2
 wait-for 2000 trashfull=0
 # another program trashing into it, then taking it out
 sh printf x > "$OFX_ROOT/data/Trash/files/o.txt"
-wait-for 2000 trashfull=1 trashicon=user-trash-full
+wait-for 2000 trashfull=1 trashglyph=trash-full
 sh rm "$OFX_ROOT/data/Trash/files/o.txt"
 wait-for 2000 trashfull=0
 # The trash's files/ opened as a folder shares its watch with the trash's (one per inode): the

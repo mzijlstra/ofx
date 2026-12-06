@@ -499,8 +499,9 @@ static void layout_props_panel(void)
                 float sc = 48.0f / (float)(th->width > th->height ? th->width : th->height);
                 CLAY(CLAY_ID("props-thumb"), { .layout = { .sizing = { CLAY_SIZING_FIXED(th->width * sc), CLAY_SIZING_FIXED(th->height * sc) } }, .image = { .imageData = th } }) {}
             } else {
-                IconSlot *ic = props.idx >= 0 ? entry_icon(props.idx) : named_icon(app.ui.view == UI_VIEW_TRASH ? "user-trash" : "folder");
-                icon_box(CLAY_ID("props-icon"), ic, 48);
+                bool one = props.idx >= 0;
+                LineGlyph g = one ? entry_glyph(props.idx) : app.ui.view == UI_VIEW_TRASH ? GLYPH_TRASH : GLYPH_FOLDER;
+                glyph_box(CLAY_ID("props-icon"), g, 48, one ? entry_tint(props.idx, &app.theme) : cc(t->accent));
             }
             const char *title = props.n == 1 ? props.name : arena_sprintf(&frame, "%td selected%s", props.n, props.cut ? " (the first counted)" : "");
             text(fit(str_from_c(title), 420, false), cc(t->fg));

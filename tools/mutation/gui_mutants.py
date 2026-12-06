@@ -167,7 +167,7 @@ MUTANTS = [
     # a full icon cache at a zoom (F6.3 review)
     ('gui/main.c', '        if (app.icons_missed && app.icons_reset_armed) icon_slots_reset()', '        if (app.icons_missed) icon_slots_reset()'),   # (retargeted, Doherty, step 9)
     ('gui/actions.c', "        app.icons_reset_armed = true;   // the other", "        ;   // the other"),
-    ('gui/icons.c', "return app.icons_missed = true, arena_restore(&scratch, mark), NULL;", "return arena_restore(&scratch, mark), NULL;"),
+    ('gui/icons.c', "slot_of, key, &k)) return arena_restore(&scratch, mark), &app.slot[k];\n    if (app.nslots >= app.icons_max) return app.icons_missed = true, arena_restore(&scratch, mark), NULL;", "slot_of, key, &k)) return arena_restore(&scratch, mark), &app.slot[k];\n    if (app.nslots >= app.icons_max) return arena_restore(&scratch, mark), NULL;"),   # (retargeted to the line glyphs' slots, 2026-12-06)
     # F6.4: previews in the icon view
     (TB, "        if (thumbs.e[i].state == TS_ASKED) thumbs.e[i].state = TS_UNKNOWN;\n", ""),
     (TB, "    if (may && ((e->state == TS_UNKNOWN && (draw || kind != TK_NONE)) || (draw && e->state == TS_DROPPED))) {", "    if (may && (e->state == TS_UNKNOWN || e->state == TS_DROPPED)) {"),
@@ -783,7 +783,10 @@ MUTANTS = [
     # The Trash place's icon full or empty (2026-10-30). Not run: trash_state at the start (each
     # script starts with an empty trash), and after a job (the trash folder's watch sees what a
     # job does there as well).
-    ('gui/icons.c', 'place_icon_names(&app.places.p[i], &app.user_dirs, app.trash_full, names);', 'place_icon_names(&app.places.p[i], &app.user_dirs, false, names);', 'f6'),
+    # A folder's line glyph in the accent (f54's theme); a broken link's red is not run: no script
+    # checks a broken link's tint.
+    ('gui/icons.c', ': kind_is_dir(e->kind) || e->net ? cc(t->accent) : cc(t->fg);', ': e->net ? cc(t->accent) : cc(t->fg);', 'f54'),   # (line glyphs 2026-12-06)
+    ('gui/icons.c', 'return glyph_of_place(&app.places.p[i], &app.user_dirs, app.trash_full);', 'return glyph_of_place(&app.places.p[i], &app.user_dirs, false);', 'f6'),   # (retargeted, line glyphs 2026-12-06)
     ('gui/main.c', '    if (atomic_exchange(&watch.trash_ready, false) && trash_state()) dirty = true;\n', '', 'f6'),
     ('gui/main.c', 'places_reload(), trash_state(), dirty = true;', 'places_reload(), dirty = true;', 'f6'),
     ('gui/watch.c', '        if (!(e->mask & IN_IGNORED) && watch_is_trash(e->wd)) *trash = true;\n', '', 'f6'),
@@ -904,7 +907,7 @@ MUTANTS = [
     # (dndk), keys swallowed during another program's drag (dnd), the badge's icon by its key (f13h).
     ('gui/drag.c', '        drop_reset(-1), dnd_own_answer(false, false);', '        app.drop = (Drop){ .kind = DROP_NONE, .at = -1 }, dnd_own_answer(false, false);', 'dnd'),
     ('gui/main.c', ' || app.drag == DRAG_OUT || app.drag == DRAG_IN;\n}\n\n// A drag with another program', ' || app.drag == DRAG_OUT;\n}\n\n// A drag with another program', 'dnd'),
-    ('gui/icons.c', '    snprintf(app.drag_icon, sizeof app.drag_icon, "%.*s", STR_ARG(key));\n', '', 'f13'),
+    ('gui/icons.c', '    app.drag_glyph = g, app.drag_dir = dir;', '    app.drag_dir = dir;', 'f13'),   # (retargeted, line glyphs 2026-12-06)
     # Not run: drag_out's out_failed and dnd_can_start (a hand-off that can't start not tried again
     # each motion): what they save is time, which no state word shows.
     # Code-health step E (2026-11-06): the search fields' rules as the view changes are ui_view_set's
@@ -1258,7 +1261,7 @@ MUTANTS = [
     ('gui/browse.c', '    return strncmp(dir, NETWORK_URI, k) == 0 && dir[k] ? dir + k : NULL;', '    return strncmp(dir, NETWORK_URI, k) == 0 ? dir + k : NULL;', 'f16'),   # (F16 7e part 3)
     ('gui/browse.c', '    else if (shares_of(server)) {', '    else if (1) {', 'f16'),   # (retargeted, 7e code-health B)
     ('gui/browse.c', '            s[n] = (NetServer){ .kind = NET_SMB, .share = true };', '            s[n] = (NetServer){ .kind = NET_SFTP, .share = true };', 'f16'),   # (retargeted, 7e code-health A)
-    ('gui/icons.c', '    if (e->net && e->net->share) return icon_for_px(S("folder-remote"), NULL, 0, px);   // (a server\'s share, F16 step 7e)\n', '', 'f16'),   # (retargeted, 7e code-health A)
+    ('gui/icons.c', 'if (e->net) return e->net->share ? GLYPH_SHARE : GLYPH_SERVER;', 'if (e->net) return GLYPH_SERVER;', 'f16'),   # (retargeted, 7e code-health A; line glyphs 2026-12-06)
     ('gui/input.c', ' && app.ui.view != UI_VIEW_NETWORK && app.have_list', ' && app.have_list', 'f16'),   # (F16 7e part 3)
     ('gui/actions.c', '    if (view_of(path) == UI_VIEW_FOLDER && !far_dir(path)', '    if (strcmp(path, NETWORK_URI) != 0 && strcmp(path, TRASH_URI) != 0 && !is_search(path) && !far_dir(path)', 'f16'),   # (7e code-health A)
     ('gui/actions.c', '        if (ns && ns->kind == NET_SMB && !ns->share) snprintf(', '        if (ns && !ns->share) snprintf(', 'f16'),   # (7e code-health A)

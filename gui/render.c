@@ -65,13 +65,15 @@ static void render_border(Clay_BoundingBox b, Clay_BorderRenderData *r)
 }
 
 // An image's imageData is a Texture2D, drawn stretched to the element's box (an icon file of
-// 48 px into a 24 px box on a scale-2 output: texel for device pixel). The tint is the fade's.
-static void render_image(Clay_BoundingBox b, Clay_ImageRenderData *r)
+// 48 px into a 24 px box on a scale-2 output: texel for device pixel). Its tint: the element's
+// userData, a Clay_Color, when it has one (a line glyph drawn white, gui/icons.c's glyph_box), else
+// white; and the fade's either way.
+static void render_image(Clay_BoundingBox b, Clay_ImageRenderData *r, const void *tint)
 {
     const Texture2D *t = r->imageData;
     if (!t || t->id == 0) return;
     Rectangle src = { 0, 0, (float)t->width, (float)t->height }, dst = { b.x, b.y, b.width, b.height };
-    DrawTexturePro(*t, src, dst, (Vector2){ 0, 0 }, 0, render_color((Clay_Color){ 255, 255, 255, 255 }));
+    DrawTexturePro(*t, src, dst, (Vector2){ 0, 0 }, 0, render_color(tint ? *(const Clay_Color *)tint : (Clay_Color){ 255, 255, 255, 255 }));
 }
 
 // Clips nest (a clipped row inside a clipped card), so they are a stack: each one is cut to the one
@@ -128,7 +130,7 @@ static void render_cmds(Clay_RenderCommandArray cmds)
         case CLAY_RENDER_COMMAND_TYPE_CUSTOM:
             if (render_custom) render_custom(b, cmd->renderData.custom.customData);
             break;
-        case CLAY_RENDER_COMMAND_TYPE_IMAGE:     render_image(b, &cmd->renderData.image); break;
+        case CLAY_RENDER_COMMAND_TYPE_IMAGE:     render_image(b, &cmd->renderData.image, cmd->userData); break;
         default: break;
         }
     }

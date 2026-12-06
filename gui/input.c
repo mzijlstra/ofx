@@ -235,7 +235,7 @@ static void press_at(UiInput *in, float x, float y, int mods)
     else if (!mods && h.side >= 0 && h.twisty < 0 && app.ui.side_mode == SIDE_TREE && app.ui.side.top + h.side < tree.n &&
              tree.row[app.ui.side.top + h.side].depth > 0) {
         // (a tree row opens when the button is let go, a drag's never: else a drag of it went into it first)
-        drag_arm(x, y, tree.row[app.ui.side.top + h.side].path, false, true, S("folder"), true);
+        drag_arm(x, y, tree.row[app.ui.side.top + h.side].path, false, true, GLYPH_FOLDER, true);
         app.drag_side = in->side_click, in->side_click = -1;
     }
     // The zoom track: the size nearest the press, and the knob held until the button is let go.

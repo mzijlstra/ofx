@@ -7,13 +7,13 @@
 
 // A press that may become a drag, on the entry or tree folder at path: what it would drag is taken
 // now, by its path, not its place in a list a reload may change before the drag starts (code-health
-// review, 2026-11-04); marked: the press was on a marked entry, so the marks go. icon: its key, a
-// MIME type or (named) an icon's name.
-static void drag_arm(float x, float y, Str path, bool marked, bool in_tree, Str icon, bool named)
+// review, 2026-11-04); marked: the press was on a marked entry, so the marks go. g: its glyph, dir:
+// a folder's (in the accent).
+static void drag_arm(float x, float y, Str path, bool marked, bool in_tree, LineGlyph g, bool dir)
 {
     app.drag = DRAG_PRESS, app.drag_x0 = app.drag_px = x, app.drag_y0 = app.drag_py = y;
     app.drag_marked = marked, app.drag_tree = in_tree;
-    drag_icon_set(icon, named);
+    drag_icon_set(g, dir);
     snprintf(app.drag_path, sizeof app.drag_path, "%.*s", STR_ARG(path));
     snprintf(app.drag_name, sizeof app.drag_name, "%.*s", STR_ARG(path_base(path)));
 }
@@ -24,7 +24,7 @@ static void drag_arm_entry(float x, float y, isize i)
     char p[PATH_MAX];
     const Entry *e = &app.list.e[i];
     bool dir = kind_is_dir(e->kind);
-    if (entry_path(i, p, sizeof p)) drag_arm(x, y, str_from_c(p), ui_marked(&app.ui, i), false, dir ? S("folder") : entry_mime(i), dir);
+    if (entry_path(i, p, sizeof p)) drag_arm(x, y, str_from_c(p), ui_marked(&app.ui, i), false, entry_glyph(i), dir);
 }
 
 // The folders dragged, resolved (dragged_real): a target reached through a link into one of them is
@@ -172,7 +172,9 @@ static bool drag_image(DndImage *im)
     IconSlot *icon = drag_icon_slot();
     if (icon && icon->tex.id) {
         Texture2D tx = icon->tex;
-        DrawTexturePro(tx, (Rectangle){ 0, 0, (float)tx.width, (float)tx.height }, (Rectangle){ ix, iy, DRAG_IMG_ICON, DRAG_IMG_ICON }, (Vector2){ 0 }, 0, WHITE);
+        Clay_Color c = drag_tint();
+        DrawTexturePro(tx, (Rectangle){ 0, 0, (float)tx.width, (float)tx.height }, (Rectangle){ ix, iy, DRAG_IMG_ICON, DRAG_IMG_ICON }, (Vector2){ 0 }, 0,
+                       (Color){ (u8)c.r, (u8)c.g, (u8)c.b, 255 });
     }
     if (dragged.n > 1) {
         char num[24];
@@ -297,7 +299,8 @@ static void drag_in_start(const ClipFiles *f, u32 id)
     app.drag = DRAG_IN, app.in_id = id;
     drop_reset(DROP_AGAIN);
     app.drag_marked = app.drag_tree = false;
-    drag_icon_set(dir ? S("folder") : mime_of_name(&scratch, &app.mime_db, name), dir);
+    Str type = dir ? S("inode/directory") : mime_of_name(&scratch, &app.mime_db, name);
+    drag_icon_set(glyph_of_mime(&app.mime_db, type.len ? type : S("application/octet-stream"), name), dir);
     snprintf(app.drag_path, sizeof app.drag_path, "%s", f->path[0]);
     snprintf(app.drag_name, sizeof app.drag_name, "%.*s", STR_ARG(name));
 }
