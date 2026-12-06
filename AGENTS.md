@@ -1,7 +1,7 @@
 # ofx: notes for coding agents
 
 ofx is a file explorer for [Omarchy](https://omarchy.org): one folder at a time as a list, in the
-Omarchy theme's colours and icons, in C (arenas, static memory, no malloc in our code; Clay;
+Omarchy theme's colours with Folio's line icons, in C (arenas, static memory, no malloc in our code; Clay;
 raylib on native Wayland). `docs/plan.md` has the milestones, the decisions and each milestone's
 exit criteria. This file holds what the code can't tell you, above all what a test run could do to
 the desktop of the person running it.
@@ -18,7 +18,8 @@ shared state. Every test runs against fakes and scratch folders. Keep it that wa
   tests use their own fakes in a mkdtemp folder.
 - **ofx opens a window** (it links raylib): never from a plain shell, only in the test compositor
   through `run-script.sh` (below). Started with your session's `WAYLAND_DISPLAY`, it opens on your
-  screen. `build/ofx-probe` and `build/test` link no raylib and are safe to run anywhere.
+  screen. `build/ofx-probe`, `build/test` and `build/glyph-sheet` link no raylib and are safe to
+  run anywhere (`glyph-sheet <dir>` writes its PNGs into the folder named).
 - **The theme:** ofx reads `$XDG_STATE_HOME/omarchy/current/theme`. `run-script.sh` points it at a
   scratch copy (`<scratch>/state`), so a theme test edits the copy. Never run `omarchy-theme-set`
   (or anything else that changes the real theme) to test a switch.

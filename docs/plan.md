@@ -787,7 +787,8 @@ monitor, 2 px sharp but hard.
   place's, a drive's, a special folder's). Today's icon names (`folder-documents`, `user-trash-full`,
   `drive-harddisk`: fs/places.c) become glyphs.
 - **`gui/icons.c`:** a glyph is drawn once per size and scale by nanosvg, white, into a table of
-  textures (glyphs by sizes: it can't fill, so the files' icon cache and its full-cache resets go),
+  textures (glyphs by sizes: it can't fill, so the files' icon cache and its full-cache resets go;
+  step 2 kept the old cache for them, step 6's cleanup made it this table),
   and tinted where it is drawn. A theme switch redraws nothing; a scale change empties the table.
   `render_image` takes the element's colour as the tint (white for an app's icon and a preview).
 - **Gone:** the files' icon index (gui/icondb.c's files half: the 600 ms read on a thread from
@@ -876,7 +877,8 @@ f63c/f63d now fill a cache of 14 slots (the glyphs of a folder of 12 types are 6
 - **The icon theme still does** Open With's app icons (step 4 leaves them). Omarchy removed Yaru on
   2026-12-04 and the themes no longer name one (`icons.theme`), so they come from Adwaita now and
   `f73` fails on master as here (its `owicon=utilities-terminal.png`, Yaru's); Omarchy's own app
-  icons in `~/.local/state/omarchy/current/icons/` are a possible source.
+  icons in `~/.local/state/omarchy/current/icons/` are a possible source. (Step 6: f73 and f54 read
+  stand-in themes of their own now, and pass; which theme real windows should use is still open.)
 
 **Step 3 done (2026-12-06):** the icon view already drew glyphs at each of its sizes (32, 48, 64,
 96, 128, 256) after step 2; what was left was the stroke. Michael picked 1.6 px at every size from
@@ -894,15 +896,70 @@ Measured in the test weston, the default theme, the ASan build, 3 runs each: a w
 and `settle`d after 0.49 s, not 1.01 s; peak RSS 274 MB, not 284; the longest turn 17-18 ms
 either way. README (the icons line, the screenshots retaken), AGENTS.md (`OFX_TEST_SCALE`, the
 file map) updated.
-- **f12h flakes under the full suite's load** (twice since step 2: `brunder=1`, the branch menu
-  not under its button at the first look; 3 of 3 and 4 of 4 alone). To look into; reopen here if
-  it fails alone.
+- **f12h's `brunder=1` was no flake** (step 6): it failed alone too under a long scratch path, on
+  master's code as well. The path buttons put the branch button near the right edge, and ctx_place
+  stops the menu at the window, border included; the state word expected the button's x. It now
+  expects that x clamped as ctx_place clamps it (31bd05e); long and short paths pass.
 
 **Step 5 not done (Michael, 2026-12-06):** he looked at the window built from this branch and the
 bars' hand-drawn pictures don't read as a different style beside the glyphs; they stay.
 
+**Step 6 done (2026-12-06):** the code-health review of the whole tree (four read-only reviewers,
+https://claude.ai/artifact/3muQdqcc7XFVV3Y8gpTFpw), then the cleanup Michael picked as "now": the
+bugs (Normal Size is ofx.conf's zoom, box_run's program through the guard, one `into_itself` that
+sees far drives, the Shortcuts filter takes its keys before the panel's command, a drag's badge in
+its row's glyph and colour by one `name_rule`); the glyphs in a table per glyph and size that can't
+fill (the 16 MiB icon arena, its slots and resets gone, `bar_button` without an icon); f54 and f73
+on stand-in icon themes; `gui.py --without`; fs/'s leftovers (env_int, str_eq_fold in base/,
+fm1_parent by path_dir, the user dirs ofx has no glyph for). The rest is the next section's plan.
+Gates: `make` 0 warnings; `make test` 24,503 checks, 24 glyphs, clean and list 0 failed; the GUI
+suite passed, its longest turn 303 ms (watchgap, a named stall), no sanitizer report.
+
 **Later list (line icons):** round caps and corners on themes that round their windows; previews in
 the list's rows, as Folio shows them.
+
+## After the line icons: the code-health review's later items (plan, 2026-12-06)
+
+Step 6's review (four read-only reviewers, findings https://claude.ai/artifact/3muQdqcc7XFVV3Y8gpTFpw)
+left these for later on Michael's pick ("the recommended now items now ... then make a plan to
+address the later items"). Each step its own branch or commits, gates, and reviewer-2 round; the
+order is the recommendation, Michael's to change.
+
+1. **Open With's apps read when first needed** (finding E). Every window open and theme change reads
+   the icon theme's apps on a thread (about 350 ms of work on Yaru, 15.5 MiB on Papirus), and every
+   script's `settle` waits for it, but only Open With uses it. Recommended: start the read when
+   Open With first opens, and at once after a theme change only when it was read before; f54 and
+   f73 wait for `iconsbusy=0` themselves, `settle` no longer does. The cost: the panel's first open
+   may show the executable glyph for its apps until the read ends; measured on the page before
+   Michael picks (the alternative: read at the first idle second after the window settles, no
+   visible cost, startup not lighter). With it, the open question from step 2: which icon theme
+   real windows should use now that Omarchy's themes name none (Omarchy's own
+   `~/.local/state/omarchy/current/icons/`, or Adwaita as now), a look and a page, Michael picks.
+2. **One helper for the threads that run one job at a time** (finding F). gui/icondb.c, gui/gtype.c
+   and gui/browse.c each keep `running`, an again flag and a ready atomic, and fail three ways
+   (icondb reads on the main thread, gtype answers gen 0, browse leaves the view waiting); none is
+   in `quit_workers`, so a quit can leave `avahi-browse` or `gio` running past the window. A shared
+   `OneWorker` (start, again, take, stop) with one failure rule, each joined at the quit. Proof: the
+   groups that use them (f54, f73, f16's browse), a quit during each read (LeakSanitizer and the
+   process list after the run), the unit and GUI mutants on the helper.
+3. **ui/'s per-frame facts in one place** (finding F). What gui/ hands ui/ each frame is split
+   between UiInput (`crumb_n`, `job_n`, `paste`...) and fields written into Ui (`tab_n`, `bm_n`,
+   `can_*`); the "a press happened" fields are listed three times (`ui_input_none`,
+   `ui_input_acts`, `clicked`); five places repeat the focus guards (`focus == FIND && finding`,
+   ...). One UiFacts, one press list the others derive from, one `ui_field_has_keys`. No behaviour
+   change: the unit tests as they are, and the mutants of the old copies retargeted to the one.
+4. **The panels' table, at the next panel** (as the F15 and step 10 reviews left it), taking in:
+   Edit Bookmarks' "close and go there" written twice, About and the bar note closing past
+   `ui_panel_close`, the questions listed three times. One fix not to wait for it: Edit Bookmarks'
+   list doesn't scroll with the wheel (input.c sends `panel_wheel` only to the pickers and
+   Keyboard Shortcuts): a small fix with a script line, whenever Michael wants it.
+5. **The main loop's per-row work and the longest functions** (gui reviewer's minor items). A
+   row's glyph is worked out each frame (`glyph_of_mime`: the table, then up the subclasses); cache
+   it beside `app.mime[i]` if a measurement says it matters (the Doherty numbers of a 5,000-file
+   folder before and after). `script_state` (691 lines) split by area as the state line's own
+   sections, `act` and `script_input` read again for the same.
+6. **Carried from earlier reviews, still open:** one record framing for every far protocol;
+   `--trash`'s D lines for orphans only; the pointer chain's `!prompt` guards.
 
 ## F16 design: network shares (2026-11-09; Michael's answers the same day)
 
