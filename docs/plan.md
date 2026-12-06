@@ -898,6 +898,9 @@ file map) updated.
   not under its button at the first look; 3 of 3 and 4 of 4 alone). To look into; reopen here if
   it fails alone.
 
+**Step 5 not done (Michael, 2026-12-06):** he looked at the window built from this branch and the
+bars' hand-drawn pictures don't read as a different style beside the glyphs; they stay.
+
 **Later list (line icons):** round caps and corners on themes that round their windows; previews in
 the list's rows, as Folio shows them.
 
