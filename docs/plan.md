@@ -941,13 +941,16 @@ order is the recommendation, Michael's to change.
    while a frame is drawn) were lost; ofx counts GLFW's presses itself (dndn, with vptr's new
    `click`, fails without it). The lazy read shifted net's timing: it now waits for the share's
    free space before it pauses the server (`shares=`, `spacebusy=`).
-2. **One helper for the threads that run one job at a time** (finding F). gui/icondb.c, gui/gtype.c
-   and gui/browse.c each keep `running`, an again flag and a ready atomic, and fail three ways
-   (icondb reads on the main thread, gtype answers gen 0, browse leaves the view waiting); none is
-   in `quit_workers`, so a quit can leave `avahi-browse` or `gio` running past the window. A shared
-   `OneWorker` (start, again, take, stop) with one failure rule, each joined at the quit. Proof: the
-   groups that use them (f54, f73, f16's browse), a quit during each read (LeakSanitizer and the
-   process list after the run), the unit and GUI mutants on the helper.
+2. **Done (2026-12-06, branch one-worker): one helper for the threads that run one job at a time**
+   (finding F). fs/worker.c's `OneWorker` replaced icondb's, gtype's and browse's own running,
+   again and ready flags: a request under its lock, a newer one replacing one not started, `hold`
+   for icondb's double buffer, and one failure rule: no thread gives "nothing found" at once, never
+   the job on the main thread. `quit_workers` stops and joins all three; their programs end with the
+   stop (`child_read_stop`, `spawn_capture_stop`, polled in 50 ms slices; the process group
+   killed). The new `quitw` group quits while a hanging `gio info` and `avahi-browse` run (stand-ins
+   through `OFX_TEST_GIO_INFO` and `OFX_TEST_AVAHI`) and checks neither is left: both scripts fail
+   on master's binary and pass here. Unit tests on the helper (test_worker.c) and its unit and GUI
+   mutants, all killed.
 3. **ui/'s per-frame facts in one place** (finding F). What gui/ hands ui/ each frame is split
    between UiInput (`crumb_n`, `job_n`, `paste`...) and fields written into Ui (`tab_n`, `bm_n`,
    `can_*`); the "a press happened" fields are listed three times (`ui_input_none`,
