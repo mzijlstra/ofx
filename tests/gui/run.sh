@@ -73,6 +73,16 @@ rs() {
       done; [ $# -eq 0 ] || shift
       exec "$here/../../tools/gui/run-script.sh" "$T" "$here/$n.script" "$bin" "$@" ) || failed "$n"
 }
+stand_in_icons() {   # $1: a run's data home; then theme names: each a theme there of one app icon,
+    # utilities-terminal (a PNG), so Open With's icon tests read no theme the machine may not have
+    # (Yaru left Omarchy on 2026-12-04; the step 6 code-health review)
+    local data=$1 n; shift
+    for n in "$@"; do
+        mkdir -p "$data/icons/$n/48x48/apps"
+        printf '[Icon Theme]\nName=%s\nDirectories=48x48/apps\n\n[48x48/apps]\nContext=Applications\nSize=48\nType=Fixed\n' "$n" > "$data/icons/$n/index.theme"
+        cp "$here/f64/wide.png" "$data/icons/$n/48x48/apps/utilities-terminal.png"
+    done
+}
 mi() {   # <T>/mountinfo with / alone on it: ext4, or btrfs (the drive rules differ)
     case $1 in ext4) printf '1 0 0:1 / / rw - ext4 /dev/x rw\n' ;; *) printf '33 1 0:31 / / rw - btrfs /dev/x rw\n' ;; esac > "$T/mountinfo"
 }
@@ -175,10 +185,12 @@ if want f54; then
 T=$base/f54; tree "$T"
 # Its own icon theme to start from (Yaru): its first switch is to Yaru-blue, which must be another
 # (2026-11-09: with the desktop's theme on Yaru-blue, Open With's icons weren't read again). The
-# colours are the desktop's, copied as run-script does.
+# colours are the desktop's, copied as run-script does. The icon themes are stand-ins in the run's
+# data home (Yaru-grey left out: the dash-cut fallback to Yaru).
 mkdir -p "$T/state/omarchy/current/theme"
 cp "${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/current/theme/colors.toml" "$T/state/omarchy/current/theme/" 2>/dev/null
 echo Yaru > "$T/state/omarchy/current/theme/icons.theme"
+stand_in_icons "$T/data" Yaru Yaru-blue Yaru-olive Yaru-red Yaru-sage Yaru-purple
 rs f54 -- "$T/tree"
 fi
 if want f6; then
@@ -392,7 +404,12 @@ RS_HOME=$H
 echo b > "$H/tree/b.txt"; echo notes > "$H/tree/notes.txt"; : > "$H/tree/e.txt"; cp "$here/f64/wide.png" "$H/tree/pic.png"
 printf '[Default Applications]\ntext/plain=ofx-t-edit.desktop\nimage/png=ofx-t-view.desktop\n' > "$T/config/mimeapps.list"
 app() { printf '[Desktop Entry]\nType=Application\nName=%s\nExec=true %%F\n%b' "$2" "$3" > "$T/data/applications/$1.desktop"; }
-# Icons: a PNG in the data home's pixmaps/, a PNG's own path, a theme's app icon by name.
+# Icons: a PNG in the data home's pixmaps/, a PNG's own path, a theme's app icon by name (in
+# stand-in themes: Yaru, which a theme naming none falls back on, and HighContrast). The theme pinned:
+# no icons.theme, and the colours the script's tints are (Michael's own changes).
+stand_in_icons "$T/data" Yaru HighContrast
+mkdir -p "$T/state/omarchy/current/theme"
+printf 'accent = "#faa968"\nforeground = "#f6dcac"\nbackground = "#031222"\ndark_foreground = "#3f8f8a"\n' > "$T/state/omarchy/current/theme/colors.toml"
 mkdir -p "$T/data/pixmaps"; cp "$here/f64/wide.png" "$T/data/pixmaps/ofx-t-pix.png"; cp "$here/f64/wide.png" "$T/abs-icon.png"
 printf '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16" fill="#3c8"/></svg>\n' > "$T/data/pixmaps/ofx-t-vec.svg"
 app ofx-t-edit "Ofx T Edit" 'Icon=ofx-t-pix\nMimeType=text/plain;\n'

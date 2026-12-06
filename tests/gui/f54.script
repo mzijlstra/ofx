@@ -4,7 +4,7 @@
 # place (never Michael's own theme, and never omarchy-theme-set itself).
 settle
 expect sel=adir
-# Open With's app icons: the theme's app folders read with its file icons, on a thread, as the
+# Open With's app icons: the theme's app folders (stand-ins: run.sh) read on a thread, as the
 # window opens (plan.md step 9; before it, at Open With's first open: Michael, 2026-10-29), kept for
 # every open; read again below once the icon theme is another
 expect iconreads=1 iconsbusy=0
