@@ -26,7 +26,7 @@ static bool tip_of(int k, char *buf, size_t cap, Clay_ElementId *id)
     if (k == TIP_ZOOM) {
         *id = CLAY_ID("zoom-track");
         const char *zk = ui_cmd_key(UK_ZOOM_RESET, 0);
-        return app.ui.grid && (zk[0] ? snprintf(buf, cap, "Icons %d px (%s: %d px)", ui_zoom_px(&app.ui), zk, UI_ZOOM_DEFAULT)
+        return app.ui.grid && (zk[0] ? snprintf(buf, cap, "Icons %d px (%s: %d px)", ui_zoom_px(&app.ui), zk, ui_zoom_home(&app.ui))
                                     : snprintf(buf, cap, "Icons %d px", ui_zoom_px(&app.ui))) > 0;
     }
     if (k >= TIP_TAB_X) {

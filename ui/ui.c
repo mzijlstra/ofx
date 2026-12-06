@@ -73,7 +73,7 @@ typedef enum {
     UK_VIEW_LIST,  // Ctrl+1: the files as the list
     UK_ZOOM_IN,    // Ctrl+= (Ctrl++, the keypad's +): the icon view's icons a size bigger (F6.3)
     UK_ZOOM_OUT,   // Ctrl+-
-    UK_ZOOM_RESET, // Ctrl+0: the first size, 48 px
+    UK_ZOOM_RESET, // Ctrl+0: Normal Size, ofx.conf's zoom (48 px unless it says)
     UK_INVERT,     // Ctrl+Shift+I: the selection inverted (F7.4)
     UK_RELOAD,     // Ctrl+R: the folder listed again (F7.4)
     UK_HOMEDIR,    // Alt+Home: home, as ~ (F7.4)
@@ -691,8 +691,7 @@ static const struct { UiKeySection sec; const char *action; UiKey cmd; const cha
 enum { UI_KEYS_N = sizeof UI_KEYS / sizeof UI_KEYS[0], UI_KEYS_LINES = UI_KEYS_N + KS_SECTIONS };
 
 
-// The icon view's sizes (F6.3, Michael 2026-10-24): Yaru's 32 and 48, and its 256 scaled down
-// between them. The list doesn't zoom.
+// The icon view's sizes (F6.3, Michael 2026-10-24; 64 to 128 since F10). The list doesn't zoom.
 #define UI_ZOOM_PX CONF_ZOOMS   // (fs/conf.c's, which ofx.conf's zoom is one of: written once, the F15 code-health review)
 enum { UI_ZOOMS = COUNT(CONF_ZOOMS), UI_ZOOM_DEFAULT = CONF_ZOOM };
 
@@ -778,7 +777,8 @@ typedef struct {
     UiList list, side;
     SideMode side_mode;      // places, tree or hidden (F6)
     bool   grid;             // the files as icons in a grid, not the list (F6.2)
-    int    zoom;             // the icon view's icon size in px, one of UI_ZOOM_PX; 0: UI_ZOOM_DEFAULT (F6.3)
+    int    zoom;             // the icon view's icon size in px, one of UI_ZOOM_PX; 0: zoom_home (F6.3)
+    int    zoom_home;        // Normal Size's: ofx.conf's zoom (gui sets it); 0: UI_ZOOM_DEFAULT
     UiFocus focus;           // who has the keys
     const u8 *side_head;     // a byte per sidebar row, 1 for a heading (F6), never the cursor's; NULL: none
     bool   finding;          // the find bar is open (Michael, 2026-10-26: until Esc or its ×)

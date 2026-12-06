@@ -110,7 +110,7 @@ static bool ui_menu_enabled(const Ui *u, UiMenuItem it)
     case UM_SORT_NAME: case UM_SORT_SIZE: case UM_SORT_MTIME: case UM_SORT_REVERSE: return true;
     case UM_ZOOM_IN: return u->grid && ui_zoom_level(ui_zoom_px(u)) < UI_ZOOMS - 1;
     case UM_ZOOM_OUT: return u->grid && ui_zoom_level(ui_zoom_px(u)) > 0;
-    case UM_ZOOM_RESET: return u->grid && ui_zoom_px(u) != UI_ZOOM_DEFAULT;
+    case UM_ZOOM_RESET: return u->grid && ui_zoom_px(u) != ui_zoom_home(u);
     case UM_VIEW_LIST: case UM_VIEW_ICONS: return true;
     case UM_PARENT: return u->can_up;
     case UM_BACK: return u->can_back;

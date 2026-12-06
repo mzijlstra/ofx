@@ -491,7 +491,7 @@ MUTANTS = [
     ('gui/prefs.c', ' || c.thumbnailers != app.conf.thumbnailers);', ');', 'f12'),
     ('gui/prefs.c', 'thumbs.exec_on = c.thumbnailers;', 'thumbs.exec_on = true;', 'f12'),
     # ---- shift-select (F12): ofx.conf's line reaches the window; a scripted press holds both keys
-    ('gui/prefs.c', '    app.ui.shift_add = c.shift_add;\n', '', 'f62'),
+    ('gui/prefs.c', '    app.ui.shift_add = c.shift_add, app.ui.zoom_home = c.zoom;', '    app.ui.zoom_home = c.zoom;', 'f62'),
     ('gui/script.c', '(strstr(a, "ctrl") ? UI_MOD_CTRL : 0) | (strstr(a, "shift") ? UI_MOD_SHIFT : 0)', 'strstr(a, "ctrl") ? UI_MOD_CTRL : strstr(a, "shift") ? UI_MOD_SHIFT : 0', 'f62'),
     # ---- the quit tells every worker first (F12): the clipboard's join waits for its telling, a copy for its cancel
     (G, '    jobs_quit(), clip_quit(), count_quit(),', '    jobs_quit(), count_quit(),', 'clip'),

@@ -437,7 +437,7 @@ static bool ui_list_key(Ui *u, UiNames names, const UiInput *in, UiKey key, u32 
     case UK_VIEW_LIST: return *out = ui_view(u, false), true;
     case UK_ZOOM_IN: return *out = ui_zoom_by(u, 1), true;
     case UK_ZOOM_OUT: return *out = ui_zoom_by(u, -1), true;
-    case UK_ZOOM_RESET: return *out = ui_zoom(u, ui_zoom_level(UI_ZOOM_DEFAULT)), true;
+    case UK_ZOOM_RESET: return *out = ui_zoom(u, ui_zoom_level(ui_zoom_home(u))), true;
     // Enter opens and Backspace goes up; Left and Right don't, in the list or the icon view
     // (Michael, 2026-10-24): they only open and close the tree's folders.
     case UK_ENTER:

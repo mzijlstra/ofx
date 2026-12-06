@@ -314,7 +314,7 @@ static void zoom_button(UiBar which, bool plus, bool enabled)
 static void layout_zoom(void)
 {
     Theme *t = &app.theme;
-    int k = ui_zoom_level(app.ui.zoom);
+    int k = ui_zoom_level(ui_zoom_px(&app.ui));
     Clay_Color line = rule_color();
     CLAY(CLAY_ID("zoom"), { .layout = { .sizing = { CLAY_SIZING_FIT(0), CLAY_SIZING_GROW(0) }, .padding = { PAD, 0, 0, 0 }, .childGap = 4,
                                         .childAlignment = { .y = CLAY_ALIGN_Y_CENTER } } }) {

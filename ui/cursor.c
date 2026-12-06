@@ -187,10 +187,16 @@ static int ui_zoom_level(int px)
     return best;
 }
 
+// Normal Size's: ofx.conf's zoom, as the folders' own sizes are measured against it (gui/remember.c).
+static int ui_zoom_home(const Ui *u)
+{
+    return UI_ZOOM_PX[ui_zoom_level(u->zoom_home)];
+}
+
 // The icon view's icon size now.
 static int ui_zoom_px(const Ui *u)
 {
-    return UI_ZOOM_PX[ui_zoom_level(u->zoom)];
+    return u->zoom > 0 ? UI_ZOOM_PX[ui_zoom_level(u->zoom)] : ui_zoom_home(u);
 }
 
 // The icon view's icons at level k (clamped); nothing in the list, or at the size it has.
@@ -205,7 +211,7 @@ static UiAction ui_zoom(Ui *u, int k)
 // The icon size step sizes up (by 1) or down (-1): the keys, the buttons, Ctrl and the wheel.
 static UiAction ui_zoom_by(Ui *u, int step)
 {
-    return ui_zoom(u, ui_zoom_level(u->zoom) + step);
+    return ui_zoom(u, ui_zoom_level(ui_zoom_px(u)) + step);
 }
 
 // A panel's list moved by k (the arrows, Home, End, PgUp, PgDn, a page a screen less a row): false
