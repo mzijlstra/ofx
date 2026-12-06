@@ -4,8 +4,7 @@
 //
 // One command per line; # starts a comment.
 //   settle                  wait until the window's size has held for 20 frames (the compositor
-//                           resizes a new window after its first frames) and the icon theme's
-//                           apps' index is read (gui/icondb.c's thread)
+//                           resizes a new window after its first frames)
 //   wait <frames>
 //   sleep <ms>              frames until that much time has passed
 //   key <name>              the event a real key sends (ui/keys.c, F15): ctrl-, shift- and alt-
@@ -1181,8 +1180,8 @@ static bool script_input(UiInput *in)
     }
     if (script.settling) {
         int w = GetScreenWidth(), h = GetScreenHeight();
-        if (w == script.settle_w && h == script.settle_h && !icondb_busy()) script.settle_n++;   // (the theme's icons read too: icondb.c,
-        else script.settle_w = w, script.settle_h = h, script.settle_n = 0;                    // and drawn in the 20 frames after)
+        if (w == script.settle_w && h == script.settle_h) script.settle_n++;   // (the theme's app icons aren't read before Open With opens:
+        else script.settle_w = w, script.settle_h = h, script.settle_n = 0;  // a script that opens it waits for iconsbusy=0, 2026-12-06)
         if (script.settle_n < 20) return true;
         script.settling = false;
     }

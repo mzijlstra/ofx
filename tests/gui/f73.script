@@ -15,6 +15,9 @@ key enter
 # The apps listed in the frame that opens it (an idle window draws no other until input).
 expect ow=1 owfresh=0 owsel=0
 wait-for 2000 ow=1 owlist=0 owtype=text/plain owfiles=1 owapp=ofx-t-edit.desktop modal=open-with
+# The theme's app icons, read on a thread at Open With's first open (2026-12-06; up to 2 s under the
+# GUI mutants' load and ASan, so 6 s).
+wait-for 6000 iconreads=1 iconsbusy=0
 # The filter: any part, case folded; the default (Edit), then the recommended (Code, and Helper, a
 # NoDisplay one that names the type), then the rest (Other, View); Hidden, NoDisplay and not for
 # the type, not at all.

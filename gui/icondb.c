@@ -1,7 +1,9 @@
 // The icon theme's index of the apps' icons (Open With's), read off the main thread (plan.md step 9,
 // the Doherty check, Michael 2026-11-12: on Yaru it took about 350 ms on the main thread, as each
 // window opened, on every theme change, and at the first Open With). The files' index went with
-// the line glyphs (2026-12-06). A thread reads it into the buffer the window isn't using; the main
+// the line glyphs (2026-12-06). Read only once Open With first opens, then again on a theme change
+// (2026-12-06: 18 ms in the installed build, 330 ms under ASan, for a panel most windows never
+// open; plan.md "After the line icons" step 1). A thread reads it into the buffer the window isn't using; the main
 // loop takes it when it is done (icondb_take), and Open With's icons are found again then, so it
 // draws the last theme's icons (none, as a window opens) for that long instead of the window
 // stopping. One read at a time: a theme change while one runs, or while its result waits to be
@@ -21,6 +23,7 @@ static struct {
     int             live;       // the pair the window reads (0 or 1); the thread fills the other
     int             done;       // the pair a finished read filled, not taken yet; -1 none
     char            want[256];  // the theme last asked for
+    bool            needed;     // Open With has opened: read, and read again on a theme change
     Arena           apps[2];
     IconDb          adb[2];
     atomic_bool     ready;      // done >= 0: for the main loop's look, without the lock
@@ -64,18 +67,33 @@ static void icondb_spawn(void)
     else icondb_read_here();
 }
 
-// The theme's index asked for (the window opens, the theme changed).
-static void icondb_start(const char *theme)
+// A read of idb.want, with the lock held: after the one on its way, else now.
+static void icondb_read(void)
 {
     static bool inited;
     if (!inited) {
         inited = true;
         for (int b = 0; b < 2; b++) arena_init(&idb.apps[b], "app icon index", icondb_apps_mem[b], sizeof icondb_apps_mem[b]);
     }
-    pthread_mutex_lock(&idb.mu);
-    snprintf(idb.want, sizeof idb.want, "%s", theme);
     if (idb.running || idb.done >= 0) idb.again = true;
     else icondb_spawn();
+}
+
+// The theme's icon theme (the window opens, the theme changed): read when Open With has opened.
+static void icondb_start(const char *theme)
+{
+    pthread_mutex_lock(&idb.mu);
+    snprintf(idb.want, sizeof idb.want, "%s", theme);
+    if (idb.needed) icondb_read();
+    pthread_mutex_unlock(&idb.mu);
+}
+
+// Open With opening: the index read the first time (its rows draw the executable's glyph until
+// it is taken, a frame or so).
+static void icondb_need(void)
+{
+    pthread_mutex_lock(&idb.mu);
+    if (!idb.needed) idb.needed = true, icondb_read();
     pthread_mutex_unlock(&idb.mu);
 }
 

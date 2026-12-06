@@ -4,10 +4,15 @@
 # place (never Michael's own theme, and never omarchy-theme-set itself).
 settle
 expect sel=adir
-# Open With's app icons: the theme's app folders (stand-ins: run.sh) read on a thread, as the
-# window opens (plan.md step 9; before it, at Open With's first open: Michael, 2026-10-29), kept for
-# every open; read again below once the icon theme is another
-expect iconreads=1 iconsbusy=0
+# Open With's app icons: the theme's app folders (stand-ins: run.sh) read on a thread, at Open
+# With's first open (not as the window opens, nor on a theme switch before it: 2026-12-06, plan.md
+# "After the line icons" step 1), kept for every open; read again below once the icon theme is
+# another
+expect iconreads=0 iconsbusy=0
+sh C="$OFX_ROOT/state/omarchy/current"; rm -rf "$C/next-theme"; cp -r "$C/theme" "$C/next-theme" && echo Yaru-olive > "$C/next-theme/icons.theme" && rm -rf "$C/theme" && mv "$C/next-theme" "$C/theme"
+wait-for 3000 icons=Yaru-olive
+sleep 300
+expect iconreads=0 iconsbusy=0
 key end
 key shift-enter
 wait-for 2000 ow=1 iconreads=1

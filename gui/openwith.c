@@ -48,6 +48,7 @@ static void ow_type_apply(void);
 static void ow_open(void)
 {
     ow_drop();
+    icondb_need();   // (the theme's app icons read the first time: icondb.c)
     arena_reset(&owa);
     ow.n = targets(&owa, ow.paths, CLIP_PATHS_MAX), ow.shown = 0;
     if (ow.n == 0) {

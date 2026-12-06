@@ -1303,7 +1303,6 @@ MUTANTS = [
     ('gui/main.c', '        script_us += now_us() - s0;\n', '', 'f2'),   # (Doherty, step 9)
     ('gui/main.c', '            script_us += tb - ta;\n', '', 'f2'),   # (Doherty, step 9)
     ('gui/main.c', '        if (scripted && turn > turn_us_max) turn_us_max = turn,', '        if (0) turn_us_max = turn,', 'harness'),   # (Doherty, step 9)
-    ('gui/script.c', 'if (w == script.settle_w && h == script.settle_h && !icondb_busy()) script.settle_n++;', 'if (w == script.settle_w && h == script.settle_h) script.settle_n++;', 'f63'),   # (Doherty, step 9)
     ('tools/gui/run-script.sh', 'PATH="$T/fakes:$test_path"', 'PATH="$T/fakes:\\$PATH"', 'f16'),   # (Doherty, step 9)
     ('gui/far.c', "    fdo.on = false;   // (before `then`: it may start the next one, a batch's)\n", '', 'f16'),   # (step 10 A)
     ('gui/far.c', '    if (fdo.on) return err_set(err, "Wait: still %s", fdo.doing), false;\n', '', 'f16'),   # (step 10 A)
@@ -1449,4 +1448,7 @@ MUTANTS += [
     ('gui/far.c', '        if (k > 0) at += k;\n        else if (k < 0 && errno == EAGAIN)', '        if (k > 0) break;\n        else if (k < 0 && errno == EAGAIN)', 'f16'),
     # A press and its release in one poll counted from GLFW's callback, not raylib's state (2026-12-06)
     ('gui/input.c', ' mouse_presses[button]++;', ' (void)0;', 'dnd'),
+    # The app icons' index read once Open With opens, not before (plan.md "After the line icons" step 1)
+    ('gui/icondb.c', '    if (idb.needed) icondb_read();', '    icondb_read();', 'f54'),
+    ('gui/openwith.c', '    icondb_need();   // (the theme', '    (void)0;   // (the theme', 'f73'),
 ]
