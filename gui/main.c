@@ -197,6 +197,7 @@ typedef struct {
 // few sizes ofx has (16 to 48 in the bars, the list and Properties, the icon view's six from 32 to
 // 256: nine in all), so the table never fills; a size past GLYPH_SIZES_MAX would draw nothing.
 enum { GLYPH_SIZES_MAX = 16 };
+_Static_assert(COUNT(CONF_ZOOMS) + 3 <= GLYPH_SIZES_MAX, "the icon view's sizes and the three fixed ones fit a glyph's row");
 typedef struct {
     int        px;
     Texture2D  tex;
