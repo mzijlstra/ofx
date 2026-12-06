@@ -655,6 +655,9 @@ MUTANTS += [
     (L, '&& far_real(ms, dst_dir, d, sizeof d, &fd) && path_within(d, s);', '&& far_real(ms, dst_dir, d, sizeof d, &fd) && path_within(s, d);'),
     (L, 'return far_real(ms, src, s, sizeof s, &fs) && far_real(ms, dst_dir', 'return realpath(src, s) && far_real(ms, dst_dir'),
     (L, '&& far_real(ms, dst_dir, d, sizeof d, &fd) && path_within(d, s);', '&& realpath(dst_dir, d) && path_within(d, s);'),
+    # Keyboard Shortcuts' filter takes a key before its own command (the step 6 code-health review)
+    ('ui/panels.c', '        else if (hit == UI_LINE_NOT && e.cmd == UK_SHORTCUTS) ui_keys_close(u);', '        else if (e.cmd == UK_SHORTCUTS) ui_keys_close(u);'),
+    ('ui/panels.c', '        else if (hit == UI_LINE_NOT && e.cmd == UK_SHORTCUTS) ui_keys_close(u);', ''),
     # Normal Size is ofx.conf's zoom (the step 6 code-health review, 2026-12-06)
     ('ui/handle.c', 'ui_zoom(u, ui_zoom_level(ui_zoom_home(u)))', 'ui_zoom(u, ui_zoom_level(UI_ZOOM_DEFAULT))'),
     ('ui/menus.c', 'ui_zoom_px(u) != ui_zoom_home(u);', 'ui_zoom_px(u) != UI_ZOOM_DEFAULT;'),
@@ -1352,7 +1355,7 @@ MUTANTS += [
 
     ('ui/panels.c', "    case UK_UP: case UK_DOWN: ui_scroll(l, e.key == UK_UP ? 1 : -1); break;", "    case UK_UP: case UK_DOWN: ui_scroll(l, 1); break;"),
     ('ui/panels.c', "    case UK_END: ui_scroll(l, (int)-l->n); break;", ""),
-    ('ui/panels.c', '    if (e.cmd == UK_SHORTCUTS) {\n        ui_keys_close(u);\n        return;\n    }\n', ''),
+    ('ui/panels.c', "        else if (hit == UI_LINE_NOT && e.cmd == UK_SHORTCUTS) ui_keys_close(u);", "        else if (hit == UI_LINE_NOT) ui_keys_close(u);"),
     ('ui/handle.c', '    case UK_SHORTCUTS: return *out = ui_keys_open(u), true;', ''),
     ('ui/handle.c', '        if (in->modal == UI_MODAL_NO) return ui_keys_close(u), *out = UI_NONE, true;', ''),
     ('ui/handle.c', "        if (in->panel_wheel) ui_scroll(&u->keys_list, in->panel_wheel);", ""),
@@ -1661,7 +1664,7 @@ MUTANTS += [
     ('ui/edit.c', '    else if (u->focus == UI_FOCUS_FIND && u->finding) l = ui_find_line(u);', '    else if (u->finding) l = ui_find_line(u);'),
     ('ui/handle.c', "    if (h == UI_LINE_CHANGED) u->search_edited = true;", "    if (h) u->search_edited = true;"),
     ('ui/handle.c', "    if (h == UI_LINE_CHANGED) ui_find_update(u, names);", ""),
-    ('ui/panels.c', "        if (ui_line_key(u, ui_keys_line(u), e, paste) == UI_LINE_CHANGED) ui_keys_filter(u);", "        ui_line_key(u, ui_keys_line(u), e, paste);"),
+    ('ui/panels.c', "        if (hit == UI_LINE_CHANGED) ui_keys_filter(u);", "        if (hit == UI_LINE_CHANGED) {}"),
     ('ui/panels.c', '        if (ui_line_key(u, ui_bmp_line(u), e, paste)) return UI_NONE;', ''),
     ('ui/handle.c', '    case UK_SIDE_GO:   // (Ctrl+Left: a word in a text field, the sidebar here)\n', ''),
     (KY, "{ K('l', C_), UK_LOCATION }, { K(UKC_RIGHT, C_), UK_LOCATION },", "{ K('l', C_), UK_LOCATION },"),

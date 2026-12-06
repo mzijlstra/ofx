@@ -266,19 +266,20 @@ static void ui_keys_event(Ui *u, UiEvent e, Str paste)
 {
     UiList *l = &u->keys_list;
     int page = l->rows > 1 ? l->rows - 1 : 1;
-    if (e.cmd == UK_SHORTCUTS) {
-        ui_keys_close(u);
-        return;
-    }
     switch (e.key) {
     case UK_UP: case UK_DOWN: ui_scroll(l, e.key == UK_UP ? 1 : -1); break;   // (as the wheel's notches: up is +)
     case UK_PAGEUP: case UK_PAGEDOWN: ui_scroll(l, e.key == UK_PAGEUP ? page : -page); break;
     case UK_HOME: ui_scroll(l, (int)l->n); break;
     case UK_END: ui_scroll(l, (int)-l->n); break;
     case UK_ESC: case UK_ENTER: ui_keys_close(u); break;
-    default:
-        if (ui_line_key(u, ui_keys_line(u), e, paste) == UI_LINE_CHANGED) ui_keys_filter(u);
+    default: {
+        // The filter takes a key first, as every field does (the step 6 code-health review): a key
+        // bound to shortcuts that edits text (Backspace, Ctrl+A) edits it; one it doesn't take closes.
+        UiLineHit hit = ui_line_key(u, ui_keys_line(u), e, paste);
+        if (hit == UI_LINE_CHANGED) ui_keys_filter(u);
+        else if (hit == UI_LINE_NOT && e.cmd == UK_SHORTCUTS) ui_keys_close(u);
         break;
+    }
     }
 }
 

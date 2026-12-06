@@ -677,6 +677,26 @@ static void test_keys_in_fields(void)
             CHECK(ok);
         }
     }
+    // A key bound to shortcuts that edits text (Backspace) edits the panel's own filter; F1, which
+    // the filter doesn't take, still closes it (the step 6 code-health review).
+    keys_set(1, "backspace shortcuts");
+    Ui k = menu_ui(3);
+    k.keys_list.rows = 10;
+    key_act(&k, ev_key(UK_SHORTCUTS)), key_act(&k, ev_ch('a')), key_act(&k, ev_ch('b'));
+    CHECK(k.panel == UI_PANEL_KEYS && k.keys_filter.len == 2);
+    key_act(&k, ev_key(UK_BACKSPACE));
+    CHECK(k.panel == UI_PANEL_KEYS && k.keys_filter.len == 1);
+    key_act(&k, ev_key(UK_TAB));   // (neither the filter's nor bound: nothing)
+    CHECK(k.panel == UI_PANEL_KEYS);
+    key_act(&k, ev_key(UK_SHORTCUTS));
+    CHECK(k.panel == UI_PANEL_NONE);
+    keys_set(1, "left shortcuts");   // (a caret move is the filter's too)
+    Ui c = menu_ui(3);
+    c.keys_list.rows = 10;
+    key_act(&c, ev_key(UK_SHORTCUTS)), key_act(&c, ev_ch('a'));
+    key_act(&c, ev_key(UK_LEFT));
+    CHECK(c.panel == UI_PANEL_KEYS);
+    keys_set(0);
     // Ctrl+C with nothing selected leaves the find bar for the list's copy; unbound, it stays.
     Ui f = menu_ui(3);
     key_act(&f, ev_key(UK_FIND)), key_act(&f, ev_ch('a'));
