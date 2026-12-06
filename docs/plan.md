@@ -925,16 +925,22 @@ left these for later on Michael's pick ("the recommended now items now ... then 
 address the later items"). Each step its own branch or commits, gates, and reviewer-2 round; the
 order is the recommendation, Michael's to change.
 
-1. **Open With's apps read when first needed** (finding E). Every window open and theme change reads
-   the icon theme's apps on a thread (about 350 ms of work on Yaru, 15.5 MiB on Papirus), and every
-   script's `settle` waits for it, but only Open With uses it. Recommended: start the read when
-   Open With first opens, and at once after a theme change only when it was read before; f54 and
-   f73 wait for `iconsbusy=0` themselves, `settle` no longer does. The cost: the panel's first open
-   may show the executable glyph for its apps until the read ends; measured on the page before
-   Michael picks (the alternative: read at the first idle second after the window settles, no
-   visible cost, startup not lighter). With it, the open question from step 2: which icon theme
-   real windows should use now that Omarchy's themes name none (Omarchy's own
-   `~/.local/state/omarchy/current/icons/`, or Adwaita as now), a look and a page, Michael picks.
+1. **Done (2026-12-06, branch ow-icons-lazy): Open With's apps read when first needed, Omarchy's own
+   icons first, and a double click that opens.** Measured on a page Michael picked from
+   (https://claude.ai/artifact/Mtoioc98WdXYUe2qbLWx1M): the index read is 18-20 ms on a thread in
+   the installed build (330-370 ms under ASan), 0.3-0.6 MiB. It is now read at Open With's first
+   open (`icondb_need`), and on a theme change only after that; `settle` no longer waits for it,
+   f73 does where it checks icons, f54 checks no read before. Open With tries Omarchy's own icons
+   first (`$XDG_STATE_HOME/omarchy/current/icons/<Icon=>.svg`, drawn per theme in its colours; 63
+   of the 94 apps here that name an icon), with each `<use>` written out for nanosvg
+   (`svg_inline_uses`: 71 of 182 need it; 8 with a clip path, mask or pattern keep the icon
+   theme's), then the icon theme as before (Adwaita now). `current/icons.revision`, which Omarchy
+   writes after drawing them, already reloads the theme: the panel's icons are found again.
+   Michael's report from use, folded in: a double click in Open With did nothing. raylib keeps
+   only whether a button is down, so a press and its release read in one poll (a tap, a quick click
+   while a frame is drawn) were lost; ofx counts GLFW's presses itself (dndn, with vptr's new
+   `click`, fails without it). The lazy read shifted net's timing: it now waits for the share's
+   free space before it pauses the server (`shares=`, `spacebusy=`).
 2. **One helper for the threads that run one job at a time** (finding F). gui/icondb.c, gui/gtype.c
    and gui/browse.c each keep `running`, an again flag and a ready atomic, and fail three ways
    (icondb reads on the main thread, gtype answers gen 0, browse leaves the view waiting); none is
