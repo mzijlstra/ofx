@@ -2,7 +2,7 @@
 """GUI mutants: each applied to a scratch copy of the repo, built, and run through
 tests/gui/run.sh, each script in its own headless weston (AGENTS.md, "Testing the GUI").
 
-    tools/mutation/gui.py <scratch-dir> [mutant,...] [--jobs N]
+    tools/mutation/gui.py <scratch-dir> [mutant,...] [--jobs N] [--without group,...]
 
 A mutant is named by its key (the 12 hex digits each result line prints after its index, or 6 or
 more of their first), which stays while mutants are inserted or dropped before it, or by its index
@@ -24,7 +24,11 @@ once, its groups the first tasks in the same pool, so under the mutants' load wh
 script that fails there stops the run and throws its results away, instead of killing mutants it
 doesn't see (until 2026-10-26 it ran in all N workers before any mutant: 30% of a run). Mutants that didn't build, or
 weren't run for want of disk, are named in the summary and fail the run.
-The unmutated build always runs the whole suite (GUI_BASE_ONLY=1: only that).
+The unmutated build always runs the whole suite (GUI_BASE_ONLY=1: only that), but for the groups
+--without names: a group that fails unmutated for a reason of its own (the machine, a flake under
+load) is left out of the base and of every mutant's run, and a mutant its other groups don't kill
+whose tags or hint name it is NOT TESTED, not a survivor; its tags are kept (the step 6 code-health
+review, 2026-12-06: f73 failed for a theme the machine lost, and no run could finish).
 
 Everything runs from the scratch copy, scripts included, so the repo can be edited meanwhile.
 Each run's trees (about 50 MB: the copy tests' big files) are removed once it is judged, and the
@@ -45,6 +49,10 @@ jobs = 6   # the time levels off there: 46 mutants on a quiet machine took 414-4
 if '--jobs' in args:
     jobs = int(args[args.index('--jobs') + 1])
     del args[args.index('--jobs'):args.index('--jobs') + 2]
+without = set()
+while '--without' in args:
+    without |= set(args[args.index('--without') + 1].split(','))
+    del args[args.index('--without'):args.index('--without') + 2]
 if len(args) not in (1, 2) or any(a.startswith('-') for a in args):
     sys.exit(__doc__.strip())   # an unknown flag isn't taken for the scratch folder
 scratch = args[0]
@@ -80,6 +88,9 @@ t_start = time.monotonic()
 run_text = open(os.path.join(root, 'tests/gui/run.sh')).read()
 GROUPS = re.findall(r'^if want ([a-z0-9]+); then$', run_text, flags=re.M)
 assert GROUPS and re.findall(r'want ([a-z0-9]+)', run_text) == GROUPS, 'a want in run.sh outside its own if line'
+if without - set(GROUPS):
+    sys.exit(f'--without: no such group in run.sh: {sorted(without - set(GROUPS))}')
+RUN_GROUPS = [g for g in GROUPS if g not in without]   # (the base's and the mutants': all but --without's)
 
 # A mutant is (file, old, new) or (file, old, new, hint): the hint names the group(s) likeliest to
 # kill it, tried first when it has no tags. Its key is the first three only, so a hint added later
@@ -235,9 +246,9 @@ free_works = queue.Queue()
 for w in works:
     free_works.put(w)
 lock = threading.Lock()
-survivors, unbuilt, retagged, stopped, unrun = [], [], [], False, []
+survivors, unbuilt, retagged, stopped, unrun, left_out = [], [], [], False, [], []
 survived_now = set(survived_before)
-base_left = list(GROUPS)
+base_left = list(RUN_GROUPS)
 
 # One mutant in a free worker: its groups one run.sh at a time, until one kills it: its tags, its
 # hint, then the rest of the groups. The group that kills it becomes its tag.
@@ -269,7 +280,7 @@ def one(i):
             return
         tagged = tags.get(k, [])
         hint = m[3].split() if len(m) == 4 else []
-        order = list(dict.fromkeys(tagged + hint + GROUPS))
+        order = [g for g in dict.fromkeys(tagged + hint + GROUPS) if g not in without]
         killer, out, ran, lost = None, '', 0, None
         for g in order:
             r = run_groups(work, os.path.join(scratch, f'gm{i}'), [g])
@@ -290,6 +301,11 @@ def one(i):
                 unrun.append(i)
                 print(f'#{i} {k} NOT TESTED: {lost}\'s compositor never started [{ran} of {len(order)} groups] {f}: {old.strip()[:60]!r} '
                       f'(its output: {scratch}/unstarted-{i}-{lost}.log)', flush=True)
+                return
+            if not killer and without & set(tagged + hint):   # (its own group left out: not judged)
+                left_out.append(i)
+                print(f'#{i} {k} NOT TESTED: its group {sorted(without & set(tagged + hint))} left out (--without), the others don\'t kill it '
+                      f'[{ran} of {len(order)} groups] {f}: {old.strip()[:60]!r}', flush=True)
                 return
             if killer and killer not in tagged:
                 tags[k] = [killer]
@@ -313,14 +329,14 @@ todo = [i for i in range(len(MUTANTS)) if only is None or i in only] if 'GUI_BAS
 todo.sort(key=lambda i: 0 if KEYS[i] in survived_before else 1 if KEYS[i] not in tags else 2)
 with concurrent.futures.ThreadPoolExecutor(jobs) as ex:
     # The pool takes them in order: the base's groups first, the mutants as workers come free.
-    futs = [ex.submit(base_group, g) for g in GROUPS] + [ex.submit(one, i) for i in todo]
+    futs = [ex.submit(base_group, g) for g in RUN_GROUPS] + [ex.submit(one, i) for i in todo]
     for f in futs:
         f.result()
 t_end = time.monotonic()
 if base_failed:
     for w in works:
         shutil.rmtree(w, ignore_errors=True)
-    print(f'the unmutated build fails tests/gui/run.sh under load in {base_failed}: fix that first (or fewer --jobs); '
+    print(f'the unmutated build fails tests/gui/run.sh under load in {base_failed}: fix that first (or fewer --jobs, or --without the group, whose mutants are then NOT TESTED); '
           f'every mutant result of this run is thrown away, no tags written')
     sys.exit(2)
 if 'GUI_BASE_ONLY' in os.environ:
@@ -341,7 +357,7 @@ for w in works:
     shutil.rmtree(w, ignore_errors=True)
 # What didn't run is said, so a summary never reads 0 for mutants that weren't tested (review,
 # F7.1.1 review).
-untested = sorted(unbuilt + unrun) + (['the rest: out of disk'] if stopped else [])
+untested = sorted(unbuilt + unrun + left_out) + (['the rest: out of disk'] if stopped else [])
 print(f'{len(todo)} GUI mutants, {len(survivors)} survived: {sorted(survivors)}' + (f'; NOT TESTED: {untested}' if untested else ''))
 if survivors:
     print(f'the survivors again: tools/mutation/gui.py {scratch} {",".join(KEYS[i] for i in sorted(survivors))}')

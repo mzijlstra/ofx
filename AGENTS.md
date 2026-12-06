@@ -226,7 +226,8 @@ stopping at the first kill (`OFX_GUI_FAIL_FAST`); one its tags don't kill tries 
 field naming the group, as `'f7'`) and then the rest, and the killing group becomes its tag.
 `--jobs N` (6 by default) runs N at once, each worker in its own copy. The unmutated suite runs once,
 its groups the first tasks in the same pool, under the mutants' load: a script that fails there
-stops the run. They build `build/ofx-mut` with clang, ASan and UBSan. `gui.py` runs from its scratch
+stops the run, unless `--without <group>` leaves that group out (of the base and every mutant; a
+mutant only it would test is reported NOT TESTED). They build `build/ofx-mut` with clang, ASan and UBSan. `gui.py` runs from its scratch
 copy, scripts included, so editing `tests/gui` during a run is safe.
 
 - **weston's flags matter** (`weston.sh`): `--fake-seat`, or GLFW 3.4 crashes reading a seat that
