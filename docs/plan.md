@@ -171,7 +171,7 @@ A folder ofx can't read shows the error in the window, not a crash.
 **MIME type (`fs/mime.c`):** from file names only, by the shared-mime-info glob tables
 (`<data dir>/mime/globs2` for every XDG data dir, weights honoured, literal names before
 `*.ext` suffixes before other patterns, case-sensitive matches first), and `generic-icons` for the
-fallback icon. No content sniffing in F1: a name with no match is `application/octet-stream`, or
+fallback icon (not read since the line glyphs, 2026-12-06; `subclasses` still is, for their walk). No content sniffing in F1: a name with no match is `application/octet-stream`, or
 `application/x-executable` when it has an execute bit.
 
 **Icons (`fs/icons.c`):** the freedesktop icon theme lookup. The theme comes from Omarchy's
@@ -183,12 +183,14 @@ the MIME type with `/` as `-`, its generic icon, `text-x-generic` or `applicatio
 the same for its parents in `subclasses`, last `empty` (a blank page; Michael, 2026-10-27);
 folders `folder`, with `user-home`, `user-desktop` and `folder-<xdg dir>` for the XDG user
 directories (`~/.config/user-dirs.dirs`). Results cached by name; textures loaded on first draw.
+*Superseded 2026-12-06 ("Line icons design"): files and places are line glyphs; the theme lookup
+serves Open With's apps only, PNG and SVG, from Apps folders.*
 
 **Theme (`fs/theme.c`):** `$XDG_STATE_HOME/omarchy/current/theme/colors.toml` (default
 `~/.local/state/omarchy/current/theme`): background, lighter_background, foreground,
 dark_foreground, accent, selection, red. A missing file or key falls back to Tokyo Night (the
 current theme's own values). inotify on `current/` and `current/theme/` reloads colours and icons
-when the theme changes.
+when the theme changes (since 2026-12-06 the icons are only Open With's apps').
 
 **Launching (`fs/spawn.c`):** `posix_spawnp` with `POSIX_SPAWN_SETSID`, stdin and stdout on
 `/dev/null`, children reaped automatically (`SA_NOCLDWAIT`). Open: `uwsm-app -- xdg-open <path>`

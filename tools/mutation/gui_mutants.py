@@ -256,7 +256,8 @@ MUTANTS = [
     ('gui/openwith.c', '    ui_picker_filter(&app.ui, UI_PANEL_OW, &in);\n}', '}', 'f73'),   # (retargeted, step E)
     (OW, '            if (access(f, R_OK) == 0) file = f;', '', 'f73'),
     (OW, '            if ((str_ends_with(icon, S(".png")) || str_ends_with(icon, S(".svg"))) && access(f, R_OK) == 0) file = f;', '', 'f73'),
-    (OW, '    return s->tex.id ? s : NULL;', '    return s;', 'f73'),   # (retargeted: the executable's glyph for none, 2026-12-06)
+    (OW, '    return s->tex.id ? s : NULL;', '    return s;', 'f73'),
+    (OW, '    else glyph_box(id, GLYPH_EXECUTABLE, ICON_PX, cc(t->fg));', '    else icon_box(id, NULL, ICON_PX);', 'f73'),   # (the fallback drawn: step 4 review, 2026-12-06)   # (retargeted: the executable's glyph for none, 2026-12-06)
     (OW, '        if (file) icon_tex_load(s, file, ICON_PX);', '', 'f73'),
     ('gui/openwith.c', '            file = icon_find(&scratch, icondb_apps(), &icon, 1, ICON_PX, app.icon_scale);', '            file = NULL;', 'f73'),   # (retargeted, Doherty, step 9)
     (OW, '        if (ow.icon[i].tex.id) UnloadTexture(ow.icon[i].tex);\n        ow.icon[i] = (IconSlot){ 0 }, ow.icon_tried[i] = false;', '        ow.icon_tried[i] = false;', 'f73'),

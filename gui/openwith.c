@@ -315,6 +315,7 @@ static void layout_ow_panel(void)
                                                           .childAlignment = { .y = CLAY_ALIGN_Y_CENTER } },
                                               .backgroundColor = bg,
                                               .border = { .color = first && v > 0 ? mix(t->fg_dim, t->bg_light, 0.3f) : bg, .width = { .top = first && v > 0 ? 1 : 0 } } }) {
+                    if (sel) render_watch_id = CLAY_IDI("ow-icon", r).id;   // (the state's drawntint while the panel is up)
                     ow_icon_box(CLAY_IDI("ow-icon", r), i, t);
                     text(fit(p->name, OW_W - 260, false), cc(t->fg));
                     CLAY_AUTO_ID({ .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIT(0) } } }) {}

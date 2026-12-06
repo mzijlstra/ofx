@@ -35,7 +35,7 @@ wait-for 6000 ow=1 owicontheme=Yaru iconsbusy=0
 char j
 expect owapp=ofx-t-helper.desktop owicon=ofx-t-vec.svg
 char j
-expect owapp=ofx-t-other.desktop owicon=glyph:executable
+expect owapp=ofx-t-other.desktop owicon=glyph:executable drawntint=f6dcac
 char j
 expect owapp=ofx-t-view.desktop owsel=4 owicon=abs-icon.png
 char j
@@ -86,7 +86,7 @@ keys backspace backspace backspace backspace backspace backspace backspace backs
 expect owtext=-
 # An SVG over 1 MiB: the generic icon, not drawn
 type zz big
-expect own=1 owapp=zz-big.desktop owicon=glyph:executable
+expect own=1 owapp=zz-big.desktop owicon=glyph:executable drawntint=f6dcac
 keys backspace backspace backspace backspace backspace backspace
 expect owtext=-
 type ofx t

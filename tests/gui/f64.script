@@ -25,7 +25,7 @@ key left
 expect sel=notes.pdf thumbsel=68x96
 key left
 expect sel=empty.jpg thumbsel=- icontex=96
-# A preview that failed: the type's icon (image-x-generic: there was none before, 2026-10-24).
+# A preview that failed: the type's glyph (pictures, since 2026-12-06; image-x-generic before).
 key left
 expect sel=broken.png thumbsel=- icontex=96
 key home
