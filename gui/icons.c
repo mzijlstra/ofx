@@ -213,6 +213,10 @@ static LineGlyph entry_glyph(isize i)
 static Clay_Color entry_tint(isize i, const Theme *t)
 {
     const Entry *e = &app.list.e[i];
+    // A git-ignored entry's glyph dimmed with its name (Michael, 2026-12-06), and where its name
+    // isn't: marked, or under the list's cursor (row_name_colour, the icon view's cell).
+    bool named_plain = ui_marked(&app.ui, i) || (!app.ui.grid && i == app.ui.list.sel);
+    if (e->kind != K_LINK_BROKEN && !named_plain && entry_git(i) == GS_IGNORED) return cc(t->fg_dim);
     return e->kind == K_LINK_BROKEN ? cc(t->red) : kind_is_dir(e->kind) || e->net ? cc(t->accent) : cc(t->fg);
 }
 

@@ -5,6 +5,8 @@ settle
 wait-for 5000 gitshown=1 gitn=3
 key home
 expect sel=build gitsel=ignored gitnamecol=git
+# An ignored entry's glyph dimmed as its name (2026-12-06), not under the list's cursor: x.log's.
+expect glyphsdim=1 glyphtint=faa968
 key down
 expect sel=newdir gitsel=untracked gitnamecol=git gitcells=3
 key down
@@ -14,7 +16,12 @@ expect sel=a.txt gitsel=modified gitnamecol=git
 key down
 expect sel=kept.txt gitsel=- gitnamecol=type
 key down
-expect sel=x.log gitsel=ignored
+expect sel=x.log gitsel=ignored glyphsdim=1 glyphtint=f6dcac
+# In the icon view the cursor doesn't plain a name: both dimmed.
+key ctrl-2
+wait-for 2000 view=icons glyphsdim=2
+key ctrl-1
+wait-for 2000 view=list glyphsdim=1
 expect infogit=3_changed
 shot git-list.png
 # A change in the folder: asked again with its listing.

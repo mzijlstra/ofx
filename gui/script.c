@@ -269,6 +269,11 @@ static void script_state(char *out, size_t cap)
         Clay_Color c = entry_tint(app.ui.list.sel, &app.theme_list);
         snprintf(tint, sizeof tint, "%02x%02x%02x", (int)c.r, (int)c.g, (int)c.b);
     }
+    int glyphsdim = 0;   // the entries whose glyph is dimmed (git-ignored, as their names)
+    for (isize i = 0; app.have_list && i < app.list.n; i++) {
+        Clay_Color c = entry_tint(i, &app.theme_list), d = cc(app.theme_list.fg_dim);
+        glyphsdim += c.r == d.r && c.g == d.g && c.b == d.b;
+    }
     Theme *t = &app.theme;
     // The edit line's text, its spaces as '_' (the state line is words).
     static const char *const JOB_PHASES[] = { "scan", "run", "ask", "done" };
@@ -631,7 +636,7 @@ static void script_state(char *out, size_t cap)
     sw(out, cap, &len, "h=%d ", GetScreenHeight());
     sw(out, cap, &len, "themes=%d ", app.themes);
     sw(out, cap, &len, "maxframe=%d maxframeat=%d ", (int)(turn_us_max / 1000), turn_max_line);   // (the Doherty check, plan.md step 9)
-    sw(out, cap, &len, "glyph=%.*s glyphtint=%s ", STR_ARG(glyph), tint);
+    sw(out, cap, &len, "glyph=%.*s glyphtint=%s glyphsdim=%d ", STR_ARG(glyph), tint, glyphsdim);
     sw(out, cap, &len, "shown=%d ", app.show_hidden);
     sw(out, cap, &len, "sort=%s ", app.ui.sort.key == SORT_NAME ? "name" : app.ui.sort.key == SORT_SIZE ? "size" : "mtime");
     sw(out, cap, &len, "rev=%d ", app.ui.sort.reverse);

@@ -867,9 +867,9 @@ places in the accent, files in the foreground, a broken link red, a place with n
 Network) dimmed. The scripts' state words: `glyph=`, `glyphtint=`, `trashglyph=`, `dragglyph=`.
 f63c/f63d now fill a cache of 14 slots (the glyphs of a folder of 12 types are 6, never 24).
 `tools/gui/weston.sh` takes `OFX_TEST_SCALE` (2 by default) for scale-1 shots.
-- **Not done, as the plan said:** a cut or hidden file's name isn't dimmed in ofx (only a
-  git-ignored one is), so no glyph follows one. Whether an ignored file's glyph dims with its name
-  is Michael's to say.
+- **Not done, as the plan said:** a cut or hidden file's name isn't dimmed in ofx; only a
+  git-ignored one is, and its glyph now dims with it (Michael, 2026-12-06, from a page of both),
+  except where the name isn't dimmed: marked, or under the list's cursor.
 - **The icon theme still does** Open With's app icons (step 4 leaves them). Omarchy removed Yaru on
   2026-12-04 and the themes no longer name one (`icons.theme`), so they come from Adwaita now and
   `f73` fails on master as here (its `owicon=utilities-terminal.png`, Yaru's); Omarchy's own app

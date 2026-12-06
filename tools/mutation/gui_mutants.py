@@ -783,6 +783,11 @@ MUTANTS = [
     # The Trash place's icon full or empty (2026-10-30). Not run: trash_state at the start (each
     # script starts with an empty trash), and after a job (the trash folder's watch sees what a
     # job does there as well).
+    # A git-ignored entry's glyph dimmed as its name (2026-12-06): not at all, under the list's
+    # cursor too, under the icon view's not. Not run: a marked one's (no script marks an ignored file).
+    ('gui/icons.c', "    if (e->kind != K_LINK_BROKEN && !named_plain && entry_git(i) == GS_IGNORED) return cc(t->fg_dim);\n", '', 'f12g'),
+    ('gui/icons.c', "ui_marked(&app.ui, i) || (!app.ui.grid && i == app.ui.list.sel);", "ui_marked(&app.ui, i);", 'f12g'),
+    ('gui/icons.c', "ui_marked(&app.ui, i) || (!app.ui.grid && i == app.ui.list.sel);", "ui_marked(&app.ui, i) || i == app.ui.list.sel;", 'f12g'),
     # A folder's line glyph in the accent (f54's theme); a broken link's red is not run: no script
     # checks a broken link's tint.
     ('gui/icons.c', ': kind_is_dir(e->kind) || e->net ? cc(t->accent) : cc(t->fg);', ': e->net ? cc(t->accent) : cc(t->fg);', 'f54'),   # (line glyphs 2026-12-06)
