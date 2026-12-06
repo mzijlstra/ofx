@@ -418,7 +418,9 @@ static void script_state(char *out, size_t cap)
                  bb.boundingBox.width + 0.5f >= str_width((Str){ btext.chars, btext.length }) + 2 * CRUMB_PAD;   // (whole: Clay squeezes it too)
     for (int i = app.crumb_lo; brfits && i < app.crumb_hi; i++)   // (nor the path buttons: Clay shrinks them to fit)
         brfits = Clay_GetElementData(CLAY_IDI("crumb", i)).boundingBox.width + 0.5f >= crumb_width(i);
-    int brunder = bb.found && mbb.found && fabsf(mbb.boundingBox.x - bb.boundingBox.x) < 0.5f && fabsf(mbb.boundingBox.y - (bb.boundingBox.y + bb.boundingBox.height)) < 0.5f;
+    float brx = bb.boundingBox.x, brx_max = (float)GetScreenWidth() - (mbb.boundingBox.width + 2);   // (a long path puts the button near the edge: the menu stops at it, border and all: ctx_place)
+    if (brx > brx_max) brx = brx_max > 0 ? brx_max : 0;
+    int brunder = bb.found && mbb.found && fabsf(mbb.boundingBox.x - brx) < 0.5f && fabsf(mbb.boundingBox.y - (bb.boundingBox.y + bb.boundingBox.height)) < 0.5f;
     for (int i = 0, at = 0; i < app.ui.br_n && at < (int)sizeof brlist - 1; i++)   // (the menu's 8)
         at += snprintf(brlist + at, sizeof brlist - (size_t)at, "%s%s", i ? "|" : "", git.br.name[i]);
     const char *dotp = strstr(info, "\xC2\xB7 ");
