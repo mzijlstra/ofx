@@ -133,6 +133,7 @@ his word: Nemo's compact view and its icon size slider.
   theme's name changes. Not yet: a theme edited in place under the same name keeps the old icons
   until a restart (reviewer-2, 2026-10-29).
 - Drag and drop (Michael, 2026-10-29): inside ofx first (F13), then with other programs (F14).
+- Line icons as Folio's in place of the icon theme's (Michael, 2026-12-06): "Line icons design" below.
 - A browser's link or image dropped into ofx saved as a file (a download as a job, its name, a size
   cap): F14 refuses them (Michael, 2026-11-05).
 - Network shares (Michael, 2026-10-29): Samba and NFS, F16 (designed 2026-11-09, tested against
@@ -736,6 +737,107 @@ Default and Recommended equal GIO's; GLib's rewrite of a copy adds the two lines
   index.theme files read again; start-up is back to about 51 ms), each app's texture when its row
   is first drawn, all of them dropped when it closes (`ow_drop`). SVG icons (theme, pixmaps/ or a
   path) are drawn with nanosvg, vendored; only for the apps, the files' icons stay PNG.
+
+## Line icons design (2026-12-06; Michael's picks the same day, the steps to be accepted)
+
+**Asked (Michael):** Folio, Omarchy's own file manager (github.com/omacom/folio, Qt Quick, MIT,
+D. H. Hansson), draws its icons as one family of line glyphs in the theme's colours. He likes them
+and wants ofx to blend into Omarchy the same way: ofx's own layout and keys, Folio's icons.
+
+**How Folio does it (read 2026-12-06):** `src/Glyph.qml` holds about 45 SVG path strings on a
+24-unit grid, stroked and never filled, square caps and mitred corners (round ones on a theme that
+rounds its windows). No icon theme, no font, no image file. The stroke is a pixel width that doesn't
+grow with the glyph: 1.6 px in a row (a 16 px glyph), 1.2 px on a 76 px tile. A folder's glyph is in
+the accent, a file's in the secondary foreground. A file's glyph comes from its kind (documents,
+pictures, music, videos, archive, code, spreadsheet, presentation, font, database, package,
+executable, disc; a page for everything else).
+
+**Measured (the spike, branch `spike/line-icons`, ca773a8: not for master):** Folio's paths drawn
+by nanosvg in real ofx windows in the test weston at scale 1 (his monitor's; `OFX_TEST_SCALE`),
+five variants beside today's icons on a page: https://claude.ai/artifact/33z4zt39xxs17Xdxzd44fm.
+At scale 1 Folio's own numbers (16 px, 1.6) come out small and soft. A 24 px glyph puts Folio's grid
+at one unit a pixel. A whole-pixel stroke on the pixel grid is sharp: 1 px too faint on his
+monitor, 2 px sharp but hard.
+
+**Michael's picks:**
+- **The glyph fills the icon's box, stroke 1.6 px** (variant 3: the list's 24 px, the sidebar's
+  20 px, as the mock showed them). The slight blur of a stroke that isn't on the pixel grid is what
+  he likes about it. No snapping.
+- **Folders and places in the accent, files in the foreground.**
+- **The theme's icons go outright:** no option to keep them. Blending into Omarchy is the point.
+
+**Defaults taken without asking:**
+- Square caps and corners on every theme: ofx reads no corner radius from the theme (its own
+  corners are square). Round ones are on the later list, with the radius.
+- Folio's paths are taken as they are, with its MIT notice in `LICENSE` and a line in Help → About.
+- Open With keeps the apps' own icons (theme, pixmaps, SVG): an app is known by its picture. So the
+  icon theme lookup (fs/icons.c) and `icons.theme` stay, for the apps only, read when the panel
+  opens as today.
+- A preview in the icon view still takes the glyph's place (F6.4).
+- The stroke is 1.6 px times the output's scale up to a 64 px icon, and grows with the size above
+  it (2.4 px at 96, 6.4 px at 256), so the icon view's large sizes don't thin out to a wireframe.
+  To judge on the step 3 page.
+
+**What changes in the code:**
+- **`fs/glyphs.c`** (new, raylib-free, unit-tested): the glyphs as an enum with each one's name and
+  path; `glyph_of_mime` (a file's, from its MIME type: the table below) and `glyph_of_place` (a
+  place's, a drive's, a special folder's). Today's icon names (`folder-documents`, `user-trash-full`,
+  `drive-harddisk`: fs/places.c) become glyphs.
+- **`gui/icons.c`:** a glyph is drawn once per size and scale by nanosvg, white, into a table of
+  textures (glyphs by sizes: it can't fill, so the files' icon cache and its full-cache resets go),
+  and tinted where it is drawn. A theme switch redraws nothing; a scale change empties the table.
+  `render_image` takes the element's colour as the tint (white for an app's icon and a preview).
+- **Gone:** the files' icon index (gui/icondb.c's files half: the 600 ms read on a thread from
+  step 9, its share of the 32 MiB buffer), `mime_icon_names` and the MIME database's generic-icons,
+  `OFX_TEST_ICONS_MAX` if nothing else fills a cache. What Open With needs stays.
+- **The state line** says `glyph=<name>` where it said `icon=<file>`; about 40 expectations in 10
+  scripts change (f54's theme switch most: the icons no longer change with `icons.theme`, their
+  colour does with `colors.toml`).
+
+**A file's glyph, by MIME type** (the first that matches; to settle in step 1 against Folio's
+`kindGlyph` and what ofx's MIME database gives real files):
+
+| Glyph | Types |
+|---|---|
+| pictures | `image/*` |
+| music | `audio/*` |
+| videos | `video/*` |
+| font | `font/*`, the `application/` font types |
+| archive | zip, tar and the compressed tars, 7z, rar, gzip, xz, zstd, bzip2 |
+| disc | ISO and disk images |
+| package | deb, rpm, Arch packages, flatpak, AppImage |
+| spreadsheet | the spreadsheet types (ods, xlsx, xls), `text/csv` |
+| presentation | the presentation types (odp, pptx, ppt) |
+| database | SQLite and the other database types |
+| executable | `application/x-executable`, `x-sharedlib`, `x-pie-executable` |
+| code | scripts and source (`text/x-*`, shell, Python, JSON, XML, HTML, CSS, TOML, YAML, `.desktop`) |
+| documents | PDF, the text document types (odt, docx, doc), `text/*` otherwise |
+| file | everything else |
+
+**Glyphs Folio doesn't have, ofx's own on the same grid:** home (a house: Folio's sidebar has no
+Home row), the full trash (the trash can with two lines in it: ofx shows full and empty apart since
+2026-10-30), a broken link if today's icon tells one apart (to check in step 1). Each shown on the
+step's page before it is kept.
+
+**Steps, each with its commits, gates and reviewer-2 round:**
+1. **The glyphs and who gets which** (fs/glyphs.c, no change on screen): the table, the two
+   lookups, unit tests and mutants; every path checked to parse and stay inside its 24 units. A
+   sheet of all of them at 20, 24 and 48 px on a page, the new ones marked.
+2. **The list, the sidebar, the path buttons, the drag badge, Properties:** glyphs drawn and
+   tinted; the scripts' `icon=` expectations become `glyph=`; a cut file's and a hidden file's
+   glyph dimmed as its name is. Before and after shots on the page, at scale 1 and 2.
+3. **The icon view:** every size from 32 to 256 px, the stroke rule above; previews unchanged.
+   Shots of 48, 96 and 256 px on the page for the stroke rule.
+4. **The removal:** the files' icon index and what only it used; README, AGENTS.md and the
+   screenshots (`tools/theme-shots.sh`); the Doherty numbers before and after (a first frame no
+   longer waits for an index).
+5. **The top bar's and the bottom bar's own pictures** (search, the pencil, the view and sidebar
+   buttons, eject: drawn by hand in gui/ today) in the same stroke, if Michael wants them after
+   seeing steps 2 and 3 beside them.
+6. **The code-health review and cleanup** (AGENTS.md), then merge and `make install` on his go.
+
+**Later list (line icons):** round caps and corners on themes that round their windows; previews in
+the list's rows, as Folio shows them.
 
 ## F16 design: network shares (2026-11-09; Michael's answers the same day)
 
