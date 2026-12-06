@@ -421,6 +421,13 @@ app ofx-t-other "Ofx T Other" 'Icon=ofx-t-no-such-icon\n'
 # An SVG over 1 MiB isn't drawn (F7.3.1 review): the generic icon.
 { printf '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><!-- '; head -c 1100000 /dev/zero | tr '\0' x; printf ' --><rect width="16" height="16"/></svg>\n'; } > "$T/data/pixmaps/zz-big.svg"
 app zz-big "Zz Big Icon" 'Icon=zz-big\n'
+# Omarchy's own icons (2026-12-06): zz-om's built of <use> as Omarchy's are, drawn; a
+# utilities-terminal with a clip path, which nanosvg draws wrong: the theme's instead (Code, above).
+mkdir -p "$T/state/omarchy/current/icons"
+printf '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><defs><path id="o" d="M2 2h12v12H2z"/></defs><use href="#o" fill="#111" transform="translate(0 1)"/><use href="#o" fill="#faa968"/></svg>\n' > "$T/state/omarchy/current/icons/zz-om.svg"
+printf '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><clipPath id="k"><rect width="8" height="8"/></clipPath><rect width="16" height="16" clip-path="url(#k)"/></svg>\n' > "$T/state/omarchy/current/icons/utilities-terminal.svg"
+cp "$here/f64/wide.png" "$T/data/pixmaps/zz-om.png"   # (a pixmap of that name too: Omarchy's comes first)
+app zz-om "Zz Om Icon" 'Icon=zz-om\n'
 # Set as default (F7.3.1): the desktop's list, read first, sets image/png (Omarchy's sets http).
 printf '[Default Applications]\nimage/png=ofx-t-view.desktop\n' > "$T/config/hyprland-mimeapps.list"
 rs f73 XDG_CURRENT_DESKTOP=Hyprland -- "$H/tree"

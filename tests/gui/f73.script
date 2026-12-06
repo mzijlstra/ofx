@@ -28,7 +28,7 @@ shot ow-panel.png
 key down
 expect owlist=1 owsel=0
 char j
-expect owapp=ofx-t-code.desktop owicon=utilities-terminal.png owicontheme=Yaru
+expect owapp=ofx-t-code.desktop owicon=utilities-terminal.png owicontheme=Yaru owiconink=1
 # A theme change with the panel up: its icons follow, once the new theme's index is read (on a
 # thread: plan.md step 9). HighContrast has its own utilities-terminal; the run's theme comes back.
 sh C="$OFX_ROOT/state/omarchy/current"; rm -rf "$OFX_ROOT/theme.keep" "$C/next-theme"; cp -r "$C/theme" "$OFX_ROOT/theme.keep" && cp -r "$C/theme" "$C/next-theme" && echo HighContrast > "$C/next-theme/icons.theme" && rm -rf "$C/theme" && mv "$C/next-theme" "$C/theme"
@@ -91,6 +91,18 @@ expect owtext=-
 type zz big
 expect own=1 owapp=zz-big.desktop owicon=glyph:executable drawntint=f6dcac
 keys backspace backspace backspace backspace backspace backspace
+expect owtext=-
+# Omarchy's own icon (2026-12-06), first: its <use> written out for nanosvg (fs/icons.c), so the
+# texture is drawn; the stand-in utilities-terminal.svg there has a clip path, so Code's stays Yaru's
+# (above).
+type zz om
+expect own=1 owapp=zz-om.desktop owicon=zz-om.svg owicontheme=omarchy owiconink=1
+# Omarchy draws its icons after the theme is in place, then writes current/icons.revision (its
+# shell's signal): with the panel up the icons are found again. Here zz-om's turns into one nanosvg
+# can't draw (a clip path), so the pixmap of that name shows.
+sh C="$OFX_ROOT/state/omarchy/current"; printf '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><clipPath id="k"><rect width="8" height="8"/></clipPath><rect width="16" height="16" clip-path="url(#k)"/></svg>\n' > "$C/icons/zz-om.svg" && echo 2 > "$C/icons.revision"
+wait-for 6000 owapp=zz-om.desktop owicon=zz-om.png owiconink=1
+keys backspace backspace backspace backspace backspace
 expect owtext=-
 type ofx t
 # ---- Enter: the app under the cursor gets the file; the panel closes

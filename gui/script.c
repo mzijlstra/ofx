@@ -566,13 +566,21 @@ static void script_state(char *out, size_t cap)
     // The icon drawn for that app: its file's name, glyph:executable for the fallback ("-" none).
     const char *owicon = "-";
     char owicontheme[64] = "-";
+    int owiconink = 0;   // its texture has a pixel drawn (an SVG nanosvg can't draw gives a blank one)
     if (owsel >= 0) {
         AppIcon *ic = ow_icon(owsel);
+        if (ic) {
+            Image im = LoadImageFromTexture(ic->tex);
+            if (im.data) ImageFormat(&im, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);   // (a PNG without alpha: opaque)
+            for (int k = 0; im.data && k < im.width * im.height && !owiconink; k++) owiconink = ((u8 *)im.data)[4 * k + 3] != 0;
+            UnloadImage(im);
+        }
         if (!ic) owicon = "glyph:executable";
         else if (ic->file[0]) owicon = strrchr(ic->file, '/') ? strrchr(ic->file, '/') + 1 : ic->file;
         // (the icon theme it came from: what a theme change while the panel is up changes, plan.md step 9)
         const char *th = ic && ic->file[0] ? strstr(ic->file, "/icons/") : NULL;
-        if (th) snprintf(owicontheme, sizeof owicontheme, "%.*s", (int)strcspn(th + 7, "/"), th + 7);
+        if (ic && strstr(ic->file, "/omarchy/current/icons/")) snprintf(owicontheme, sizeof owicontheme, "omarchy");   // (Omarchy's own, 2026-12-06)
+        else if (th) snprintf(owicontheme, sizeof owicontheme, "%.*s", (int)strcspn(th + 7, "/"), th + 7);
     }
     int owtex = 0;   // the panel's icon textures held (none once it closed)
     for (isize i = 0; i < UI_APPS_MAX; i++) owtex += ow.icon[i].tex.id != 0;
@@ -846,7 +854,7 @@ static void script_state(char *out, size_t cap)
     sw(out, cap, &len, "own=%td ", app.ui.ow.list.n);
     sw(out, cap, &len, "owsel=%td ", app.ui.ow.list.sel);
     sw(out, cap, &len, "owapp=%s ", owapp);
-    sw(out, cap, &len, "owicon=%s owicontheme=%s ", owicon, owicontheme);
+    sw(out, cap, &len, "owicon=%s owicontheme=%s owiconink=%d ", owicon, owicontheme, owiconink);
     sw(out, cap, &len, "owtex=%d ", owtex);
     sw(out, cap, &len, "owtype=%s ", ow.type[0] ? ow.type : "-");
     sw(out, cap, &len, "owfiles=%td ", ow.n);

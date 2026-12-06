@@ -252,3 +252,89 @@ static const char *icon_find(Arena *a, const IconDb *db, Str name, int size, int
     }
     return NULL;
 }
+
+// ---- Omarchy's own app icons (2026-12-06) ----------------------------------------------------
+
+// Omarchy draws its apps' icons for each theme, in that theme's colours, as
+// $XDG_STATE_HOME/omarchy/current/icons/<Icon=>.svg; Open With tries them before the icon theme
+// (Michael's pick, 2026-12-06, from a page of both). The file's path into out when it is there; a
+// name with a '/' (outside the folder) has none.
+static bool omarchy_icon(char *out, size_t cap, Str name)
+{
+    char dir[PATH_MAX];
+    if (!name.len || str_find(name, '/') >= 0 || str_find(name, 0) >= 0) return false;
+    if (!xdg_dir(dir, sizeof dir, "XDG_STATE_HOME", ".local/state", "omarchy/current/icons")) return false;
+    int n = snprintf(out, cap, "%s/%.*s.svg", dir, STR_ARG(name));
+    return n > 0 && (size_t)n < cap && access(out, R_OK) == 0;
+}
+
+// s's text from `from` on, as a Str (the find helpers take one).
+static Str svg_from(Str s, isize from)
+{
+    return str_cut(s, from, s.len);
+}
+
+// The first w in s at or after from, -1 for none.
+static isize svg_find(Str s, Str w, isize from)
+{
+    isize k = str_find_str(svg_from(s, from), w);
+    return k < 0 ? -1 : from + k;
+}
+
+// The end of the self-closing tag starting at `at` (the index after its "/>"), -1 when its first '>'
+// doesn't close it.
+static isize svg_self_closed(Str s, isize at)
+{
+    isize gt = svg_find(s, S(">"), at);
+    return gt > at && s.p[gt - 1] == '/' ? gt + 1 : -1;
+}
+
+static bool svg_put(char *out, isize cap, isize *o, Str s)
+{
+    if (s.len >= cap - *o) return false;   // (room for the NUL too)
+    memcpy(out + *o, s.p, (size_t)s.len), *o += s.len;
+    return true;
+}
+
+// An SVG with each <use> written out, for nanosvg, which draws none: Omarchy's icons make 71 of 182
+// from one <path> used twice (a shadow and its colour). `<use href="#id" a…/>` becomes `<g a…>`, the
+// element with that id (less its id), `</g>`: the use's fill and transform on the group, which the
+// path inherits. The text's length in out, NUL-terminated; -1 when it can't: a <use> of another
+// form (x or y, which would need a translate; not self-closing; its id not a self-closing element,
+// or another <use>), out too small, or the document has what nanosvg would draw wrong (a clip path,
+// a mask, a pattern), and the icon theme's icon is drawn instead.
+static isize svg_inline_uses(Str in, char *out, isize cap)
+{
+    static const Str NOT[] = { S("<clipPath"), S("<mask"), S("<pattern") };
+    for (isize i = 0; i < COUNT(NOT); i++)
+        if (str_find_str(in, NOT[i]) >= 0) return -1;
+    isize o = 0, at = 0, u;
+    while ((u = svg_find(in, S("<use"), at)) >= 0) {
+        isize end = svg_self_closed(in, u);
+        if (end < 0) return -1;
+        Str tag = str_cut(in, u + 4, end - 2);   // its attributes
+        isize h = str_find_str(tag, S("href=\"#"));
+        if (h < 0 || str_find_str(tag, S(" x=")) >= 0 || str_find_str(tag, S(" y=")) >= 0) return -1;
+        isize q = str_find(svg_from(tag, h + 7), '"');
+        if (q <= 0) return -1;
+        Str id = str_cut(tag, h + 7, h + 7 + q);
+        isize from = h >= 6 && str_eq(str_cut(tag, h - 6, h), S("xlink:")) ? h - 6 : h, to = h + 7 + q + 1;
+        // the element: ` id="<id>"` in a self-closing tag that isn't a <use>
+        char key[128];
+        int kl = snprintf(key, sizeof key, " id=\"%.*s\"", STR_ARG(id));
+        if (kl <= 0 || kl >= (int)sizeof key) return -1;
+        isize k = svg_find(in, (Str){ key, kl }, 0), ds = k;
+        while (ds > 0 && in.p[ds] != '<') ds--;
+        isize de = k >= 0 ? svg_self_closed(in, k) : -1;
+        if (k < 0 || in.p[ds] != '<' || de < 0 || str_starts_with(svg_from(in, ds), S("<use"))) return -1;
+        if (!svg_put(out, cap, &o, str_cut(in, at, u)) || !svg_put(out, cap, &o, S("<g")) ||
+            !svg_put(out, cap, &o, str_cut(tag, 0, from)) || !svg_put(out, cap, &o, str_cut(tag, to, tag.len)) ||
+            !svg_put(out, cap, &o, S(">")) || !svg_put(out, cap, &o, str_cut(in, ds, k)) ||
+            !svg_put(out, cap, &o, str_cut(in, k + kl, de)) || !svg_put(out, cap, &o, S("</g>")))
+            return -1;
+        at = end;
+    }
+    if (!svg_put(out, cap, &o, svg_from(in, at))) return -1;
+    out[o] = 0;
+    return o;
+}

@@ -184,9 +184,10 @@ static void open_marked(void)
 
 // ---- the panel ----------------------------------------------------------------------------------
 
-// App i's icon: Icon= a name the theme's app folders have (PNG or SVG), a PNG or SVG of that name
-// in a data dir's pixmaps/ (Spotify's, hyprmon's), or a file's own path; NULL for none (the row
-// draws the executable's line glyph: ow_icon_box).
+// App i's icon: Icon= a name Omarchy draws in the theme's colours (2026-12-06, fs/icons.c's
+// omarchy_icon), else one the theme's app folders have (PNG or SVG), a PNG or SVG of that name in a
+// data dir's pixmaps/ (Spotify's, hyprmon's), or a file's own path; NULL for none (the row draws the
+// executable's line glyph: ow_icon_box).
 static AppIcon *ow_icon(isize i)
 {
     AppIcon *s = &ow.icon[i];
@@ -199,9 +200,11 @@ static AppIcon *ow_icon(isize i)
             char *f = arena_cstr(&scratch, icon);
             if ((str_ends_with(icon, S(".png")) || str_ends_with(icon, S(".svg"))) && access(f, R_OK) == 0) file = f;
         } else if (icon.len) {
-            file = icon_find(&scratch, icondb_apps(), icon, ICON_PX, app.icon_scale);
+            char *om = arena_push(&scratch, PATH_MAX, 1);
+            if (omarchy_icon(om, PATH_MAX, icon) && (s->tex = omarchy_icon_texture(om, ICON_PX * app.icon_scale)).id) snprintf(s->file, sizeof s->file, "%s", om);
+            else file = icon_find(&scratch, icondb_apps(), icon, ICON_PX, app.icon_scale);
             const char *dirs[MIME_DIRS_MAX];
-            isize nd = file ? 0 : data_dirs(&scratch, dirs, MIME_DIRS_MAX);
+            isize nd = file || s->tex.id ? 0 : data_dirs(&scratch, dirs, MIME_DIRS_MAX);
             for (isize d = 0; d < nd * 2 && !file; d++) {
                 char *f = arena_sprintf(&scratch, "%s/pixmaps/%.*s.%s", dirs[d / 2], STR_ARG(icon), d % 2 ? "svg" : "png");
                 if (access(f, R_OK) == 0) file = f;

@@ -44,16 +44,10 @@ static Texture2D svg_texture(NSVGimage *svg, float sc, int w, int h)
     return t;
 }
 
-// An app's SVG icon (F7.3) as a texture `want` px on its longer side (512 at most); id 0 when it
-// won't parse, or is over 1 MiB: nanosvg takes seconds on the main thread for a 10 MB one, and real
-// icons are a few KiB (F7.3.1 review).
-static Texture2D svg_file_texture(const char *file, int want)
+// A parsed SVG as a texture `want` px on its longer side, freed here; id 0 when there is none or it
+// has no size.
+static Texture2D svg_fit_texture(NSVGimage *svg, int want)
 {
-    enum { SVG_BYTES_MAX = 1 << 20 };
-    struct stat st;
-    if (stat(file, &st) != 0 || st.st_size > SVG_BYTES_MAX) return (Texture2D){ 0 };
-    if (want > 512) want = 512;
-    NSVGimage *svg = nsvgParseFromFile(file, "px", 96.0f);
     if (!svg) return (Texture2D){ 0 };
     float big = svg->width > svg->height ? svg->width : svg->height;
     Texture2D t = { 0 };
@@ -63,6 +57,36 @@ static Texture2D svg_file_texture(const char *file, int want)
         t = svg_texture(svg, sc, w < 1 ? 1 : w, h < 1 ? 1 : h);
     }
     nsvgDelete(svg);
+    return t;
+}
+
+// An app's SVG icon (F7.3) as a texture `want` px on its longer side (512 at most); id 0 when it
+// won't parse, or is over 1 MiB: nanosvg takes seconds on the main thread for a 10 MB one, and real
+// icons are a few KiB (F7.3.1 review).
+static Texture2D svg_file_texture(const char *file, int want)
+{
+    enum { SVG_BYTES_MAX = 1 << 20 };
+    struct stat st;
+    if (stat(file, &st) != 0 || st.st_size > SVG_BYTES_MAX) return (Texture2D){ 0 };
+    if (want > 512) want = 512;
+    return svg_fit_texture(nsvgParseFromFile(file, "px", 96.0f), want);
+}
+
+// Omarchy's icon for an app (fs/icons.c's omarchy_icon, 2026-12-06) as a texture `want` px on its
+// longer side, its <use>s written out for nanosvg (svg_inline_uses); id 0 when it can't, and the
+// icon theme's is drawn instead. Its files are a few KiB (10 at most in 182): 64 KiB at most read.
+static Texture2D omarchy_icon_texture(const char *file, int want)
+{
+    enum { OMARCHY_SVG_MAX = KiB(64) };
+    if (want > 512) want = 512;
+    ArenaMark mark = arena_mark(&scratch);
+    struct stat st;
+    Str in = file_read_at(&scratch, AT_FDCWD, file, OMARCHY_SVG_MAX, &st, 0);
+    isize cap = 4 * in.len + 1024;   // (each use copies its path once more)
+    char *out = in.len ? arena_try_push(&scratch, cap, 1) : NULL;
+    Texture2D t = { 0 };
+    if (out && svg_inline_uses(in, out, cap) >= 0) t = svg_fit_texture(nsvgParse(out, "px", 96.0f), want);   // (it parses in place: out is ours)
+    arena_restore(&scratch, mark);
     return t;
 }
 

@@ -22,7 +22,9 @@ shared state. Every test runs against fakes and scratch folders. Keep it that wa
   run anywhere (`glyph-sheet <dir>` writes its PNGs into the folder named).
 - **The theme:** ofx reads `$XDG_STATE_HOME/omarchy/current/theme`. `run-script.sh` points it at a
   scratch copy (`<scratch>/state`), so a theme test edits the copy. Never run `omarchy-theme-set`
-  (or anything else that changes the real theme) to test a switch.
+  (or anything else that changes the real theme) to test a switch. Open With reads Omarchy's own
+  app icons from `current/icons/` beside it (run-script copies none: f73 makes its own there), and
+  `current/icons.revision`, which Omarchy writes once it has drawn them, finds them again.
 - **The sidebar** reads the GTK bookmarks (shared with Nemo and every GTK file chooser) and the XDG
   user dirs under `$XDG_CONFIG_HOME`; `run-script.sh` points that at `<scratch>/config`. ofx writes
   the bookmarks (F7.5), never the user dirs.

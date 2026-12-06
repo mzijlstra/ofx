@@ -575,6 +575,62 @@ static void test_icons(void)
 #undef FIND
 }
 
+// Omarchy's own app icons (2026-12-06): the file by its Icon= name, and each <use> written out
+// for nanosvg (svg_inline_uses).
+static void test_omarchy_icons(void)
+{
+    arena_reset(&ta);
+    char out[512], path[PATH_MAX];
+#define INLINE(in, want)                                                    \
+    do {                                                                    \
+        isize n_ = svg_inline_uses(S(in), out, sizeof out);                 \
+        CHECK(n_ == (isize)strlen(want));                                   \
+        CHECK_STR((n_ >= 0 ? str_cut(str_from_c(out), 0, n_) : S("(none)")), want); \
+    } while (0)
+    // Omarchy's form: one path, used twice (its shadow, its colour); the id left out of the copies
+    INLINE("<svg><defs><path id=\"logo\" d=\"M0 0h1\"/></defs><use href=\"#logo\" fill=\"#090909\" transform=\"translate(0 1)\"/>"
+           "<use href=\"#logo\" fill=\"url(#main)\"/></svg>",
+           "<svg><defs><path id=\"logo\" d=\"M0 0h1\"/></defs><g  fill=\"#090909\" transform=\"translate(0 1)\"><path d=\"M0 0h1\"/></g>"
+           "<g  fill=\"url(#main)\"><path d=\"M0 0h1\"/></g></svg>");
+    // xlink:href, the attribute after the others, a space before />; none at all: unchanged
+    INLINE("<svg><circle id=\"c\" r=\"2\" /><use fill=\"red\" xlink:href=\"#c\" /></svg>",
+           "<svg><circle id=\"c\" r=\"2\" /><g fill=\"red\"  ><circle r=\"2\" /></g></svg>");
+    INLINE("<svg><path d=\"M0 0\"/></svg>", "<svg><path d=\"M0 0\"/></svg>");
+    // What nanosvg would draw wrong, or a <use> of another form: none (the icon theme's instead)
+    CHECK(svg_inline_uses(S("<svg><clipPath id=\"k\"/><path d=\"M0 0\"/></svg>"), out, sizeof out) == -1);
+    CHECK(svg_inline_uses(S("<svg><mask id=\"k\"/></svg>"), out, sizeof out) == -1);
+    CHECK(svg_inline_uses(S("<svg><pattern id=\"k\"/></svg>"), out, sizeof out) == -1);
+    CHECK(svg_inline_uses(S("<svg><path id=\"a\"/><use href=\"#a\" x=\"3\"/></svg>"), out, sizeof out) == -1);
+    CHECK(svg_inline_uses(S("<svg><path id=\"a\"/><use href=\"#a\" y=\"3\"/></svg>"), out, sizeof out) == -1);
+    CHECK(svg_inline_uses(S("<svg><path id=\"a\"/><use href=\"#a\"></use></svg>"), out, sizeof out) == -1);
+    CHECK(svg_inline_uses(S("<svg><path id=\"a\"/><use fill=\"red\"/></svg>"), out, sizeof out) == -1);
+    CHECK(svg_inline_uses(S("<svg><path id=\"a\"/><use href=\"#b\"/></svg>"), out, sizeof out) == -1);
+    CHECK(svg_inline_uses(S("<svg><g id=\"a\"><path/></g><use href=\"#a\"/></svg>"), out, sizeof out) == -1);
+    CHECK(svg_inline_uses(S("<svg><use id=\"a\" href=\"#b\"/><path id=\"b\"/><use href=\"#a\"/></svg>"), out, sizeof out) == -1);
+    CHECK(svg_inline_uses(S("<svg><path id=\"a\"/><use href=\"#a"), out, sizeof out) == -1);
+    CHECK(svg_inline_uses(S("<svg><path id=\"\"/><use href=\"#\"/></svg>"), out, sizeof out) == -1);   // (no id)
+    // out's room, its NUL included
+    Str doc = S("<svg><path d=\"M0 0\"/></svg>");
+    CHECK(svg_inline_uses(doc, out, doc.len) == -1);
+    CHECK(svg_inline_uses(doc, out, doc.len + 1) == doc.len && out[doc.len] == 0);
+    Str used = S("<svg><path id=\"a\"/><use href=\"#a\"/></svg>");
+    CHECK(svg_inline_uses(used, out, 40) == -1);   // (its 40: <svg><path id="a"/><g ><path/></g></svg>)
+    CHECK(svg_inline_uses(used, out, 41) == 40 && strcmp(out, "<svg><path id=\"a\"/><g ><path/></g></svg>") == 0);
+#undef INLINE
+    // The file: $XDG_STATE_HOME/omarchy/current/icons/<name>.svg, a plain name only
+    put(at("ostate/omarchy/current/icons/firefox.svg"), "<svg/>");
+    put(at("ostate/omarchy/current/secret.svg"), "<svg/>");
+    env_set("XDG_STATE_HOME", at("ostate"));
+    CHECK(omarchy_icon(path, sizeof path, S("firefox")) && strcmp(path, at("ostate/omarchy/current/icons/firefox.svg")) == 0);
+    CHECK(!omarchy_icon(path, sizeof path, S("chromium")));
+    CHECK(!omarchy_icon(path, sizeof path, S("../secret")));
+    CHECK(!omarchy_icon(path, sizeof path, S("sub/firefox")));
+    CHECK(!omarchy_icon(path, sizeof path, S("")));
+    // (no room for the path: cut to the folder's own, which is there)
+    CHECK(!omarchy_icon(path, strlen(at("ostate/omarchy/current/icons")) + 1, S("firefox")));
+    env_set("XDG_STATE_HOME", NULL);
+}
+
 // ---- theme ----------------------------------------------------------------------------------
 
 static bool rgb_is(Rgb c, u8 r, u8 g, u8 b)
@@ -1742,6 +1798,7 @@ int main(void)
     if (fast) GUARDED(test_list);
     if (fast) GUARDED(test_mime);
     if (fast) GUARDED(test_icons);
+    if (fast) GUARDED(test_omarchy_icons);
     if (fast) GUARDED(test_glyphs);
     if (fast) GUARDED(test_theme);
     if (fast) GUARDED(test_theme_fit);
