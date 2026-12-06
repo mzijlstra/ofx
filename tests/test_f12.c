@@ -1247,6 +1247,9 @@ static void test_box_why(void)
     CHECK(box_run(&j) == BOX_NOT_RUN && strstr(why.msg, "bubblewrap"));
     env_restore();
     CHECK(box_run(&j) == BOX_ENDED);
+    // A program not found: said, never run (the file found is the one the guard judges).
+    argv[0] = at("f12/bin/missing"), why.msg[0] = 0;
+    CHECK(box_run(&j) == BOX_NOT_RUN && strstr(why.msg, "not installed"));
 }
 
 // What git said (F12 step 5c): its last error or fatal line, without the word; else its last line.

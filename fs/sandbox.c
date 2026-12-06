@@ -120,12 +120,14 @@ static BoxRun box_run(const BoxJob *j)
     const char *const *argv = j->argv;
     int nargs = 0;
     while (argv[nargs]) nargs++;
-    if (nargs >= BOX_ARGS_MAX) err_set(&err, "%s: too many arguments", argv[0]);   // (refused, not cut)
-    if (nargs >= BOX_ARGS_MAX || !ops_program_allowed(argv[0], &err)) {
+    // The guard judges the file found, the one run, not a second search (as spawn_fds; the step 6
+    // code-health review, 2026-12-06).
+    bool ok = nargs < BOX_ARGS_MAX ? true : (err_set(&err, "%s: too many arguments", argv[0]), false);   // (refused, not cut)
+    if (ok && !prog_resolve(argv[0], prog, sizeof prog)) ok = false, err_set(&err, "%s is not installed", argv[0]);
+    if (!ok || !ops_program_allowed(prog, &err)) {
         if (j->why) *j->why = err;
         return BOX_NOT_RUN;
     }
-    if (!prog_resolve(argv[0], prog, sizeof prog)) return BOX_NOT_RUN;
     // The environment, bubblewrap's and so the program's: these of ofx's, and GIO_USE_VFS=local (a
     // thumbnailer's %u URI read without gvfs).
     static const char *const keep[] = { "PATH", "LANG", "LC_ALL", "HOME", "GIO_USE_VFS" };
