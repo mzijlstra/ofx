@@ -1,6 +1,7 @@
-// glyph-sheet --check: every line glyph (fs/glyphs.c) parses, has a stroke, and stays inside 2..22
-//   of its 24-unit grid, so a stroke up to 4 units wide (1.6 px on a glyph down to 10 px) is drawn
-//   whole. make test runs it.
+// glyph-sheet --check: every line glyph (fs/glyphs.c) parses into one stroked shape, and drawn at
+//   each size ofx uses up to 48 px (16 the path buttons' smallest) leaves no ink outside its square:
+//   its caps and mitred corners drawn whole, not cut off (2026-12-06's review: nanosvg's bounds are
+//   the path's, without the stroke). make test runs it.
 // glyph-sheet DIR [RRGGBB]: each glyph drawn as ofx draws it (nanosvg, the stroke glyph_stroke
 //   gives, not snapped) at 16, 20, 24 and 48 px, in the colour given (white without one), into
 //   DIR/<name>-<px>.png; and DIR/glyphs.txt, one line per glyph: its name, and "own" for ofx's own.
@@ -50,18 +51,26 @@ static int check(Arena *a, NSVGrasterizer *r)
         }
         for (int h = 0; h < g; h++)
             if (str_eq(glyph_name((LineGlyph)h), name)) fprintf(stderr, "glyph %.*s: its name twice\n", STR_ARG(name)), bad++;
-        const float *b = im->shapes->bounds;
-        if (b[0] < 2 || b[1] < 2 || b[2] > 22 || b[3] > 22 || im->shapes->next || im->shapes->strokeWidth <= 0) {
-            fprintf(stderr, "glyph %.*s: bounds %g,%g to %g,%g (2..22 wanted), stroke %g\n", STR_ARG(name), (double)b[0], (double)b[1], (double)b[2],
-                    (double)b[3], (double)im->shapes->strokeWidth);
-            bad++;
+        if (im->shapes->next || im->shapes->strokeWidth <= 0)
+            fprintf(stderr, "glyph %.*s: not one stroked shape\n", STR_ARG(name)), bad++;
+        static const int SIZES[] = { 16, 20, 24, 48 };
+        for (int k = 0; k < COUNT(SIZES); k++) {
+            int px = SIZES[k], m = 8, w = px + 2 * m;   // the square, and a margin round it
+            NSVGimage *at = glyph_parse((LineGlyph)g, px);
+            ArenaMark mark = arena_mark(a);
+            u8 *buf = arena_push(a, (isize)w * w * 4, 1);
+            nsvgRasterize(r, at, (float)m, (float)m, (float)px / 24.0f, buf, w, w, w * 4);
+            int ink = 0, out = 0;
+            for (int y = 0; y < w; y++)
+                for (int x = 0; x < w; x++) {
+                    if (!buf[((isize)y * w + x) * 4 + 3]) continue;
+                    if (x < m || y < m || x >= m + px || y >= m + px) out++;
+                    else ink++;
+                }
+            if (out || ink < px) fprintf(stderr, "glyph %.*s at %d px: %d pixels inked, %d outside its square\n", STR_ARG(name), px, ink, out), bad++;
+            arena_restore(a, mark);
+            nsvgDelete(at);
         }
-        ArenaMark mark = arena_mark(a);
-        Img px = glyph_draw(a, r, im, 24, 0xffffff);
-        int ink = 0;
-        for (isize i = 0; i < 24 * 24; i++) ink += px.px[i * 4 + 3] > 0;
-        if (ink < 20) fprintf(stderr, "glyph %.*s: %d pixels inked at 24 px\n", STR_ARG(name), ink), bad++;
-        arena_restore(a, mark);
         nsvgDelete(im);
     }
     printf("%d glyphs, %d bad\n", GLYPH_COUNT, bad);

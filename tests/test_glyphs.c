@@ -54,7 +54,15 @@ static void test_glyphs(void)
         "application/x-s application/json\n"
         "application/x-plain+json application/x-mom\n"
         "application/x-plain+xml text/plain\n"
-        "application/x-plain+yaml text/plain\n");
+        "application/x-plain+yaml text/plain\n"
+        "application/x-docm application/msword\n"
+        "application/x-sheetbin application/x-sheetish\n"
+        "application/x-sheetish application/vnd.ms-excel\n"
+        "application/x-scriptdb application/x-dbscript\n"
+        "application/x-dbscript application/x-executable\n"
+        "application/x-executable application/x-sqlite3\n"
+        "application/x-zipdb application/zip\n"
+        "application/zip application/x-sqlite3\n");
     env_set("XDG_DATA_HOME", at("gdata"));
     env_set("XDG_DATA_DIRS", at("gnone"));
     MimeDb db;
@@ -118,6 +126,10 @@ static void test_glyphs(void)
         { "application/x-binary+json", "x", GLYPH_FILE },
         { "application/x-script", "x", GLYPH_FILE },       // a program's kind: no executable by it
         { "application/x-drawing", "x", GLYPH_FILE },      // a zip's kind: no archive by it
+        { "application/x-docm", "x", GLYPH_DOCUMENTS },    // a kind of a table entry: its glyph
+        { "application/x-sheetbin", "x", GLYPH_SPREADSHEET }, // two steps up
+        { "application/x-scriptdb", "x", GLYPH_FILE },     // a program up the way ends the walk
+        { "application/x-zipdb", "x", GLYPH_FILE },        // so does a zip
         { "application/x-loop", "x", GLYPH_FILE },
         { "application/x-deep", "x", GLYPH_FILE },         // JSON its 5th step up: past the walk
         { "application/x-p", "x", GLYPH_CODE },            // its 4th

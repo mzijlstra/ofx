@@ -306,10 +306,12 @@ static int glyph_table(Str type)
 // structured data (text/x-*, +json, +xml, +yaml) code, the rest a document; anything else the
 // blank page. A broken link (inode/symlink) gets a page crossed out, as the icon themes tell it
 // apart (Adwaita's inode-symlink); a device (inode/x-other) the blank page.
-// One step past Folio: a type that is a kind of a code type up the subclasses is code (Tiled's *.tsx
-// is XML, as Michael found on 2026-10-27, a notebook's *.ipynb JSON; Folio calls them text and
-// other). Only code is taken so: up the subclasses a script is also a program (text/x-python's first
-// parent is application/x-executable), and an ODF drawing a zip.
+// One step past Folio: a type the rules leave undecided takes the table's glyph for the first type
+// up its subclasses that the table names (Tiled's *.tsx is XML, as Michael found on 2026-10-27, a
+// notebook's *.ipynb JSON: code; a .docm is a .docx, a squashfs a disk image; 2026-12-06's review
+// counted 13 types so besides code). Except an archive or a program there, which ends the walk with
+// no glyph: up the subclasses an ODF drawing or a Krita file is a zip, a script a program
+// (text/x-python's first parent is application/x-executable).
 static LineGlyph glyph_of_mime(const MimeDb *db, Str type, Str name)
 {
     if (str_eq(type, S("inode/directory"))) return GLYPH_FOLDER;
@@ -337,7 +339,9 @@ static LineGlyph glyph_of_mime(const MimeDb *db, Str type, Str name)
         int i;
         if (!strmap_get(&db->parent, t, &i)) break;
         t = db->icon_of[i];
-        if (glyph_table(t) == GLYPH_CODE) return GLYPH_CODE;
+        int g = glyph_table(t);
+        if (g == GLYPH_ARCHIVE || g == GLYPH_EXECUTABLE) break;
+        if (g >= 0) return (LineGlyph)g;
     }
     return plain ? GLYPH_DOCUMENTS : GLYPH_FILE;
 }

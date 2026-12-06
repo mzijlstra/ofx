@@ -839,18 +839,21 @@ step's page before it is kept.
 **Step 1 done (2026-12-06):** `fs/glyphs.c` (24 glyphs, the type `LineGlyph`: `Glyph` is
 gui/font.c's letter), `glyph_of_mime`; `glyph_of_place` and `user_dir_glyph` in fs/places.c (a
 place is defined there, after glyphs.c); `build/glyph-sheet --check` in `make test` (each path
-parses, one shape, inside 2..22 of the grid so a stroke up to 4 units, 1.6 px on a 10 px glyph, is
-drawn whole; inked at 24 px); `ofx-probe` prints each entry's glyph. What the real MIME database
-settled, against 109 sample names and all 1,125 of its types:
-- **One step past Folio:** a type that is a kind of a code type up the subclasses is code. Tiled's
-  `*.tsx` (XML, 2026-10-27) and a notebook's `*.ipynb` (JSON) were a page and the blank page; 40 of
-  the 1,125 types change so, all XML or JSON kinds (glTF, GeoJSON, Glade, appstream). Only code is
-  inherited: up the subclasses a Python script is also a program, an ODF drawing a zip.
+parses into one stroked shape, and drawn at 16, 20, 24 and 48 px leaves no ink outside its square:
+nanosvg's bounds leave out the stroke, so the review's round drew them; at 10 px font's apex
+spills); `ofx-probe` prints each entry's glyph. What the real MIME database settled, against 109
+sample names and all 1,125 of its types (Michael agreed the changes from Folio the same day):
+- **One step past Folio:** a type the rules leave undecided takes the table's glyph of the first
+  type up its subclasses the table names, unless that one is an archive or a program (an ODF
+  drawing or Krita file is a zip, a script a program: the walk ends with no glyph). Code so: Tiled's
+  `*.tsx` (XML, 2026-10-27), `*.ipynb` (JSON), about 30 XML and JSON kinds Folio calls text. Others
+  (the review counted 13): .docm and Word templates documents, .xlsb spreadsheet, Kexi database,
+  source RPM package, squashfs and systemd sysext images disc.
 - **A broken link:** a glyph of ofx's own, `broken`, the page crossed out: today's icon tells one
   apart (Adwaita's `inode-symlink`), Folio has none.
-- **Not fixed here:** `*.otf` is a tie in shared-mime-info's globs (ODF formula template and
-  `font/otf`, both weight 50); ofx takes the first, as for the icon today, so a font file shows the
-  blank page. xdgmime settles it by the file's content, which ofx doesn't read.
+- **Not fixed (Michael: fine):** `*.otf` is a tie in shared-mime-info's globs (ODF formula
+  template and `font/otf`, both weight 50); ofx takes the first, as for the icon today, so a font
+  file shows the blank page.
 - Desktop, Templates and Public: a plain folder; Home's house only on home itself.
 
 **Later list (line icons):** round caps and corners on themes that round their windows; previews in
