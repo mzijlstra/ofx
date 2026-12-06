@@ -882,6 +882,20 @@ a page of both (https://claude.ai/artifact/RMJ34KQkVNqSaaThmv4rBW), so `glyph_st
 64 px cap. Previews still take the glyph's place. A glyph past 512 device px (256 px at scale 3) is
 drawn at 512 and stretched (the step 2 review). Help → About credits Folio, as planned.
 
+**Step 4 done (2026-12-06):** the files' icon index is gone: the files' half of gui/icondb.c (its
+12 MiB × 2 arenas), `icon_load` and the non-app contexts in fs/icons.c (now the apps' lookup only,
+SVG always), `icon_for`, `mime_icon_names` with mime.c's icons and generic-icons maps (the
+subclasses map stays, for the glyphs' walk: `parent_of`), the places' `place_icon_names` and
+`user_dir_icon`, the top bar's dead `named_icon`. Open With's fallback for an app with no icon is
+the executable glyph (`owicon=glyph:executable`), not the theme's application-x-executable.
+Measured in the test weston, the default theme, the ASan build, 3 runs each: a window's index read
+and `settle`d after 0.49 s, not 1.01 s; peak RSS 274 MB, not 284; the longest turn 17-18 ms
+either way. README (the icons line, the screenshots retaken), AGENTS.md (`OFX_TEST_SCALE`, the
+file map) updated.
+- **f12h flakes under the full suite's load** (twice since step 2: `brunder=1`, the branch menu
+  not under its button at the first look; 3 of 3 and 4 of 4 alone). To look into; reopen here if
+  it fails alone.
+
 **Later list (line icons):** round caps and corners on themes that round their windows; previews in
 the list's rows, as Folio shows them.
 

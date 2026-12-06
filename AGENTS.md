@@ -233,7 +233,8 @@ copy, scripts included, so editing `tests/gui` during a run is safe.
   isn't there; `--shell=kiosk` fills the 944x544 logical output, and the window opens at
   `OFX_TEST_SIZE=936x516` (the kiosk shell rejects a larger first frame; GLFW's own decorations
   take the other 8x28). 516 is 490 plus the menu bar, so under the bar every script has the room it
-  was written for.
+  was written for. The output is scale 2 unless `OFX_TEST_SCALE` says otherwise (1 for shots as
+  Michael's monitor shows them).
 - **The test sway** (`tools/gui/sway.sh`), for what weston lacks: ext-data-control (the `clip`
   group), virtual keyboards (`keys`) and pointers (`dnd`). `OFX_COMPOSITOR=sway` makes
   run-script.sh use it. Headless (`WLR_BACKENDS=headless`, `WLR_LIBINPUT_NO_DEVICES=1`), `-c` a
@@ -278,7 +279,7 @@ copy, scripts included, so editing `tests/gui` during a run is safe.
   script's own commands or shots) is printed at the end; past 400 ms the script fails, naming the
   line; past 100 it warns. A stall we chose is named in the script, `doherty <ms> <reason>`
   (watchgap, net, f16f). Work that would take longer goes off the main thread, as the icon theme's
-  indexes do (gui/icondb.c).
+  apps' index does (gui/icondb.c).
 - run-script leaves the folders under your home off the window's PATH (`~/.local/bin` holds the
   installed `ofx-list` and `ofx-clean`), so a test of "not installed" sees none.
 
@@ -293,7 +294,8 @@ ui/ that nothing calls makes the test build warn.
   `fs/guard.c` the test guard (`ops_allowed`, `ops_program_allowed`) and the PATH lookups it checks,
   next, so every file after it has them; `fs/theme.c` the theme, and its colours fitted to read on
   their backgrounds (`theme_fit` for the window's frame, `theme_fit_list` for the files area);
-  `fs/search.c` the search's address and walk; `fs/editors.c` Open at Line's recipes; `fs/conf.c`
+  `fs/glyphs.c` the line glyphs (Folio's) and which file or place gets which, `fs/icons.c` the
+  icon theme's lookup, for Open With's apps only; `fs/search.c` the search's address and walk; `fs/editors.c` Open at Line's recipes; `fs/conf.c`
   ofx.conf; `fs/places.c` the sidebar's places; `fs/clean.c` ofx-clean's rules; `fs/sandbox.c`
   bubblewrap's runs; `fs/thumbers.c` the system's thumbnailers; `fs/git.c` git status;
   `fs/farlist.c` what `ofx-list` says about a far folder (F16), `fs/fardo.c` the actions it does

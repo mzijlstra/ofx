@@ -1,7 +1,7 @@
 # ofx
 
 A keyboard-first file explorer for Omarchy: one folder at a time as a list, in the current
-theme's colours and icons. C with arenas, Clay for layout, raylib on native Wayland. It idles at
+theme's colours, its files and places drawn as line icons in the style of Omarchy's own apps. C with arenas, Clay for layout, raylib on native Wayland. It idles at
 about 0% CPU: it draws only when something changes.
 
 ![ofx in Omarchy's Tokyo Night theme: the sidebar with places and a drive's usage bar, a git
@@ -122,7 +122,7 @@ current one; a middle click on a tab, or its ×, closes it.
 Mouse: a click puts the cursor on a row, Ctrl+click and Shift+click select, a double click opens,
 the wheel scrolls a row per notch, a click on a column header sorts by it (again: reversed), a
 click on a place goes there, and the back and forward buttons walk the history. The list refreshes by itself when the folder changes, and the
-colours and icons follow a theme switch.
+colours follow a theme switch.
 
 Far drives: network shares, other FUSE mounts, and removable drives (a USB stick, an SD card or a
 USB disk, told by how the kernel attached it; an encrypted one is followed down to the disk under
@@ -557,8 +557,10 @@ search-skip = node_modules
   anything missing. A colour that doesn't read on its background is made lighter or darker, its hue
   kept: to 3:1 (dimmed text 2:1) in the bars and the sidebar, and only past 1.5:1 in the files
   area, which keeps the theme's colours as they are (`fs/theme.c`).
-- Icons: the theme in `icons.theme` next to it (Yaru-magenta here), its parents, then hicolor; PNG
-  only, at the window's scale.
+- Icons: files, folders and places are line glyphs ofx draws itself (`fs/glyphs.c`, Folio's), in
+  the theme's colours, at the window's scale: no icon theme. Open With's app icons come from the
+  icon theme in `icons.theme` next to it, its parents, then hicolor (PNG or SVG), or the app's own
+  file.
 - MIME types: shared-mime-info's `globs2` by file name.
 - Programs: through `uwsm-app` when it is there, as Omarchy launches apps.
 - The trash: `~/.local/share/Trash` (`$XDG_DATA_HOME`) for the home drive, a drive's own
@@ -583,6 +585,6 @@ Clause), which showed the way: raylib and Clay in C, Wayland-native.
 `make test` runs the unit tests. `tools/mutation/run.py` mutates `fs/` and `ui/` one site at a
 time against them, `tools/mutation/gui.py` the window against the GUI scripts. GUI scripts run in
 a private headless weston, never on the desktop: see `AGENTS.md` and `tests/gui/run.sh`.
-`build/ofx-probe DIR` prints a folder as ofx sees it (types, line glyphs and icon files), without a window.
+`build/ofx-probe DIR` prints a folder as ofx sees it (types and line glyphs), without a window.
 `build/ofx-clean` is the cache's cleanup: it deletes in `~/.cache/thumbnails`, so try it with
 `--dry-run`, or with `XDG_CACHE_HOME` on a copy.
