@@ -6,7 +6,7 @@
 # printed whole, in order, once all are done; clip, keys and dnd share one (each starts a sway,
 # which takes the first free wayland-N).
 # The groups (one or more scripts on one tree): browse big gone watchgap f2 f3 f4 f5 f52 f53 f54
-# f6 (f6, f6b) usb f62 (f62, f62b) f63 (f63, f63b, f63c, f63d) f64 (f64, f64b, f64c, f64d, f64e) f7 (f7, f7b) f72 (f72, f72m) f73 (f73, f73b, f73c, f73d) f74 f75 (f75, f75b, f75c) f15 (f15, f15b) f16 (f16, f16b, f16c, f16d, f16e, f16f, f16g, f16h, f16m, f16q, f16r, f16s, f16t, f16u, f16v, f16w, f16x, f16y, f16z) net (net, netq, netc, netu, nets, netf, netn: the last only with the NFS test server) f8 (f8, f8b, f8c, f8d, f8e) f9 (f9, f9b) f10 (f10, f10b, f10c, f10d) f11 (f11, f11b, f11c, f11d, f11e, f11f, f11g, f11h, f11i, f11j, f11k, f11l, f11m, f11n, f11o, f11p, f11q, f11r, f11s, f11t) f12 (f12, f12b) f12g f12h f12i f13 (f13, f13b, f13c, f13d, f13e, f13f, f13g, f13h) clip (clip, copypath) keys dnd (dnd, dndb, dndc, dndd, dnde, dndf, dndg, dndh, dndi, dndj, dndk, dndl, dndm, dndn) (the three in sway) hang guard3 guard harness (harness, harnessb, harnessc, harnessd, harnesse, harnessf, harnessg). Named ones only, or all of them; a group
+# f6 (f6, f6b) usb f62 (f62, f62b) f63 (f63, f63b, f63c, f63d) f64 (f64, f64b, f64c, f64d, f64e) f7 (f7, f7b) f72 (f72, f72m) f73 (f73, f73b, f73c, f73d) f74 f75 (f75, f75b, f75c) f15 (f15, f15b) f16 (f16, f16b, f16c, f16d, f16e, f16f, f16g, f16h, f16m, f16q, f16r, f16s, f16t, f16u, f16v, f16w, f16x, f16y, f16z) net (net, netq, netc, netu, nets, netf, netn: the last only with the NFS test server) f8 (f8, f8b, f8c, f8d, f8e) f9 (f9, f9b) f10 (f10, f10b, f10c, f10d) f11 (f11, f11b, f11c, f11d, f11e, f11f, f11g, f11h, f11i, f11j, f11k, f11l, f11m, f11n, f11o, f11p, f11q, f11r, f11s, f11t) f12 (f12, f12b) f12g f12h f12i f13 (f13, f13b, f13c, f13d, f13e, f13f, f13g, f13h) clip (clip, copypath) keys dnd (dnd, dndb, dndc, dndd, dnde, dndf, dndg, dndh, dndi, dndj, dndk, dndl, dndm, dndn) (the three in sway) quitw (quitw, quitwb) hang guard3 guard harness (harness, harnessb, harnessc, harnessd, harnesse, harnessf, harnessg). Named ones only, or all of them; a group
 # that fails says "== <script>: FAILED" or "<group>: FAILED" (tools/mutation/gui.py reads it).
 set -u
 par=1
@@ -984,6 +984,26 @@ git_fake "$T"
   mkdir inner && cd inner && git init -q -b main . && git commit -q --allow-empty -m i &&
   for b in other b1 b2 b3 b4 b5 b6 b7 b8 b9 b10; do git branch "$b"; done ) || failed f12i
 rs f12i -- "$T/tree/O/inner"
+fi
+if want quitw; then
+# plan.md "After the line icons" step 2: a quit while a one-job worker's program hangs ends that
+# program too (fs/worker.c's stop, then the join), not only the window: gio info for Open With's
+# type (quitw), avahi-browse for Browse Network (quitwb). Each stand-in writes its pid and sleeps
+# 19.<pid> s, its own; once the run ends, none may be left.
+quit_left() {   # $1: a pid file; each pid still there is reported, then ended
+    left=0; sleep 0.5
+    for p in $(cat "$1" 2>/dev/null); do if kill -0 "$p" 2>/dev/null; then left=1; kill "$p"; fi; done
+    [ -s "$1" ] || left=2
+    return $left
+}
+fresh quitw; mkdir -p "$T/tree"; echo a > "$T/tree/a.txt"
+printf '#!/bin/sh\necho $$ >> "%s/hang.pids"\nexec /usr/bin/sleep 19.$$\n' "$T" > "$T/giohang"; chmod +x "$T/giohang"
+rs quitw OFX_TEST_GIO_INFO="$T/giohang" -- "$T/tree"
+quit_left "$T/hang.pids" || { echo "quitw: gio info still there after the quit, or never ran ($left)"; failed quitw; }
+fresh quitwb; mkdir -p "$T/tree"
+printf '#!/bin/sh\necho $$ >> "%s/hang.pids"\nexec /usr/bin/sleep 19.$$\n' "$T" > "$T/avahihang"; chmod +x "$T/avahihang"
+rs quitwb OFX_TEST_AVAHI="$T/avahihang" -- "$T/tree"
+quit_left "$T/hang.pids" || { echo "quitwb: avahi-browse still there after the quit, or never ran ($left)"; failed quitwb; }
 fi
 if want hang; then
 fresh hang; mkdir -p "$T/tree/stuck"

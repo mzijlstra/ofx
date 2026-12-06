@@ -467,21 +467,21 @@ static void test_gio_type(void)
     const char *dirs[] = { "ok", "none", "slow", "long" };
     for (int i = 0; i < COUNT(dirs); i++) chmod(at("f72gio/%s/gio", dirs[i]), 0755);
     env_set("PATH", at("f72gio/ok"));
-    CHECK(spawn_gio_type("/a b", out, sizeof out, 2000) && strcmp(out, "application/x-zerosize") == 0);
+    CHECK(spawn_gio_type("/a b", out, sizeof out, 2000, NULL) && strcmp(out, "application/x-zerosize") == 0);
     char args[256];
     CHECK(wait_file(at("f72gio/ok/args"), args, sizeof args) && strcmp(args, "info -a standard::content-type -- /a b") == 0);
     env_restore();
     env_set("PATH", at("f72gio/none"));
-    CHECK(!spawn_gio_type("/a", out, sizeof out, 2000) && out[0] == 0);
+    CHECK(!spawn_gio_type("/a", out, sizeof out, 2000, NULL) && out[0] == 0);
     env_restore();
     env_set("PATH", at("f72gio/slow"));
     i64 t0 = now_ms();
-    CHECK(!spawn_gio_type("/a", out, sizeof out, 200) && out[0] == 0 && now_ms() - t0 < 2000);
+    CHECK(!spawn_gio_type("/a", out, sizeof out, 200, NULL) && out[0] == 0 && now_ms() - t0 < 2000);
     env_restore();
     env_set("PATH", at("f72gio/long"));
-    CHECK(!spawn_gio_type("/a", out, sizeof out, 2000) && out[0] == 0);
+    CHECK(!spawn_gio_type("/a", out, sizeof out, 2000, NULL) && out[0] == 0);
     env_restore();
     env_set("PATH", at("f72gio/empty-dir-not-there"));
-    CHECK(!spawn_gio_type("/a", out, sizeof out, 2000) && out[0] == 0);
+    CHECK(!spawn_gio_type("/a", out, sizeof out, 2000, NULL) && out[0] == 0);
     env_restore();
 }

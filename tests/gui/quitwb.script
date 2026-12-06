@@ -1,0 +1,9 @@
+# plan.md "After the line icons" step 2 (run.sh's quitwb): Browse Network's query (gui/browse.c) runs
+# avahi-browse for two types at once; the stand-in hangs. The quit ends both with the window: run.sh
+# finds no stand-in left.
+settle
+point-side Browse Network
+click-here
+wait-for 3000 network=1
+sh for k in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do [ "$(wc -l < "$OFX_ROOT/hang.pids" 2>/dev/null)" = 2 ] && exit 0; sleep 0.1; done; exit 1
+quit

@@ -615,8 +615,10 @@ static void theme_apply(void)
 static void quit_workers(void)
 {
     jobs_quit(), clip_quit(), count_quit(), walk_quit(), search_quit(), thumbs_quit(), space_quit(), ft_quit(), ftr_quit(), git_quit(), far_quit(), connect_quit();
+    one_stop(&idb.w), one_stop(&gt.w), one_stop(&browse.w);   // (gio and avahi-browse ended with them: plan.md "After the line icons" step 2)
     struct timespec until = deadline_in(QUIT_WAIT_MS), jobs_until = deadline_in(QUIT_JOBS_MS), connect_until = deadline_in(CONNECT_QUIT_MS);
     count_join(&until), walk_join(&until), search_join(&until), thumbs_join(&until), space_join(&until), ft_join(&until), ftr_join(&until), git_join(&until), far_join(&until);
+    one_join(&idb.w, &until), one_join(&gt.w, &until), one_join(&browse.w, &until);
     jobs_join(&jobs_until), clear_join(&until), connect_join(&connect_until);
     clip_close();
     dnd_close();
@@ -888,7 +890,7 @@ static bool poll_workers(void)
     if (drag_out_poll()) dirty = true;   // (F14: our drag out, back over the window or ended)
     if (drag_in_poll()) dirty = true;    // (F14: another program's files over the window, or dropped)
     if (app.ui.view == UI_VIEW_SEARCH && search_take()) search_relist(), dirty = true;
-    if (atomic_exchange(&browse.ready, false) && app.ui.view == UI_VIEW_NETWORK) network_relist(), dirty = true;   // (F16 step 7e: a query answered)
+    if (browse_take() && app.ui.view == UI_VIEW_NETWORK) network_relist(), dirty = true;   // (F16 step 7e: a query answered)
     if (app.search_due && now_ms() >= app.search_due) app.search_due = 0, search_retype(), dirty = true;
     i64 was_due = restore.due, was_rem = rem.due;   // (F11: the tabs, a folder's view, written 2 s after a change)
     if ((restore_tick(now_ms()) != was_due && restore.due) | (remember_tick(now_ms()) != was_rem && rem.due)) timer_at(wake_due());

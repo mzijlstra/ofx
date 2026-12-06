@@ -1766,6 +1766,7 @@ static void test_format(void)
 #include "test_f15.c"
 #include "test_f16.c"
 #include "test_glyphs.c"
+#include "test_worker.c"
 
 // Each test starts with the guard on, at the run's root (step 10's code-health review: main never
 // set it, so a test that didn't set its own, or ran after one that turned it off, wrote unguarded,
@@ -1894,6 +1895,7 @@ int main(void)
     if (fast) GUARDED(test_du_walk);
     if (fast) GUARDED(test_mime_comment);
     if (fast) GUARDED(test_gio_type);
+    if (fast) GUARDED(test_worker);
     if (fast) GUARDED(test_match);
     if (fast) GUARDED(test_find_toggles);
     if (fast) GUARDED(test_apps_rank);

@@ -190,7 +190,10 @@ shared state. Every test runs against fakes and scratch folders. Keep it that wa
 - **Servers on the network** (F16 step 7b; since step 7e only when Browse Network asks): ofx runs
   `avahi-browse`, which asks your LAN. Nothing runs it on its own. run-script puts a logging stand-in
   first on PATH that runs `OFX_TEST_AVAHI` when given, else finds nothing; under the guard
-  (`OFX_GUI_ROOT`) it doesn't run at all without `OFX_TEST_AVAHI`.
+  (`OFX_GUI_ROOT`) it doesn't run at all without `OFX_TEST_AVAHI`. The quit ends it, and Open
+  With's `gio info`, with the window (fs/worker.c's stop): the `quitw` group gives both a stand-in
+  that hangs (`OFX_TEST_AVAHI`, and `OFX_TEST_GIO_INFO`, which the gio fake runs for `gio info`
+  instead of the real one) and checks none is left after the quit.
 - **A window that stops answering** makes the compositor ask whether to terminate it, on your
   screen. The script's `sh` runs under `timeout 5` for that reason; keep everything a script waits
   for short.
@@ -301,7 +304,8 @@ ui/ that nothing calls makes the test build warn.
   `fs/glyphs.c` the line glyphs (Folio's) and which file or place gets which, `fs/icons.c` the
   icon theme's lookup, for Open With's apps only; `fs/search.c` the search's address and walk; `fs/editors.c` Open at Line's recipes; `fs/conf.c`
   ofx.conf; `fs/places.c` the sidebar's places; `fs/clean.c` ofx-clean's rules; `fs/sandbox.c`
-  bubblewrap's runs; `fs/thumbers.c` the system's thumbnailers; `fs/git.c` git status;
+  bubblewrap's runs; `fs/worker.c` a thread for one job at a time (OneWorker: the icon index, gio's
+  type, Browse Network), stopped and joined at the quit; `fs/thumbers.c` the system's thumbnailers; `fs/git.c` git status;
   `fs/farlist.c` what `ofx-list` says about a far folder (F16), `fs/fardo.c` the actions it does
   there (`--do`); `fs/connect.c` Connect to Server's address and what `gio mount` says (gui/connect.c
   runs it); `fs/state.c` the state file (its lock, `state_rewrite`), `fs/folders.c` its

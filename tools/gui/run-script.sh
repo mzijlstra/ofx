@@ -39,6 +39,8 @@
 #   Cancel closes gio's input that late: netq's quit); OFX_TEST_GVFS_MS, when set, too (how often the
 #   gvfs shares are listed: netu's long one leaves only ofx's own kicks); OFX_TEST_AVAHI, when set,
 #   too (avahi-browse's stand-in: F16 step 7b, Browse Network since step 7e);
+# - OFX_TEST_GIO_INFO, when set: what `gio info <file>` runs instead of the real gio (quitw's hang:
+#   plan.md "After the line icons" step 2);
 # - OFX_TEST_HOME, when set, becomes the window's HOME, else <scratch-dir>/home (never his);
 # - OFX_GUI_SHOTS=<scratch-dir>/shots for the script's shots, OFX_GUI_ROOT=<scratch-dir> for its
 #   sh guard and ofx's own (fs/guard.c: no write outside it).
@@ -85,7 +87,7 @@ mount:* | info:*://* | list:*://* | list:-*)
     [ -z "\${OFX_TEST_GIO:-}" ] || exec "\$OFX_TEST_GIO" "\$@"
     exit 0 ;;
 esac
-if [ "\$1" = info ]; then exec $real_gio "\$@"; fi
+if [ "\$1" = info ]; then [ -z "\${OFX_TEST_GIO_INFO:-}" ] || exec "\$OFX_TEST_GIO_INFO" "\$@"; exec $real_gio "\$@"; fi
 echo "gio \$*" >> "$T/spawn.log"
 if [ "\$1" = mime ]; then exec $real_gio "\$@"; fi
 EOS

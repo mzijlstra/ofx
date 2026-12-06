@@ -1,0 +1,9 @@
+# plan.md "After the line icons" step 2 (run.sh's quitw): Open With asks gio for a.txt's type on a
+# thread (gui/gtype.c); the stand-in gio info hangs. The quit ends it with the window: run.sh finds
+# no stand-in left.
+settle
+expect sel=a.txt
+key shift-enter
+wait-for 2000 ow=1
+sh for k in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do [ -s "$OFX_ROOT/hang.pids" ] && exit 0; sleep 0.1; done; exit 1
+quit

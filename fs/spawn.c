@@ -13,6 +13,7 @@
 #include <poll.h>
 #include <signal.h>
 #include <spawn.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/stat.h>
@@ -204,15 +205,23 @@ static bool child_start(char *const *argv, bool in, bool errs, Child *c, Err *er
     return true;
 }
 
+// How often a read that stop can end looks at it (child_read_stop, spawn_capture's): the quit waits
+// this long at most for it (plan.md "After the line icons" step 2).
+enum { SPAWN_STOP_SLICE_MS = 50 };
+
 // Child c's output read into buf from *len (at most cap) until it ends (its output closed, or buf
-// full: true) or now_ms() reaches until (false). Its output stays open: the caller closes it.
-static bool child_read(const Child *c, char *buf, size_t cap, isize *len, i64 until)
+// full: true), now_ms() reaches until, or stop (when given) is set (false). Its output stays open:
+// the caller closes it.
+static bool child_read_stop(const Child *c, char *buf, size_t cap, isize *len, i64 until, const atomic_bool *stop)
 {
     for (;;) {
         if ((size_t)*len >= cap) return true;
+        if (stop && atomic_load(stop)) return false;
         i64 left = until - now_ms();
+        if (stop && left > SPAWN_STOP_SLICE_MS) left = SPAWN_STOP_SLICE_MS;
         struct pollfd p = { .fd = c->out, .events = POLLIN };
         int r = left > 0 ? poll(&p, 1, (int)left) : 0;
+        if (r == 0 && stop && now_ms() < until) continue;   // (a slice: stop looked at again)
         if (r < 0 && errno == EINTR) continue;
         if (r <= 0) return false;
         ssize_t k = read(c->out, buf + *len, cap - (size_t)*len);
@@ -222,13 +231,27 @@ static bool child_read(const Child *c, char *buf, size_t cap, isize *len, i64 un
     }
 }
 
+static bool child_read(const Child *c, char *buf, size_t cap, isize *len, i64 until)
+{
+    return child_read_stop(c, buf, cap, len, until, NULL);
+}
+
 // ---- a program's output; eject, mount, unmount (F6.1) --------------------------------------------
 
 // Runs argv (argv[0] on PATH) and reads what it writes, stdout and stderr together, until it ends
 // or timeout_ms pass (then it and what it started are killed, *timed_out set): into out (cut at
 // cap). Blocking: gui/ runs it off the main thread. The exit status can't be had (SA_NOCLDWAIT
 // reaps the child), so a caller that needs it has the command say so (eject_argv).
+static bool spawn_capture_stop(const char *prog, char *const *argv, char *out, size_t cap, int timeout_ms, const atomic_bool *stop, bool *timed_out, Err *err);
+
 static bool spawn_capture(const char *prog, char *const *argv, char *out, size_t cap, int timeout_ms, bool *timed_out, Err *err)
+{
+    return spawn_capture_stop(prog, argv, out, cap, timeout_ms, NULL, timed_out, err);
+}
+
+// The same, ended early (as at its deadline) once stop, when given, is set: the quit
+// (plan.md "After the line icons" step 2).
+static bool spawn_capture_stop(const char *prog, char *const *argv, char *out, size_t cap, int timeout_ms, const atomic_bool *stop, bool *timed_out, Err *err)
 {
     *timed_out = false;
     // The test guard asks for prog (F11 review, 2026-11-02): what runs in the end (udisksctl under
@@ -245,10 +268,13 @@ static bool spawn_capture(const char *prog, char *const *argv, char *out, size_t
     i64 until = now_ms() + timeout_ms;
     for (;;) {
         i64 left = until - now_ms();
+        bool stopped = stop && atomic_load(stop);
+        if (stop && left > SPAWN_STOP_SLICE_MS) left = SPAWN_STOP_SLICE_MS;
         struct pollfd p = { fd[0], POLLIN, 0 };
-        int ready = left > 0 ? poll(&p, 1, (int)left) : 0;
+        int ready = left > 0 && !stopped ? poll(&p, 1, (int)left) : 0;
         if (ready < 0 && errno == EINTR) continue;
-        if (ready == 0) {   // the deadline: the child is a session (and group) leader, its group goes
+        if (ready == 0 && !stopped && stop && now_ms() < until) continue;   // (a slice: stop looked at again)
+        if (ready == 0) {   // the deadline or the stop: the child is a session (and group) leader, its group goes
             kill(-pid, SIGKILL);
             *timed_out = true;
             break;
@@ -269,14 +295,14 @@ static bool spawn_capture(const char *prog, char *const *argv, char *out, size_t
 // The type gio gives path (its content read, as `gio open` types it: an empty file is
 // application/x-zerosize) into out; false, out empty, when gio doesn't say within timeout_ms. For
 // the Properties panel's MIME type (Michael, 2026-10-26).
-static bool spawn_gio_type(const char *path, char *out, size_t cap, int timeout_ms)
+static bool spawn_gio_type(const char *path, char *out, size_t cap, int timeout_ms, const atomic_bool *stop)
 {
     char buf[4096];
     bool late = false;
     Err err;
     char *argv[] = { "gio", "info", "-a", "standard::content-type", "--", (char *)path, NULL };
     out[0] = 0;
-    if (!spawn_capture(NULL, argv, buf, sizeof buf, timeout_ms, &late, &err) || late) return false;
+    if (!spawn_capture_stop(NULL, argv, buf, sizeof buf, timeout_ms, stop, &late, &err) || late) return false;
     const char *key = "\n  standard::content-type: ";
     char *at = strstr(buf, key);
     if (!at) return false;

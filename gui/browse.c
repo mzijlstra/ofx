@@ -10,18 +10,21 @@
 
 enum { BROWSE_LIMIT_MS = 5000 };
 
-static struct {
-    pthread_mutex_t mu;
-    bool            running;   // a query on its way (one at a time; a reload meanwhile waits for it)
-    bool            again;     // asked again while one ran: another when it ends
-    int             n;
-    NetServer       s[NET_SERVERS_MAX];
-    atomic_bool     ready;     // an answer the main loop hasn't taken (browse_take)
-    atomic_int      asks;      // queries so far (the scripts' browseasks=)
-} browse = { .mu = PTHREAD_MUTEX_INITIALIZER };
+static void browse_job(OneWorker *w);
+static void browse_none(OneWorker *w);
 
-// One query: both types asked at once, each read until it ends or the limit; what came, parsed.
-static int browse_query(NetServer *s)
+// One query at a time (fs/worker.c's OneWorker: a reload meanwhile asks for another after it; the
+// quit stops avahi-browse: plan.md "After the line icons" step 2). The servers under w's lock.
+static struct {
+    OneWorker   w;
+    int         n;
+    NetServer   s[NET_SERVERS_MAX];
+    atomic_int  asks;      // queries so far (the scripts' browseasks=)
+} browse = { .w = { .mu = PTHREAD_MUTEX_INITIALIZER, .cv = PTHREAD_COND_INITIALIZER, .job = browse_job, .none = browse_none, .wake = wake_main } };
+
+// One query: both types asked at once, each read until it ends, the limit or the quit; what came,
+// parsed.
+static int browse_query(NetServer *s, const atomic_bool *stop)
 {
     Child c[COUNT(NET_TYPES)];
     bool on[COUNT(NET_TYPES)] = { false };
@@ -38,71 +41,66 @@ static int browse_query(NetServer *s)
     int n = 0;
     for (int t = 0; t < COUNT(NET_TYPES); t++) {
         if (!on[t]) continue;
-        bool ended = child_read(&c[t], out[t], sizeof out[t] - 1, &len[t], until);
+        bool ended = child_read_stop(&c[t], out[t], sizeof out[t] - 1, &len[t], until, stop);
         out[t][len[t]] = 0;
         close(c[t].out);
-        if (!ended) syscall(SYS_pidfd_send_signal, c[t].pidfd, SIGKILL, NULL, 0);   // (past the limit: what it said so far counts)
+        if (!ended) syscall(SYS_pidfd_send_signal, c[t].pidfd, SIGKILL, NULL, 0);   // (past the limit or the quit: what it said so far counts)
         close(c[t].pidfd);
         avahi_servers((Str){ out[t], len[t] }, s, &n, NET_SERVERS_MAX);
     }
     return n;
 }
 
-static void *browse_thread(void *arg)
+static void browse_job(OneWorker *w)
 {
-    (void)arg;
     static NetServer now[NET_SERVERS_MAX];
-    for (;;) {
-        int n = browse_query(now);
-        atomic_fetch_add(&browse.asks, 1);
-        pthread_mutex_lock(&browse.mu);
-        memcpy(browse.s, now, (size_t)n * sizeof *now), browse.n = n;
-        bool again = browse.again;
-        browse.again = false, browse.running = again;
-        pthread_mutex_unlock(&browse.mu);
-        atomic_store(&browse.ready, true), wake_main();
-        if (!again) return NULL;
-    }
+    int n = browse_query(now, &w->stop);
+    atomic_fetch_add(&browse.asks, 1);
+    one_lock(w);
+    memcpy(browse.s, now, (size_t)n * sizeof *now), browse.n = n;
+    one_unlock(w);
+}
+
+// (no thread: no servers found)
+static void browse_none(OneWorker *w)
+{
+    (void)w;
+    browse.n = 0;
 }
 
 // A query started (the view visited, or reloaded): one at a time, another after it when asked
 // meanwhile.
 static void browse_start(void)
 {
-    pthread_mutex_lock(&browse.mu);
+    one_lock(&browse.w);
     // (under the test guard only a run that gives a stand-in asks: the others' spawn logs stay as
     // they were, and their view answers at once with none)
     if (getenv("OFX_GUI_ROOT") && !getenv("OFX_TEST_AVAHI")) {
         browse.n = 0;
-        pthread_mutex_unlock(&browse.mu);
-        atomic_store(&browse.ready, true);
-        return;
-    }
-    if (browse.running) browse.again = true;
-    else {
-        pthread_t t;
-        browse.running = pthread_create(&t, NULL, browse_thread, NULL) == 0;
-        if (browse.running) pthread_detach(t);
-    }
-    pthread_mutex_unlock(&browse.mu);
+        atomic_store(&browse.w.ready, true);
+    } else one_ask_locked(&browse.w);
+    one_unlock(&browse.w);
+}
+
+// A query's answer come (the main loop): true once per answer.
+static bool browse_take(void)
+{
+    return one_take(&browse.w);
 }
 
 // Whether a query is on its way (the view says "Searching…" until it answers).
 static bool browse_busy(void)
 {
-    pthread_mutex_lock(&browse.mu);
-    bool busy = browse.running;
-    pthread_mutex_unlock(&browse.mu);
-    return busy;
+    return one_busy(&browse.w);
 }
 
 // The servers found by the last query, copied into s; their count.
 static int browse_servers(NetServer *s)
 {
-    pthread_mutex_lock(&browse.mu);
+    one_lock(&browse.w);
     int n = browse.n;
     memcpy(s, browse.s, (size_t)n * sizeof *s);
-    pthread_mutex_unlock(&browse.mu);
+    one_unlock(&browse.w);
     return n;
 }
 

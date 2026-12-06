@@ -603,7 +603,7 @@ MUTANTS += [
     (SP, "            kill(-pid, SIGKILL);", "            kill(pid, SIGKILL);"),
     (SP, "            kill(-pid, SIGKILL);\n", ""),
     (SP, "            *timed_out = true;\n", ""),
-    (SP, "        int ready = left > 0 ? poll(&p, 1, (int)left) : 0;", "        int ready = poll(&p, 1, -1);"),
+    (SP, "        int ready = left > 0 && !stopped ? poll(&p, 1, (int)left) : 0;", "        int ready = poll(&p, 1, -1);"),   # (retargeted, plan.md "After the line icons" step 2)
 ]
 # ---- F6.2: the icon view's state word, cursor, scroll and names
 MUTANTS += [
@@ -982,7 +982,7 @@ MUTANTS += [
     (M, "            if (which >= 0) out[n++] = ents[which].c, at += strlen(ents[which].e);", "            if (which >= 0) out[n++] = ents[which].c, at++;"),
     (M, "        while (at < end && n + 1 < cap) {", "        while (at < end && n < cap) {"),
     (M, "        out[n] = 0;\n    }\n    arena_restore", "    }\n    arena_restore"),
-    (P, "    if (!spawn_capture(NULL, argv, buf, sizeof buf, timeout_ms, &late, &err) || late) return false;", "    if (!spawn_capture(NULL, argv, buf, sizeof buf, timeout_ms, &late, &err)) return false;"),
+    (P, "    if (!spawn_capture_stop(NULL, argv, buf, sizeof buf, timeout_ms, stop, &late, &err) || late) return false;", "    if (!spawn_capture_stop(NULL, argv, buf, sizeof buf, timeout_ms, stop, &late, &err)) return false;"),   # (retargeted, step 2)
     (P, "    if (!at) return false;\n    at += strlen(key);", "    at += strlen(key);"),
     (P, "    if (n == 0 || n >= cap) return false;", "    if (n == 0) return false;"),
     (PR, "        if (++w->seen % (w->every > 0 ? w->every : DU_TICK) == 0 && w->tick) w->tick(w->ctx, s);\n", ""),   # (retargeted, step 10 B4a)
@@ -3310,4 +3310,20 @@ MUTANTS += [
     ("fs/icons.c", "        if (k < 0 || in.p[ds] != '<' || de < 0 || str_starts_with(svg_from(in, ds), S(\"<use\"))) return -1;", "        if (k < 0 || in.p[ds] != '<' || str_starts_with(svg_from(in, ds), S(\"<use\"))) return -1;"),
     ("fs/icons.c", "            !svg_put(out, cap, &o, str_cut(in, k + kl, de)) || !svg_put(out, cap, &o, S(\"</g>\")))", "            !svg_put(out, cap, &o, str_cut(in, k, de)) || !svg_put(out, cap, &o, S(\"</g>\")))"),
     ("fs/icons.c", "    out[o] = 0;\n    return o;", "    return o;"),
+    # fs/worker.c: one job at a time, held, none's answer, the stop (plan.md "After the line icons" step 2)
+    ('fs/worker.c', '    w->asked = true;\n    pthread_cond_signal(&w->cv);', '    pthread_cond_signal(&w->cv);'),
+    ('fs/worker.c', '(!w->asked || (w->hold && atomic_load(&w->ready)))', '(!w->asked)'),
+    ('fs/worker.c', '    if (w->hold) {\n        one_lock(w);\n        pthread_cond_signal(&w->cv);', '    if (false) {\n        one_lock(w);\n        pthread_cond_signal(&w->cv);'),
+    ('fs/worker.c', '        w->none(w);\n        atomic_store(&w->ready, true);', '        atomic_store(&w->ready, true);'),
+    ('fs/worker.c', '        w->none(w);\n        atomic_store(&w->ready, true);', '        w->none(w);'),
+    ('fs/worker.c', '    if (atomic_load(&w->stop)) return false;\n    if (!w->started)', '    if (!w->started)'),
+    ('fs/worker.c', '    bool busy = w->asked || w->running;', '    bool busy = w->running;'),
+    ('fs/worker.c', '    bool busy = w->asked || w->running;', '    bool busy = w->asked;'),
+    ('fs/worker.c', '        w->running = false;\n        atomic_store(&w->ready, true);', '        atomic_store(&w->ready, true);'),
+    ('fs/worker.c', '    atomic_store(&w->stop, true);\n    pthread_cond_broadcast', '    pthread_cond_broadcast'),
+    ('fs/worker.c', '    atomic_store(&w->stop, true);\n    pthread_cond_broadcast(&w->cv);', '    atomic_store(&w->stop, true);'),
+    ('fs/spawn.c', '        if (stop && atomic_load(stop)) return false;\n        i64 left', '        i64 left'),
+    ('fs/spawn.c', '        if (r == 0 && stop && now_ms() < until) continue;', '        if (r == 0 && stop) continue;'),
+    ('fs/spawn.c', '        bool stopped = stop && atomic_load(stop);', '        bool stopped = false;'),
+    ('fs/spawn.c', 'spawn_capture_stop(NULL, argv, buf, sizeof buf, timeout_ms, stop, &late, &err)', 'spawn_capture_stop(NULL, argv, buf, sizeof buf, timeout_ms, NULL, &late, &err)'),
 ]

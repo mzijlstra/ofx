@@ -1258,8 +1258,6 @@ MUTANTS = [
     ('gui/folder.c', '    if (e->net) {   // (Browse Network\'s: connected to', '    if (0) {   // (Browse Network\'s: connected to', 'f16'),
     ('gui/files.c', '    if (e->net) snprintf(buf, cap, "%s", e->net->share ? e->net->addr : e->net->ip);', '    if (0) snprintf(buf, cap, "%s", e->net->share ? e->net->addr : e->net->ip);', 'f16'),   # (retargeted, 7e code-health A)
     ('gui/files.c', '    if (e->net) {   // (Browse Network\'s Kind column', '    if (0) {   // (Browse Network\'s Kind column', 'f16'),
-    ('gui/browse.c', '        if (!again) return NULL;', '        return NULL;', 'f16'),
-    ('gui/browse.c', '    if (browse.running) browse.again = true;', '    if (browse.running) {}', 'f16'),
     ('gui/actions.c', '    if (p->kind == PL_BROWSE) return UI_CTX_NETWORK;   // (F16 step 7e)\n', '', 'f16'),
     ('gui/main.c', ' && app.ui.view == UI_VIEW_NETWORK) network_relist(), dirty = true;', ' && app.ui.view == UI_VIEW_NETWORK) dirty = true;', 'f16'),
     ('gui/footer.c', '.opening = (app.far_on && app.far_loading && !app.list.n) || network_busy(),', '.opening = (app.far_on && app.far_loading && !app.list.n),', 'f16'),   # (retargeted, 7e code-health C; step 10 C)
@@ -1291,11 +1289,9 @@ MUTANTS = [
     ('gui/frame.c', ' shares_of(browse_server_of(app.cwd)) ? "No shares" : "Not connected: Ctrl+R tries again")', ' "No shares")', 'f16'),   # (7e code-health B)
     ('gui/connect.c', '    return app.ui.view == UI_VIEW_NETWORK && (browse_server_of(app.cwd) ? connect_busy() : browse_busy());', '    return app.ui.view == UI_VIEW_NETWORK && browse_busy();', 'f16'),   # (7e code-health C)
     ('gui/connect.c', '    return app.ui.view == UI_VIEW_NETWORK && (browse_server_of(app.cwd) ? connect_busy() : browse_busy());', '    return app.ui.view == UI_VIEW_NETWORK && connect_busy();', 'f16'),   # (7e code-health C)
-    ('gui/browse.c', '    if (browse.running) browse.again = true;\n    else {', '    {', 'f16'),   # (7e code-health D: two queries at once)
-    ('gui/icondb.c', '    if (took) idb.live = idb.done, idb.done = -1,', '    if (took) idb.done = -1,', 'f54'),   # (Doherty, step 9)
-    ('gui/icondb.c', '    if (idb.running || idb.done >= 0) idb.again = true;', '    if (idb.running || idb.done >= 0) {}', 'f54'),   # (retargeted, step 9 review)
-    ('gui/icondb.c', '    if (idb.again && !idb.running) idb.again = false, icondb_spawn();', '    idb.again = false;', 'f54'),   # (retargeted, step 9 review)
-    ('gui/icondb.c', '    bool busy = idb.running || idb.done >= 0 || idb.again;\n    pthread_mutex_unlock', '    bool busy = idb.running;\n    pthread_mutex_unlock', 'f63'),   # (Doherty, step 9)
+    # (dropped, plan.md "After the line icons" step 2: browse's and icondb's again flags went into fs/worker.c, whose unit mutants test them)
+    ('gui/icondb.c', '    idb.live = 1 - idb.live;\n    one_unlock', '    one_unlock', 'f73'),   # (Doherty, step 9; retargeted, step 2: f73 looks at the icons)
+    # (dropped, step 2: iconsbusy= without the answer not yet taken differs for one frame only, the main loop taking it at once)
     # (Dropped, step 6 code-health review: the apps' index no longer empties the glyphs, which don't come from it)
     ('gui/main.c', '        if (icondb_take()) ow_icons_again(), dirty = true;', '        if (icondb_take()) dirty = true;', 'f54'),   # (Doherty, step 9; retargeted step 6)
     ('gui/script.c', '    if (ms > limit) script_fail(', '    if (0) script_fail(', 'harness'),   # (Doherty, step 9)
@@ -1456,4 +1452,9 @@ MUTANTS += [
     ('gui/openwith.c', '(s->tex = omarchy_icon_texture(om, ICON_PX * app.icon_scale)).id)', '((s->tex = omarchy_icon_texture(om, ICON_PX * app.icon_scale)).id || true))', 'f73'),
     ('gui/openwith.c', '            isize nd = file || s->tex.id ? 0 :', '            isize nd = file ? 0 :', 'f73'),
     ('gui/icons.c', '    if (out && svg_inline_uses(in, out, cap) >= 0) t = svg_fit_texture(', '    if (out && svg_inline_uses(in, out, cap) >= 0) memcpy(out, in.p, (size_t)in.len), out[in.len] = 0, t = svg_fit_texture(', 'f73'),
+    # The one-job workers stopped and joined at the quit, their programs ended (plan.md "After the line icons" step 2)
+    ('gui/gtype.c', 'spawn_gio_type(path, type, sizeof type, 1000, &w->stop)', 'spawn_gio_type(path, type, sizeof type, 1000, NULL)', 'quitw'),
+    ('gui/browse.c', 'int n = browse_query(now, &w->stop);', 'int n = browse_query(now, NULL);', 'quitw'),
+    ('gui/main.c', '    one_stop(&idb.w), one_stop(&gt.w), one_stop(&browse.w);', '    one_stop(&idb.w);', 'quitw'),
+    # (not here: icondb's hold off only races the window's reads of a buffer, which no script can time; fs/worker.c's unit mutants pin hold)
 ]
