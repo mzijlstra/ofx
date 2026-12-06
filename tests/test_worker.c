@@ -164,9 +164,30 @@ static void test_worker(void)
     atomic_store(&stop, false);
     pthread_create(&t, NULL, tw_stop_later, &stop);
     t0 = now_ms();
-    CHECK(spawn_capture_stop(NULL, argv, buf, sizeof buf, 3000, &stop, &late, &err) && late);
+    char pidf[PATH_MAX], pidsh[PATH_MAX + 64];
+    snprintf(pidf, sizeof pidf, "%s", at("worker/pid"));
+    snprintf(pidsh, sizeof pidsh, "#!/bin/sh\necho $$ > %s\nexec /usr/bin/sleep 3.$$\n", pidf);
+    put(at("worker/bin/pidsleeper"), pidsh);
+    chmod(at("worker/bin/pidsleeper"), 0755);
+    char pidsleeper[PATH_MAX];
+    snprintf(pidsleeper, sizeof pidsleeper, "%s", at("worker/bin/pidsleeper"));
+    char *pargv[] = { pidsleeper, NULL };
+    CHECK(spawn_capture_stop(NULL, pargv, buf, sizeof buf, 3000, &stop, &late, &err) && late);
     CHECK(now_ms() - t0 < 1000 && now_ms() - t0 >= 90);
     pthread_join(t, NULL);
+    // (and killed, not left to its 3 s: dead within 0.5 s)
+    char pidtxt[32] = "";
+    FILE *pf = fopen(pidf, "r");
+    if (pf) (void)!fgets(pidtxt, sizeof pidtxt, pf), fclose(pf);
+    pid_t spid = (pid_t)atoi(pidtxt);
+    CHECK(spid > 0);
+    bool gone = false;
+    for (int k = 0; k < 500 && spid > 0 && !gone; k++) {
+        gone = waitpid(spid, NULL, WNOHANG) == spid || (kill(spid, 0) != 0 && errno == ESRCH);   // (our child: dead once reaped)
+        if (!gone) usleep(1000);
+    }
+    CHECK(gone);
+    if (!gone && spid > 0) kill(spid, SIGKILL);
     // (no stop: to its end, as spawn_capture)
     late = true, atomic_store(&stop, false);
     CHECK(spawn_capture_stop(NULL, echo, buf, sizeof buf, 3000, &stop, &late, &err) && !late && strcmp(buf, "hi") == 0);

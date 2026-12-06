@@ -3325,5 +3325,6 @@ MUTANTS += [
     ('fs/spawn.c', '        if (stop && atomic_load(stop)) return false;\n        i64 left', '        i64 left'),
     ('fs/spawn.c', '        if (r == 0 && stop && now_ms() < until) continue;', '        if (r == 0 && stop) continue;'),
     ('fs/spawn.c', '        bool stopped = stop && atomic_load(stop);', '        bool stopped = false;'),
+    ('fs/spawn.c', '            kill(-pid, SIGKILL);\n            *timed_out = true;', '            if (!stopped) kill(-pid, SIGKILL);\n            *timed_out = true;'),   # (step 2 review: the stop kills its program)
     ('fs/spawn.c', 'spawn_capture_stop(NULL, argv, buf, sizeof buf, timeout_ms, stop, &late, &err)', 'spawn_capture_stop(NULL, argv, buf, sizeof buf, timeout_ms, NULL, &late, &err)'),
 ]
