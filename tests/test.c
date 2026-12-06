@@ -368,26 +368,26 @@ static void test_icons(void)
     // With's, the only lookup since the line glyphs, 2026-12-06).
     put(at("icons/Child/index.theme"),
         "[Icon Theme]\nName=Child\nInherits=Parent\n"
-        "Directories=24x24/places,24x24@2x/places,48x48/places,missing/places\n\n"
-        "[24x24/places]\nSize=24\nType=Fixed\nContext=Apps\n\n"
-        "[24x24@2x/places]\nSize=24\nScale=2\nType=Fixed\nContext=Apps\n\n"
-        "[48x48/places]\nSize=48\nType=Fixed\nContext=Applications\n\n"
-        "[missing/places]\nSize=24\nType=Fixed\nContext=Apps\n");
-    put(at("icons/Child/24x24/places/folder.png"), "");
-    put(at("icons/Child/24x24@2x/places/folder.png"), "");
-    put(at("icons/Child/48x48/places/user-home.png"), "");
-    put(at("icons/Child/24x24/places/not-an-icon.svg"), "");
+        "Directories=24x24/apps,24x24@2x/apps,48x48/apps,missing/apps\n\n"
+        "[24x24/apps]\nSize=24\nType=Fixed\nContext=Apps\n\n"
+        "[24x24@2x/apps]\nSize=24\nScale=2\nType=Fixed\nContext=Apps\n\n"
+        "[48x48/apps]\nSize=48\nType=Fixed\nContext=Applications\n\n"
+        "[missing/apps]\nSize=24\nType=Fixed\nContext=Apps\n");
+    put(at("icons/Child/24x24/apps/folder.png"), "");
+    put(at("icons/Child/24x24@2x/apps/folder.png"), "");
+    put(at("icons/Child/48x48/apps/user-home.png"), "");
+    put(at("icons/Child/24x24/apps/not-an-icon.svg"), "");
     put(at("icons/Parent/index.theme"),
         "[Icon Theme]\nName=Parent\nInherits=hicolor, Child\n"   // a loop back to Child: ignored
-        "Directories=16x16/mimetypes,scalable/mimetypes,32x32/mimetypes\n"
-        "[16x16/mimetypes]\nSize=16\nType=Fixed\nContext=Apps\n"
-        "[scalable/mimetypes]\nSize=16\nMinSize=8\nMaxSize=64\nType=Scalable\nContext=Apps\n"
-        "[32x32/mimetypes]\nSize=32\nContext=Apps\n");
-    put(at("icons/Parent/16x16/mimetypes/text-x-generic.png"), "");
-    put(at("icons/Parent/scalable/mimetypes/text-x-csrc.png"), "");
-    put(at("icons/Parent/scalable/mimetypes/only-svg.svg"), "");
-    put(at("icons/Parent/32x32/mimetypes/image-png.png"), "");
-    put(at("icons/Parent/16x16/mimetypes/folder.png"), "");
+        "Directories=16x16/apps,scalable/apps,32x32/apps\n"
+        "[16x16/apps]\nSize=16\nType=Fixed\nContext=Apps\n"
+        "[scalable/apps]\nSize=16\nMinSize=8\nMaxSize=64\nType=Scalable\nContext=Apps\n"
+        "[32x32/apps]\nSize=32\nContext=Apps\n");
+    put(at("icons/Parent/16x16/apps/text-x-generic.png"), "");
+    put(at("icons/Parent/scalable/apps/text-x-csrc.png"), "");
+    put(at("icons/Parent/scalable/apps/only-svg.svg"), "");
+    put(at("icons/Parent/32x32/apps/image-png.png"), "");
+    put(at("icons/Parent/16x16/apps/folder.png"), "");
     put(at("icons/Child/index.theme.extra"), "");
     put(at("icons/Order/index.theme"),
         "[Icon Theme]\nDirectories=48x48/a,16x16/a\nScaledDirectories=24x24@2x/a\n"
@@ -405,7 +405,7 @@ static void test_icons(void)
     put(at("icons/hicolor/48x48/apps/an-app.png"), "");
     put(at("icons/hicolor/48x48/places/a-place.png"), "");
     // A second base dir with more of Child's 24x24 (the spec: a theme's dirs in every base dir).
-    put(at("home/.icons/Child/24x24/places/folder-download.png"), "");
+    put(at("home/.icons/Child/24x24/apps/folder-download.png"), "");
     env_set("HOME", at("home"));
     env_set("XDG_DATA_HOME", at("datahome"));
     env_set("XDG_DATA_DIRS", root);
@@ -416,30 +416,26 @@ static void test_icons(void)
     CHECK_STR(db.t[1].name, "Parent");
     CHECK_STR(db.t[2].name, "hicolor");
 
-#define FIND(size, scale, ...)                                                    \
-    ({                                                                            \
-        Str ns_[] = { __VA_ARGS__ };                                              \
-        const char *f_ = icon_find(&ta, &db, ns_, COUNT(ns_), (size), (scale));   \
-        f_ ? f_ : "";                                                             \
+#define FIND(size, scale, name)                                         \
+    ({                                                                  \
+        const char *f_ = icon_find(&ta, &db, (name), (size), (scale));  \
+        f_ ? f_ : "";                                                   \
     })
-    CHECK(strcmp(FIND(24, 1, S("folder")), at("icons/Child/24x24/places/folder.png")) == 0);
-    CHECK(strcmp(FIND(24, 2, S("folder")), at("icons/Child/24x24@2x/places/folder.png")) == 0);
+    CHECK(strcmp(FIND(24, 1, S("folder")), at("icons/Child/24x24/apps/folder.png")) == 0);
+    CHECK(strcmp(FIND(24, 2, S("folder")), at("icons/Child/24x24@2x/apps/folder.png")) == 0);
     // 16 has no exact match in Child: its closest (24 at scale 1 is 8 away, @2x 32), before
     // Parent's exact 16, since themes go first.
-    CHECK(strcmp(FIND(16, 1, S("folder")), at("icons/Child/24x24/places/folder.png")) == 0);
+    CHECK(strcmp(FIND(16, 1, S("folder")), at("icons/Child/24x24/apps/folder.png")) == 0);
     // No exact match: one at least as big before a closer smaller one (F6.3), so a bigger size is
     // scaled down, not up: 32 is 24@2x's 48 device pixels, not 24's; when all are smaller, the
     // biggest; when all are bigger, the smallest.
-    CHECK(strcmp(FIND(32, 1, S("folder")), at("icons/Child/24x24@2x/places/folder.png")) == 0);
-    CHECK(strcmp(FIND(64, 2, S("folder")), at("icons/Child/24x24@2x/places/folder.png")) == 0);
-    CHECK(strcmp(FIND(20, 1, S("folder")), at("icons/Child/24x24/places/folder.png")) == 0);
-    CHECK(strcmp(FIND(24, 1, S("folder-download")), at("home/.icons/Child/24x24/places/folder-download.png")) == 0);
-    CHECK(strcmp(FIND(24, 1, S("user-home")), at("icons/Child/48x48/places/user-home.png")) == 0);
-    // The first name the theme has, theme by theme: Child has neither text name, Parent has both.
-    CHECK(strcmp(FIND(24, 1, S("text-x-csrc"), S("text-x-generic")), at("icons/Parent/scalable/mimetypes/text-x-csrc.png")) == 0);
-    CHECK(strcmp(FIND(24, 1, S("text-x-nothing"), S("text-x-generic")), at("icons/Parent/16x16/mimetypes/text-x-generic.png")) == 0);
-    // An earlier name in a later theme beats a later name (a fallback) in an earlier theme.
-    CHECK(strcmp(FIND(24, 1, S("text-x-csrc"), S("folder")), at("icons/Parent/scalable/mimetypes/text-x-csrc.png")) == 0);
+    CHECK(strcmp(FIND(32, 1, S("folder")), at("icons/Child/24x24@2x/apps/folder.png")) == 0);
+    CHECK(strcmp(FIND(64, 2, S("folder")), at("icons/Child/24x24@2x/apps/folder.png")) == 0);
+    CHECK(strcmp(FIND(20, 1, S("folder")), at("icons/Child/24x24/apps/folder.png")) == 0);
+    CHECK(strcmp(FIND(24, 1, S("folder-download")), at("home/.icons/Child/24x24/apps/folder-download.png")) == 0);
+    CHECK(strcmp(FIND(24, 1, S("user-home")), at("icons/Child/48x48/apps/user-home.png")) == 0);
+    // A name Child lacks, in the theme it inherits.
+    CHECK(strcmp(FIND(24, 1, S("text-x-csrc")), at("icons/Parent/scalable/apps/text-x-csrc.png")) == 0);
     // Only the apps' folders (Open With, F7.3): hicolor's mimetypes and places aren't read.
     CHECK(strcmp(FIND(48, 1, S("an-app")), at("icons/hicolor/48x48/apps/an-app.png")) == 0);
     CHECK(strcmp(FIND(48, 1, S("fallback")), "") == 0 && strcmp(FIND(48, 1, S("a-place")), "") == 0);
@@ -455,12 +451,15 @@ static void test_icons(void)
     CHECK(db.n == 3 && db.t[2].ndirs == 1);
     CHECK(strcmp(FIND(48, 1, S("both")), at("icons/hicolor/48x48/apps/both.png")) == 0);
     CHECK(strcmp(FIND(48, 1, S("vec-app")), at("icons/hicolor/48x48/apps/vec-app.svg")) == 0);
-    CHECK(strcmp(FIND(24, 1, S("only-svg")), at("icons/Parent/scalable/mimetypes/only-svg.svg")) == 0);
-    CHECK(strcmp(FIND(24, 1, S("not-an-icon")), at("icons/Child/24x24/places/not-an-icon.svg")) == 0);   // (its .txt in hicolor isn't one)
-    CHECK(strcmp(FIND(48, 1, S("not-an-icon")), at("icons/Child/24x24/places/not-an-icon.svg")) == 0);
+    CHECK(strcmp(FIND(24, 1, S("only-svg")), at("icons/Parent/scalable/apps/only-svg.svg")) == 0);
+    CHECK(strcmp(FIND(24, 1, S("not-an-icon")), at("icons/Child/24x24/apps/not-an-icon.svg")) == 0);   // (its .txt in hicolor isn't one)
+    CHECK(strcmp(FIND(48, 1, S("not-an-icon")), at("icons/Child/24x24/apps/not-an-icon.svg")) == 0);
     CHECK(strcmp(FIND(24, 1, S("absent")), "") == 0);
+    put(at("icons/hicolor/48x48/apps/text-only.txt"), "");   // (a name only a .txt has: none)
+    icon_load_apps(&ta, &db, S("Child"));
+    CHECK(strcmp(FIND(48, 1, S("text-only")), "") == 0);
     // Threshold 32 +-2: 30 and 34 match it.
-    CHECK(strcmp(FIND(30, 1, S("image-png")), at("icons/Parent/32x32/mimetypes/image-png.png")) == 0);
+    CHECK(strcmp(FIND(30, 1, S("image-png")), at("icons/Parent/32x32/apps/image-png.png")) == 0);
     env_restore();
 
     // What index.theme said, as read.
@@ -492,10 +491,10 @@ static void test_icons(void)
 
     // A theme that isn't installed (F5.4): its name cut at the last '-' until one is, else
     // Adwaita; never hicolor alone.
-    put(at("icons/Yaru/index.theme"), "[Icon Theme]\nDirectories=24x24/places\n[24x24/places]\nSize=24\nType=Fixed\nContext=Apps\n");
-    put(at("icons/Yaru/24x24/places/folder.png"), "");
-    put(at("icons/Yaru-sage/index.theme"), "[Icon Theme]\nInherits=Yaru\nDirectories=24x24/places\n[24x24/places]\nSize=24\nContext=Apps\n");
-    put(at("icons/Adwaita/index.theme"), "[Icon Theme]\nDirectories=24x24/places\n[24x24/places]\nSize=24\nContext=Apps\n");
+    put(at("icons/Yaru/index.theme"), "[Icon Theme]\nDirectories=24x24/apps\n[24x24/apps]\nSize=24\nType=Fixed\nContext=Apps\n");
+    put(at("icons/Yaru/24x24/apps/folder.png"), "");
+    put(at("icons/Yaru-sage/index.theme"), "[Icon Theme]\nInherits=Yaru\nDirectories=24x24/apps\n[24x24/apps]\nSize=24\nContext=Apps\n");
+    put(at("icons/Adwaita/index.theme"), "[Icon Theme]\nDirectories=24x24/apps\n[24x24/apps]\nSize=24\nContext=Apps\n");
     env_set("HOME", at("home"));
     env_set("XDG_DATA_HOME", at("datahome"));
     env_set("XDG_DATA_DIRS", root);
@@ -520,7 +519,7 @@ static void test_icons(void)
         }
     }
     icon_load_apps(&ta, &db, S("Yaru-grey"));
-    CHECK(strcmp(FIND(24, 1, S("folder")), at("icons/Yaru/24x24/places/folder.png")) == 0);
+    CHECK(strcmp(FIND(24, 1, S("folder")), at("icons/Yaru/24x24/apps/folder.png")) == 0);
     // No Yaru either: Adwaita.
     rename(at("icons/Yaru"), at("icons/Yaru-away"));
     icon_load_apps(&ta, &db, S("Nothing"));
@@ -644,7 +643,7 @@ static void test_user_dirs(void)
         "# comment\n"
         "XDG_DESKTOP_DIR=\"$HOME/Desktop/\"\n"
         "XDG_DOWNLOAD_DIR=\"$HOME/Downloads\"\n"
-        "XDG_TEMPLATES_DIR=\"$HOME/\"\n"        // home itself: skipped
+        "XDG_DOCUMENTS_DIR=\"$HOME/\"\n"        // home itself: skipped
         "XDG_MUSIC_DIR=\"/srv/music\"\n"        // absolute
         "XDG_VIDEOS_DIR=\"relative\"\n"         // neither: skipped
         "XDG_UNKNOWN_DIR=\"$HOME/x\"\n");
@@ -652,13 +651,14 @@ static void test_user_dirs(void)
     env_set("XDG_CONFIG_HOME", NULL);
     UserDirs u;
     user_dirs_load(&ta, &u);
-    // Their line glyphs (2026-12-06): Desktop and Templates a plain folder, as any other.
+    // Their line glyphs (2026-12-06): Desktop a plain folder, as any other (not kept: the step 6
+    // code-health review).
     CHECK(user_dir_glyph(&u, at("uh")) == GLYPH_HOME);
     CHECK(user_dir_glyph(&u, at("uh/Desktop")) == GLYPH_FOLDER);
     CHECK(user_dir_glyph(&u, at("uh/Downloads")) == GLYPH_DOWNLOADS);
     CHECK(user_dir_glyph(&u, "/srv/music") == GLYPH_MUSIC);
     CHECK(user_dir_glyph(&u, at("uh/x")) == GLYPH_FOLDER && user_dir_glyph(&u, "relative") == GLYPH_FOLDER);
-    CHECK(u.n == 4);
+    CHECK(u.n == 3);
     env_restore();
     put(at("cfg/user-dirs.dirs"), "XDG_PICTURES_DIR=\"$HOME/Pics\"\n");
     env_set("HOME", at("uh"));

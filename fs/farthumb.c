@@ -28,8 +28,7 @@ static int far_thumb_serve(FILE *o, int argc, char **argv, Arena *a)
         if (*end || argv[1 + k][0] == 0) return 2;
     }
     if (v[0] <= 0 || v[2] < 0 || v[3] < 0 || argv[5][0] != '/' || argv[6][0] != '/') return 2;
-    const char *run = getenv("OFX_TEST_THUMB_RUN_MS");   // (a test's, as ofx's: shorter only)
-    if (run && atoi(run) > 0 && atoi(run) < THUMB_RUN_MS) thumb_run_ms = atoi(run);
+    thumb_run_ms = env_int("OFX_TEST_THUMB_RUN_MS", THUMB_RUN_MS, 1, THUMB_RUN_MS);   // (a test's, as ofx's: shorter only)
     ThumbAsk q = { .path = argv[6], .mtime = v[1], .size = v[2], .kind = (ThumbKind)kind, .exec = argc == 8 ? argv[7] : NULL,
                    .make = true, .px = (int)v[0], .root = argv[5], .src_max = v[3] };
     Img out;

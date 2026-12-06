@@ -269,14 +269,6 @@ static const struct { const char *ext; LineGlyph g; } GLYPH_EXTS[] = {
     { "pcf", GLYPH_FONT },        { "vhd", GLYPH_DISC },
 };
 
-static bool str_eq_fold(Str a, Str b)
-{
-    if (a.len != b.len) return false;
-    for (isize i = 0; i < a.len; i++)
-        if (fold((unsigned char)a.p[i]) != fold((unsigned char)b.p[i])) return false;
-    return true;
-}
-
 // Whether a type is text Folio would read as plain text: text/* itself (Qt makes every text/ type
 // a kind of text/plain), or a kind of text/plain up the subclasses (at most MIME_PARENTS_MAX up, so
 // a loop ends).
@@ -321,7 +313,7 @@ static LineGlyph glyph_of_mime(const MimeDb *db, Str type, Str name)
     if (str_starts_with(type, S("video/"))) return GLYPH_VIDEOS;
     if (str_starts_with(type, S("audio/"))) return GLYPH_MUSIC;
     if (str_starts_with(type, S("font/"))) return GLYPH_FONT;
-    if (str_eq(type, S("application/octet-stream")) || str_eq(type, S("application/x-zerosize"))) {
+    if (str_eq(type, S("application/octet-stream"))) {   // (mime_of's: by globs, never x-zerosize, which is by content)
         isize dot = str_find_last(name, '.');
         Str ext = dot >= 0 ? str_cut(name, dot + 1, name.len) : STR_EMPTY;
         for (int i = 0; ext.len && i < COUNT(GLYPH_EXTS); i++)

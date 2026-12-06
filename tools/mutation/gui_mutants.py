@@ -259,7 +259,7 @@ MUTANTS = [
     (OW, '    return s->tex.id ? s : NULL;', '    return s;', 'f73'),
     (OW, '    else glyph_box(id, GLYPH_EXECUTABLE, ICON_PX, cc(t->fg));', '    else icon_box(id, NULL, ICON_PX);', 'f73'),   # (the fallback drawn: step 4 review, 2026-12-06)   # (retargeted: the executable's glyph for none, 2026-12-06)
     (OW, '        if (file) icon_tex_load(s, file, ICON_PX);', '', 'f73'),
-    ('gui/openwith.c', '            file = icon_find(&scratch, icondb_apps(), &icon, 1, ICON_PX, app.icon_scale);', '            file = NULL;', 'f73'),   # (retargeted, Doherty, step 9)
+    ('gui/openwith.c', '            file = icon_find(&scratch, icondb_apps(), icon, ICON_PX, app.icon_scale);', '            file = NULL;', 'f73'),   # (retargeted, Doherty, step 9)
     (OW, '        if (ow.icon[i].tex.id) UnloadTexture(ow.icon[i].tex);\n        ow.icon[i] = (AppIcon){ 0 }, ow.icon_tried[i] = false;', '        ow.icon_tried[i] = false;', 'f73'),
     (G, '        if (app.ui.panel != UI_PANEL_OW && ow.icons_on) ow_drop();   // the panel closed: its icons go (F7.3)', '', 'f73'),
     ('gui/icons.c', '    if (str_ends_with(str_from_c(file), S(".svg"))) s->tex = svg_file_texture(file, want);', '    if (false) s->tex = svg_file_texture(file, want);', 'f73'),

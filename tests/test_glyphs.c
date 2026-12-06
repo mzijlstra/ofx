@@ -81,13 +81,11 @@ static void test_glyphs(void)
         { "application/octet-stream", "a.b.db", GLYPH_DATABASE },
         { "application/octet-stream", "x.otf", GLYPH_FONT },
         { "application/octet-stream", "x.vhd", GLYPH_DISC },
-        { "application/x-zerosize", "x.zig", GLYPH_CODE },
         { "application/octet-stream", "x.db.bak", GLYPH_FILE },
         { "application/octet-stream", "x.", GLYPH_FILE },
         { "application/octet-stream", "db", GLYPH_FILE },   // a name with no dot has no extension
         { "application/octet-stream", "x.conff", GLYPH_FILE },
         { "application/octet-stream", "x.co", GLYPH_FILE },   // (conf's start)
-        { "application/x-zerosize", "", GLYPH_FILE },
         // The table.
         { "text/csv", "x", GLYPH_SPREADSHEET },
         { "application/vnd.ms-powerpoint", "x", GLYPH_PRESENTATION },

@@ -9,6 +9,21 @@ bool str_eq(Str a, Str b)
     return a.len == b.len && (a.len == 0 || memcmp(a.p, b.p, (size_t)a.len) == 0);
 }
 
+// An ASCII letter in lower case; any other byte as it is.
+int fold(unsigned char c)
+{
+    return c >= 'A' && c <= 'Z' ? c + ('a' - 'A') : c;
+}
+
+// a and b equal, ASCII letters in either case.
+bool str_eq_fold(Str a, Str b)
+{
+    if (a.len != b.len) return false;
+    for (isize i = 0; i < a.len; i++)
+        if (fold((unsigned char)a.p[i]) != fold((unsigned char)b.p[i])) return false;
+    return true;
+}
+
 Str str_from_c(const char *c)
 {
     return c ? (Str){ c, (isize)strlen(c) } : STR_EMPTY;

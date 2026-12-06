@@ -46,14 +46,6 @@ static void wake_main(void)
     pthread_mutex_unlock(&wake_mu);
 }
 
-// A test knob: name's value when it is a number from lo to hi, else none (def).
-static int env_int(const char *name, int def, int lo, int hi)
-{
-    const char *v = getenv(name);
-    int n = v && v[0] ? atoi(v) : def;
-    return n < lo || n > hi ? def : n;
-}
-
 enum { QUIT_WAIT_MS = 200, QUIT_JOBS_MS = 500 };   // (quit_workers)
 
 // ms from now, for join_by.

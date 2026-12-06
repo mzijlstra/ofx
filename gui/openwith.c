@@ -198,7 +198,7 @@ static AppIcon *ow_icon(isize i)
             char *f = arena_cstr(&scratch, icon);
             if ((str_ends_with(icon, S(".png")) || str_ends_with(icon, S(".svg"))) && access(f, R_OK) == 0) file = f;
         } else if (icon.len) {
-            file = icon_find(&scratch, icondb_apps(), &icon, 1, ICON_PX, app.icon_scale);
+            file = icon_find(&scratch, icondb_apps(), icon, ICON_PX, app.icon_scale);
             const char *dirs[MIME_DIRS_MAX];
             isize nd = file ? 0 : data_dirs(&scratch, dirs, MIME_DIRS_MAX);
             for (isize d = 0; d < nd * 2 && !file; d++) {

@@ -13,6 +13,15 @@
 #include <sys/sysmacros.h>
 #include <unistd.h>
 
+// A test knob: name's value when it is a number from lo to hi, else none (def). ofx's and the
+// ofx-list children's alike (the step 6 code-health review: the children parsed theirs with atoi).
+static int env_int(const char *name, int def, int lo, int hi)
+{
+    const char *v = getenv(name);
+    int n = v && v[0] ? atoi(v) : def;
+    return n < lo || n > hi ? def : n;
+}
+
 // Whether path is dir or inside it; "/" holds everything. Both absolute, no '/' at the end.
 static bool path_within(const char *path, const char *dir)
 {

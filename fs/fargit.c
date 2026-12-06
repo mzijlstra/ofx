@@ -72,9 +72,8 @@ static int far_git_serve(FILE *o, int argc, char **argv, char *out, isize cap, G
 {
     if (argc < 2 || argv[1][0] != '/') return 2;
     const char *mode = argv[0], *dir = argv[1];
-    const char *run = getenv("OFX_TEST_GIT_RUN_MS"), *sw = getenv("OFX_TEST_GIT_SWITCH_MS");   // (a test's, as ofx's: shorter only)
-    if (run && atoi(run) > 0 && atoi(run) < GIT_RUN_MS) git_run_ms = atoi(run);
-    if (sw && atoi(sw) > 0 && atoi(sw) < GIT_SWITCH_MS) git_switch_ms = atoi(sw);
+    git_run_ms = env_int("OFX_TEST_GIT_RUN_MS", GIT_RUN_MS, 1, GIT_RUN_MS);   // (a test's, as ofx's: shorter only)
+    git_switch_ms = env_int("OFX_TEST_GIT_SWITCH_MS", GIT_SWITCH_MS, 1, GIT_SWITCH_MS);
     char top[PATH_MAX], real[PATH_MAX], gitdir[PATH_MAX];
     bool repo = git_top(dir, top, sizeof top) && realpath(dir, real);
     if (strcmp(mode, "status") == 0 && argc == 2) {

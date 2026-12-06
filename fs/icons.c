@@ -239,18 +239,16 @@ static const IconDir *icon_in_theme(const IconTheme *t, Str name, int size, int 
     return best;
 }
 
-// The file for the first of names any theme in the chain has, at size logical pixels on a
-// scale-`scale` output; into a. NULL when there is none. Name by name, not the spec's FindBestIcon
-// (theme by theme): a later name is a fallback, and a theme that has it shouldn't win over one
-// that has the name asked for (2026-10-20, Yaru-magenta's drives).
-static const char *icon_find(Arena *a, const IconDb *db, const Str *names, isize nnames, int size, int scale)
+// The file for an app's icon name in the first theme of the chain that has it, at size logical
+// pixels on a scale-`scale` output; into a. NULL when there is none. (One name: the files' fallback
+// names went with the line glyphs; the step 6 code-health review.)
+static const char *icon_find(Arena *a, const IconDb *db, Str name, int size, int scale)
 {
-    for (isize k = 0; k < nnames; k++)
-        for (isize t = 0; t < db->n; t++) {
-            const IconDir *d = icon_in_theme(&db->t[t], names[k], size, scale);
-            int kind = 1;
-            if (d) strmap_get(&d->names, names[k], &kind);
-            if (d) return arena_sprintf(a, "%s/%.*s.%s", d->path, STR_ARG(names[k]), kind == 2 ? "svg" : "png");
-        }
+    for (isize t = 0; t < db->n; t++) {
+        const IconDir *d = icon_in_theme(&db->t[t], name, size, scale);
+        int kind = 1;
+        if (d) strmap_get(&d->names, name, &kind);
+        if (d) return arena_sprintf(a, "%s/%.*s.%s", d->path, STR_ARG(name), kind == 2 ? "svg" : "png");
+    }
     return NULL;
 }

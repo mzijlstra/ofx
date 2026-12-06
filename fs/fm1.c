@@ -22,11 +22,11 @@ typedef struct {
     isize skipped;   // a URI not local, not there, or past FM1_MAX
 } Fm1Plan;
 
-// p's folder: up to its last '/', "/" for one at the top.
+// p's folder, "/" for one at the top (path_parent's rule, without the copy).
 static Str fm1_parent(const char *p)
 {
-    const char *s = strrchr(p, '/');
-    return (Str){ p, s && s > p ? s - p : 1 };
+    Str d = path_dir(str_from_c(p));
+    return d.len ? d : S("/");
 }
 
 static void fm1_plan(Fm1Call c, const char *const *uris, isize n, Fm1Plan *out)

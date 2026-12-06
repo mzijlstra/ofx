@@ -32,6 +32,8 @@ typedef struct { const char *p; isize len; } Str;
 #define STR_ARG(s) (int)(s).len, (s).p
 
 bool str_eq(Str a, Str b);
+bool str_eq_fold(Str a, Str b);              // ASCII letters in either case
+int  fold(unsigned char c);                  // an ASCII letter in lower case
 Str  str_from_c(const char *c);
 Str  str_trim(Str s);
 bool str_starts_with(Str s, Str prefix);

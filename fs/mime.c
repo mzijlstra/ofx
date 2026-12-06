@@ -17,8 +17,10 @@
 #include <stdlib.h>
 #include <sys/stat.h>
 
-// MIME_PARENTS_MAX: how far up the subclasses a walk goes (fs/glyphs.c).
-enum { MIME_GLOBS_MAX = 8192, MIME_DIRS_MAX = 16, MIME_PARENTS_MAX = 4 };
+// MIME_PARENTS_MAX: how far up the subclasses a walk goes (fs/glyphs.c). MIME_SUBCLASSES_MAX: the
+// types with a parent kept (shared-mime-info's 2.4 has 621 lines; the step 6 code-health review:
+// sized as the globs' while three maps shared it, 340 KiB of every window's RSS).
+enum { MIME_GLOBS_MAX = 8192, MIME_DIRS_MAX = 16, MIME_PARENTS_MAX = 4, MIME_SUBCLASSES_MAX = 2048 };
 
 typedef struct {
     Str  type;
@@ -117,13 +119,16 @@ static void mime_add_globs(Arena *a, MimeDb *db, Str text)
     }
 }
 
-// subclasses lines are `type parent`; a type's first parent is kept (the user's dir first).
+// subclasses lines are `type parent`; a type's first parent is kept (the user's dir first). Only
+// the first: a type whose text/plain is a second parent (typescript, perl, ruby: x-executable
+// first) isn't "a kind of text" to glyph_plain_text's walk. Each such type is in fs/glyphs.c's
+// table today (the step 6 code-health review checked them all); a new one would get the blank page.
 static void mime_add_parents(MimeDb *db, Str text)
 {
     isize at = 0;
     for (Str line; next_line(text, &at, &line);) {
         isize sp = str_find(line, ' ');
-        if (sp <= 0 || sp == line.len - 1 || db->nparents == MIME_GLOBS_MAX) continue;
+        if (sp <= 0 || sp == line.len - 1 || db->nparents == MIME_SUBCLASSES_MAX) continue;
         Str type = str_cut(line, 0, sp);
         int have;
         if (strmap_get(&db->parent, type, &have)) continue;
@@ -155,12 +160,12 @@ static void mime_load(Arena *a, MimeDb *db)
     *db = (MimeDb){ 0 };
     db->g = arena_new(a, MimeGlob, MIME_GLOBS_MAX);
     db->other = arena_new(a, isize, MIME_GLOBS_MAX);
-    db->parent_of = arena_new(a, Str, MIME_GLOBS_MAX);
+    db->parent_of = arena_new(a, Str, MIME_SUBCLASSES_MAX);
     strmap_init(&db->literal_cs, a, MIME_GLOBS_MAX);
     strmap_init(&db->literal_ci, a, MIME_GLOBS_MAX);
     strmap_init(&db->suffix_cs, a, MIME_GLOBS_MAX);
     strmap_init(&db->suffix_ci, a, MIME_GLOBS_MAX);
-    strmap_init(&db->parent, a, MIME_GLOBS_MAX);
+    strmap_init(&db->parent, a, MIME_SUBCLASSES_MAX);
     const char *dirs[MIME_DIRS_MAX];
     isize nd = data_dirs(a, dirs, MIME_DIRS_MAX);
     for (isize k = 0; k < nd; k++) {

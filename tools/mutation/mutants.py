@@ -4,7 +4,7 @@ KY, GK = 'ui/keys.c', 'gui/glfwkeys.c'   # (F15)
 MUTANTS = [
     # ---- natural order, listing
     (L, "return k == K_DIR || k == K_LINK_DIR;", "return k == K_DIR;"),
-    (L, "return c >= 'A' && c <= 'Z' ? c + ('a' - 'A') : c;", "return c;"),
+    ('base/str.c', "return c >= 'A' && c <= 'Z' ? c + ('a' - 'A') : c;", "return c;"),
     (L, "while (i0 < a.len && a.p[i0] == '0') i0++;", ""),
     (L, "if (i1 - i0 != j1 - j0) return i1 - i0 < j1 - j0 ? -1 : 1;", ""),
     (L, "if (i1 - i0 != j1 - j0) return i1 - i0 < j1 - j0 ? -1 : 1;", "if (i1 - i0 != j1 - j0) return i1 - i0 > j1 - j0 ? -1 : 1;"),
@@ -74,7 +74,7 @@ MUTANTS = [
     (I, "return want < lo ? lo - want : want > hi ? want - hi : 0;", "return want < lo ? lo - want : 0;"),
     (I, "if (icon_dir_matches(&t->dirs[i], size, scale) && strmap_get(&t->dirs[i].names, name, &have)) return &t->dirs[i];", "if (0 && icon_dir_matches(&t->dirs[i], size, scale) && strmap_get(&t->dirs[i].names, name, &have)) return &t->dirs[i];"),
     (I, "(best_short == short_ && dist < best_d)) best", "(best_short == short_ && dist > best_d)) best"),
-    (I, "    for (isize k = 0; k < nnames; k++)\n        for (isize t = 0; t < db->n; t++) {", "    for (isize t = 0; t < db->n; t++)\n        for (isize k = 0; k < nnames; k++) {"),
+    # (Dropped, step 6 code-health review: icon_find takes one name; the name-before-theme order went with the files' fallback names)
     # ---- theme
     (T, "if (v.len >= 2 && (v.p[0] == '\"' || v.p[0] == '\\'') && v.p[v.len - 1] == v.p[0]) v = str_cut(v, 1, v.len - 1);", "if (v.len >= 2 && (v.p[0] == '\"' || v.p[0] == '\\'')) v = str_cut(v, 1, v.len - 1);"),
     (T, "if (v.len != 7 || v.p[0] != '#') return false;", "if (v.len != 7) return false;"),
@@ -1225,7 +1225,7 @@ MUTANTS += [
 # ---- FileManager1 (2026-10-26): the URIs to windows
 FM1 = 'fs/fm1.c'
 MUTANTS += [
-    (FM1, "    return (Str){ p, s && s > p ? s - p : 1 };", "    return (Str){ p, s ? s - p : 1 };"),
+    (FM1, "    return d.len ? d : S(\"/\");", "    return d;"),
     (FM1, "        Str key = c == FM1_FOLDERS ? str_from_c(path) : fm1_parent(path);", "        Str key = fm1_parent(path);"),
     (FM1, "            seen = str_eq(c == FM1_FOLDERS ? str_from_c(out->path[k]) : fm1_parent(out->path[k]), key);", "            seen = str_eq(str_from_c(out->path[k]), key);"),
     (FM1, "        if (seen) continue;", ""),
@@ -1468,7 +1468,7 @@ MUTANTS += [
 # ---- icons up the subclasses, a blank page last (Michael, 2026-10-27)
 MUTANTS += [
     (M, "        if (strmap_get(&db->parent, type, &have)) continue;", ""),
-    (M, "        if (sp <= 0 || sp == line.len - 1 || db->nparents == MIME_GLOBS_MAX) continue;", "        if (sp <= 0 || db->nparents == MIME_GLOBS_MAX) continue;"),
+    (M, "        if (sp <= 0 || sp == line.len - 1 || db->nparents == MIME_SUBCLASSES_MAX) continue;", "        if (sp <= 0 || db->nparents == MIME_SUBCLASSES_MAX) continue;"),
     (M, "        db->parent_of[db->nparents] = str_trim(str_cut(line, sp + 1, line.len));", "        db->parent_of[db->nparents] = str_cut(line, sp, line.len);"),
     (M, "        mime_add_parents(db, read_file(a, arena_sprintf(a, \"%s/mime/subclasses\", dirs[k])));", ""),
 ]
@@ -3250,8 +3250,8 @@ MUTANTS += [
     ('fs/glyphs.c', 'return 1.6f * 24.0f / (float)(px > 0 ? px : 1);', 'return 1.6f * 24.0f / (float)(px < 64 ? (px > 0 ? px : 1) : 64);'),   # (the stroke grown above 64 px, as step 3's page showed it)
     ('fs/glyphs.c', '    return n > 0 && (size_t)n < cap;', '    return n > 0;'),
     ('fs/glyphs.c', 'stroke-linecap=\\"square\\"', 'stroke-linecap=\\"round\\"'),
-    ('fs/glyphs.c', '    if (a.len != b.len) return false;\n', ''),
-    ('fs/glyphs.c', 'if (fold((unsigned char)a.p[i]) != fold((unsigned char)b.p[i])) return false;', 'if (a.p[i] != b.p[i]) return false;'),
+    ('base/str.c', '    if (a.len != b.len) return false;\n', ''),
+    ('base/str.c', 'if (fold((unsigned char)a.p[i]) != fold((unsigned char)b.p[i])) return false;', 'if (a.p[i] != b.p[i]) return false;'),
     ('fs/glyphs.c', '    if (str_starts_with(type, S("text/"))) return true;\n', ''),
     ('fs/glyphs.c', '        if (str_eq(t, S("text/plain"))) return true;\n', ''),
     ('fs/glyphs.c', '    for (int up = 0; up < MIME_PARENTS_MAX; up++) {\n        int i;\n        if (!strmap_get(&db->parent, t, &i)) return false;', '    for (int up = 0; up <= MIME_PARENTS_MAX; up++) {\n        int i;\n        if (!strmap_get(&db->parent, t, &i)) return false;'),
@@ -3262,7 +3262,7 @@ MUTANTS += [
     ('fs/glyphs.c', '    if (str_starts_with(type, S("video/"))) return GLYPH_VIDEOS;\n', ''),
     ('fs/glyphs.c', '    if (str_starts_with(type, S("audio/"))) return GLYPH_MUSIC;\n', ''),
     ('fs/glyphs.c', '    if (str_starts_with(type, S("font/"))) return GLYPH_FONT;\n', ''),
-    ('fs/glyphs.c', ' || str_eq(type, S("application/x-zerosize"))) {', ') {'),
+    # (Dropped, step 6 code-health review: the x-zerosize branch, which mime_of never reaches)
     ('fs/glyphs.c', 'isize dot = str_find_last(name, \'.\');', 'isize dot = str_find(name, \'.\');'),
     ('fs/glyphs.c', 'Str ext = dot >= 0 ? str_cut(name, dot + 1, name.len) : STR_EMPTY;', 'Str ext = dot >= 0 ? str_cut(name, dot + 1, name.len) : name;'),
     ('fs/glyphs.c', '    if (own >= 0) return (LineGlyph)own;', '    if (own > 0) return (LineGlyph)own;'),

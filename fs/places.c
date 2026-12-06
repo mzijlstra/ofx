@@ -193,10 +193,10 @@ typedef struct {
 // so home keeps its house.
 static void user_dirs_load(Arena *scratch, UserDirs *u)
 {
+    // (Desktop, Templates and Public draw the plain folder, user_dir_glyph's fallback: not kept.)
     static const struct { const char *key; LineGlyph glyph; } KEYS[] = {
-        { "XDG_DESKTOP_DIR", GLYPH_FOLDER },      { "XDG_DOWNLOAD_DIR", GLYPH_DOWNLOADS },  { "XDG_TEMPLATES_DIR", GLYPH_FOLDER },
-        { "XDG_PUBLICSHARE_DIR", GLYPH_FOLDER },  { "XDG_DOCUMENTS_DIR", GLYPH_DOCUMENTS }, { "XDG_MUSIC_DIR", GLYPH_MUSIC },
-        { "XDG_PICTURES_DIR", GLYPH_PICTURES },   { "XDG_VIDEOS_DIR", GLYPH_VIDEOS },
+        { "XDG_DOWNLOAD_DIR", GLYPH_DOWNLOADS }, { "XDG_DOCUMENTS_DIR", GLYPH_DOCUMENTS }, { "XDG_MUSIC_DIR", GLYPH_MUSIC },
+        { "XDG_PICTURES_DIR", GLYPH_PICTURES },  { "XDG_VIDEOS_DIR", GLYPH_VIDEOS },
     };
     *u = (UserDirs){ 0 };
     const char *home = getenv("HOME");
