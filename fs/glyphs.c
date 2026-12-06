@@ -287,7 +287,7 @@ static bool glyph_plain_text(const MimeDb *db, Str type)
     for (int up = 0; up < MIME_PARENTS_MAX; up++) {
         int i;
         if (!strmap_get(&db->parent, t, &i)) return false;
-        t = db->icon_of[i];
+        t = db->parent_of[i];
         if (str_eq(t, S("text/plain"))) return true;
     }
     return false;
@@ -339,7 +339,7 @@ static LineGlyph glyph_of_mime(const MimeDb *db, Str type, Str name)
     for (int up = 0; up < MIME_PARENTS_MAX; up++) {
         int i;
         if (!strmap_get(&db->parent, t, &i)) break;
-        t = db->icon_of[i];
+        t = db->parent_of[i];
         int g = glyph_table(t);
         if (g == GLYPH_ARCHIVE || g == GLYPH_EXECUTABLE) break;
         if (g >= 0) return (LineGlyph)g;

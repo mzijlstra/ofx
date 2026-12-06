@@ -260,12 +260,9 @@ static void test_mime(void)
     put(at("data2/mime/globs2"),
         "50:text/x-tiebreak-later:*.tb\n"
         "50:image/x-other-png:*.png\n");
-    put(at("data1/mime/generic-icons"), "text/x-csrc:text-x-script\nimage/png:image-x-generic\n");
-    put(at("data1/mime/icons"), "application/gzip:package-x-generic\n");
     // A kind of a kind (the first parent kept, the user's dir first), and a loop.
     put(at("data1/mime/subclasses"), "application/x-kid application/x-mom\napplication/x-loop application/x-loop\napplication/x-bare \n");
     put(at("data2/mime/subclasses"), "application/x-kid application/x-shadow\napplication/x-mom application/x-gran\n");
-    put(at("data2/mime/generic-icons"), "text/x-csrc:shadowed\napplication/x-gran:x-office-document\n");
     env_set("XDG_DATA_HOME", at("data1"));
     env_set("XDG_DATA_DIRS", at("data2"));
     MimeDb db;
@@ -309,50 +306,13 @@ static void test_mime(void)
     CHECK_STR(mime_of(&ta, &db, &plain), "application/octet-stream");
     CHECK_STR(mime_of(&ta, &db, &c), "text/x-csrc");   // a glob beats the execute bit
 
-    Str names[MIME_ICON_NAMES];
-    isize n = mime_icon_names(&ta, &db, S("text/x-csrc"), names);
-    CHECK(n == 5);
-    CHECK_STR(names[0], "text-x-csrc");
-    CHECK_STR(names[1], "text-x-script");
-    CHECK_STR(names[2], "text-x-generic");
-    CHECK_STR(names[3], "application-x-generic");
-    CHECK_STR(names[4], "empty");   // a blank page, last (2026-10-27)
-    n = mime_icon_names(&ta, &db, S("application/gzip"), names);
-    CHECK(n == 4);
-    CHECK_STR(names[0], "package-x-generic");
-    CHECK_STR(names[1], "application-gzip");
-    CHECK_STR(names[2], "application-x-generic");
-    CHECK_STR(names[3], "empty");
-    n = mime_icon_names(&ta, &db, S("inode/directory"), names);
-    CHECK(n == 4);
-    CHECK_STR(names[0], "inode-directory");
-    CHECK_STR(names[1], "inode-x-generic");
-    CHECK_STR(names[2], "application-x-generic");
-    // Up the subclasses after the type's own (2026-10-27): its parent's, the parent's parent's with
-    // its generic icon; then the blank page.
-    n = mime_icon_names(&ta, &db, S("application/x-kid"), names);
-    CHECK(n == 6);
-    CHECK_STR(names[0], "application-x-kid");
-    CHECK_STR(names[1], "application-x-generic");
-    CHECK_STR(names[2], "application-x-mom");
-    CHECK_STR(names[3], "application-x-gran");
-    CHECK_STR(names[4], "x-office-document");
-    CHECK_STR(names[5], "empty");
-    // A loop stops after MIME_PARENTS_MAX, within MIME_ICON_NAMES.
-    n = mime_icon_names(&ta, &db, S("application/x-loop"), names);
-    CHECK(n == 2 + MIME_PARENTS_MAX + 1 && n <= MIME_ICON_NAMES);
-    CHECK_STR(names[n - 2], "application-x-loop");
-    CHECK_STR(names[n - 1], "empty");
-    n = mime_icon_names(&ta, &db, S("application/x-bare"), names);   // (a line with no parent)
-    CHECK(n == 3);
-    CHECK_STR(names[1], "application-x-generic");
-    // No generic icon in generic-icons (the system's has none for image/png): the media type's,
-    // the spec's.
-    n = mime_icon_names(&ta, &db, S("image/webp"), names);
-    CHECK(n == 4);
-    CHECK_STR(names[0], "image-webp");
-    CHECK_STR(names[1], "image-x-generic");
-    CHECK_STR(names[2], "application-x-generic");
+    // The subclasses (the line glyphs' walks, fs/glyphs.c): a type's first parent, the user's dir
+    // first; a line with no parent isn't one.
+    int pi;
+    CHECK(strmap_get(&db.parent, S("application/x-kid"), &pi) && str_eq(db.parent_of[pi], S("application/x-mom")));
+    CHECK(strmap_get(&db.parent, S("application/x-mom"), &pi) && str_eq(db.parent_of[pi], S("application/x-gran")));
+    CHECK(strmap_get(&db.parent, S("application/x-loop"), &pi) && str_eq(db.parent_of[pi], S("application/x-loop")));
+    CHECK(!strmap_get(&db.parent, S("application/x-bare"), &pi) && !strmap_get(&db.parent, S("text/x-csrc"), &pi));
     env_restore();
 
     // A file that reads shorter than fstat said (it changed while read): nothing, not a part.
@@ -404,14 +364,15 @@ static void test_icons(void)
 {
     arena_reset(&ta);
     // Child inherits Parent; hicolor last. Sizes: Child has 24 at scales 1 and 2 and 48; Parent
-    // has 16, a Scalable 8-64 and a Threshold 32 (+-2 by default).
+    // has 16, a Scalable 8-64 and a Threshold 32 (+-2 by default). Every folder an apps' one (Open
+    // With's, the only lookup since the line glyphs, 2026-12-06).
     put(at("icons/Child/index.theme"),
         "[Icon Theme]\nName=Child\nInherits=Parent\n"
         "Directories=24x24/places,24x24@2x/places,48x48/places,missing/places\n\n"
-        "[24x24/places]\nSize=24\nType=Fixed\n\n"
-        "[24x24@2x/places]\nSize=24\nScale=2\nType=Fixed\n\n"
-        "[48x48/places]\nSize=48\nType=Fixed\n\n"
-        "[missing/places]\nSize=24\nType=Fixed\n");
+        "[24x24/places]\nSize=24\nType=Fixed\nContext=Apps\n\n"
+        "[24x24@2x/places]\nSize=24\nScale=2\nType=Fixed\nContext=Apps\n\n"
+        "[48x48/places]\nSize=48\nType=Fixed\nContext=Applications\n\n"
+        "[missing/places]\nSize=24\nType=Fixed\nContext=Apps\n");
     put(at("icons/Child/24x24/places/folder.png"), "");
     put(at("icons/Child/24x24@2x/places/folder.png"), "");
     put(at("icons/Child/48x48/places/user-home.png"), "");
@@ -419,19 +380,18 @@ static void test_icons(void)
     put(at("icons/Parent/index.theme"),
         "[Icon Theme]\nName=Parent\nInherits=hicolor, Child\n"   // a loop back to Child: ignored
         "Directories=16x16/mimetypes,scalable/mimetypes,32x32/mimetypes\n"
-        "[16x16/mimetypes]\nSize=16\nType=Fixed\n"
-        "[scalable/mimetypes]\nSize=16\nMinSize=8\nMaxSize=64\nType=Scalable\n"
-        "[32x32/mimetypes]\nSize=32\n");
+        "[16x16/mimetypes]\nSize=16\nType=Fixed\nContext=Apps\n"
+        "[scalable/mimetypes]\nSize=16\nMinSize=8\nMaxSize=64\nType=Scalable\nContext=Apps\n"
+        "[32x32/mimetypes]\nSize=32\nContext=Apps\n");
     put(at("icons/Parent/16x16/mimetypes/text-x-generic.png"), "");
     put(at("icons/Parent/scalable/mimetypes/text-x-csrc.png"), "");
     put(at("icons/Parent/scalable/mimetypes/only-svg.svg"), "");
-    put(at("icons/Parent/scalable/mimetypes/plane-symbolic.svg"), "");   // (F16 step 7d: Airplane Mode's icon)
     put(at("icons/Parent/32x32/mimetypes/image-png.png"), "");
     put(at("icons/Parent/16x16/mimetypes/folder.png"), "");
     put(at("icons/Child/index.theme.extra"), "");
     put(at("icons/Order/index.theme"),
         "[Icon Theme]\nDirectories=48x48/a,16x16/a\nScaledDirectories=24x24@2x/a\n"
-        "[48x48/a]\nSize=48\n[16x16/a]\nSize=16\nType=Fixed\n[24x24@2x/a]\nSize=24\nScale=2\nType=Fixed\n");
+        "[48x48/a]\nSize=48\nContext=Apps\n[16x16/a]\nSize=16\nType=Fixed\nContext=Apps\n[24x24@2x/a]\nSize=24\nScale=2\nType=Fixed\nContext=Apps\n");
     put(at("icons/Order/48x48/a/both.png"), "");
     put(at("icons/Order/16x16/a/both.png"), "");
     put(at("icons/Order/24x24@2x/a/both.png"), "");
@@ -450,7 +410,7 @@ static void test_icons(void)
     env_set("XDG_DATA_HOME", at("datahome"));
     env_set("XDG_DATA_DIRS", root);
     IconDb db;
-    icon_load(&ta, &db, S("Child"));
+    icon_load_apps(&ta, &db, S("Child"));
     CHECK(db.n == 3);
     CHECK_STR(db.t[0].name, "Child");
     CHECK_STR(db.t[1].name, "Parent");
@@ -480,35 +440,24 @@ static void test_icons(void)
     CHECK(strcmp(FIND(24, 1, S("text-x-nothing"), S("text-x-generic")), at("icons/Parent/16x16/mimetypes/text-x-generic.png")) == 0);
     // An earlier name in a later theme beats a later name (a fallback) in an earlier theme.
     CHECK(strcmp(FIND(24, 1, S("text-x-csrc"), S("folder")), at("icons/Parent/scalable/mimetypes/text-x-csrc.png")) == 0);
-    CHECK(strcmp(FIND(48, 1, S("fallback")), at("icons/hicolor/48x48/mimetypes/fallback.png")) == 0);
-    CHECK(strcmp(FIND(48, 1, S("a-place")), at("icons/hicolor/48x48/places/a-place.png")) == 0);
-    CHECK(strcmp(FIND(48, 1, S("an-app")), "") == 0);          // Applications: not read at start
-    CHECK(db.t[2].ndirs == 2);
-    CHECK(icon_context_used(S("Mimetypes"), false) && !icon_context_used(S("Emotes"), false) && icon_context_used(STR_EMPTY, false));
-    CHECK(icon_context_used(S("Status"), false));   // user-trash-full (2026-10-30)
-    CHECK(!icon_context_used(S("Apps"), false) && !icon_context_used(S("Applications"), false));
-    // The apps' own, apart (Open With, F7.3): only Apps folders, an SVG too, a PNG before an SVG.
-    CHECK(icon_context_used(S("Apps"), true) && icon_context_used(S("Applications"), true) && !icon_context_used(S("Places"), true));
-    CHECK(!icon_context_used(STR_EMPTY, true));
+    // Only the apps' folders (Open With, F7.3): hicolor's mimetypes and places aren't read.
+    CHECK(strcmp(FIND(48, 1, S("an-app")), at("icons/hicolor/48x48/apps/an-app.png")) == 0);
+    CHECK(strcmp(FIND(48, 1, S("fallback")), "") == 0 && strcmp(FIND(48, 1, S("a-place")), "") == 0);
+    CHECK(db.t[2].ndirs == 1);
+    CHECK(icon_context_used(S("Apps")) && icon_context_used(S("Applications")));
+    CHECK(!icon_context_used(S("Places")) && !icon_context_used(S("MimeTypes")) && !icon_context_used(STR_EMPTY));
+    // An SVG too, a PNG before an SVG of the same name.
     put(at("icons/hicolor/48x48/apps/vec-app.svg"), "");
-    put(at("icons/hicolor/48x48/apps/an-app.svg"), "");
     put(at("icons/hicolor/48x48/apps/both.svg"), "");   // made before its PNG: read in either order
     put(at("icons/hicolor/48x48/apps/both.png"), "");
     put(at("icons/hicolor/48x48/apps/not-an-icon.txt"), "");
-    IconDb apps_db;
-    icon_load_apps(&ta, &apps_db, S("Child"));
-    CHECK(apps_db.n == 3 && apps_db.t[2].ndirs == 1);
-    const char *af = icon_find(&ta, &apps_db, (Str[]){ S("an-app") }, 1, 48, 1);
-    CHECK(af && strcmp(af, at("icons/hicolor/48x48/apps/an-app.png")) == 0);
-    af = icon_find(&ta, &apps_db, (Str[]){ S("both") }, 1, 48, 1);
-    CHECK(af && strcmp(af, at("icons/hicolor/48x48/apps/both.png")) == 0);
-    af = icon_find(&ta, &apps_db, (Str[]){ S("vec-app") }, 1, 48, 1);
-    CHECK(af && strcmp(af, at("icons/hicolor/48x48/apps/vec-app.svg")) == 0);
-    CHECK(!icon_find(&ta, &apps_db, (Str[]){ S("a-place") }, 1, 48, 1) && !icon_find(&ta, &apps_db, (Str[]){ S("not-an-icon") }, 1, 48, 1));
-    CHECK(strcmp(FIND(48, 1, S("vec-app")), "") == 0);   // the files' lookup takes no SVG
-    CHECK(strcmp(FIND(24, 1, S("only-svg")), "") == 0);       // PNG only
-    CHECK(strcmp(FIND(24, 1, S("plane-symbolic")), "") == 0);   // (a symbolic SVG too: F16 step 7d took those, 7e not)
-    CHECK(strcmp(FIND(24, 1, S("not-an-icon")), "") == 0);
+    icon_load_apps(&ta, &db, S("Child"));
+    CHECK(db.n == 3 && db.t[2].ndirs == 1);
+    CHECK(strcmp(FIND(48, 1, S("both")), at("icons/hicolor/48x48/apps/both.png")) == 0);
+    CHECK(strcmp(FIND(48, 1, S("vec-app")), at("icons/hicolor/48x48/apps/vec-app.svg")) == 0);
+    CHECK(strcmp(FIND(24, 1, S("only-svg")), at("icons/Parent/scalable/mimetypes/only-svg.svg")) == 0);
+    CHECK(strcmp(FIND(24, 1, S("not-an-icon")), at("icons/Child/24x24/places/not-an-icon.svg")) == 0);   // (its .txt in hicolor isn't one)
+    CHECK(strcmp(FIND(48, 1, S("not-an-icon")), at("icons/Child/24x24/places/not-an-icon.svg")) == 0);
     CHECK(strcmp(FIND(24, 1, S("absent")), "") == 0);
     // Threshold 32 +-2: 30 and 34 match it.
     CHECK(strcmp(FIND(30, 1, S("image-png")), at("icons/Parent/32x32/mimetypes/image-png.png")) == 0);
@@ -530,7 +479,7 @@ static void test_icons(void)
     env_set("HOME", at("home"));
     env_set("XDG_DATA_HOME", at("datahome"));
     env_set("XDG_DATA_DIRS", root);
-    icon_load(&ta, &db, S("Order"));
+    icon_load_apps(&ta, &db, S("Order"));
     CHECK(db.n == 2);
     CHECK_STR(db.t[1].name, "hicolor");
     CHECK(db.t[0].ndirs == 3);
@@ -543,10 +492,10 @@ static void test_icons(void)
 
     // A theme that isn't installed (F5.4): its name cut at the last '-' until one is, else
     // Adwaita; never hicolor alone.
-    put(at("icons/Yaru/index.theme"), "[Icon Theme]\nDirectories=24x24/places\n[24x24/places]\nSize=24\nType=Fixed\n");
+    put(at("icons/Yaru/index.theme"), "[Icon Theme]\nDirectories=24x24/places\n[24x24/places]\nSize=24\nType=Fixed\nContext=Apps\n");
     put(at("icons/Yaru/24x24/places/folder.png"), "");
-    put(at("icons/Yaru-sage/index.theme"), "[Icon Theme]\nInherits=Yaru\nDirectories=24x24/places\n[24x24/places]\nSize=24\n");
-    put(at("icons/Adwaita/index.theme"), "[Icon Theme]\nDirectories=24x24/places\n[24x24/places]\nSize=24\n");
+    put(at("icons/Yaru-sage/index.theme"), "[Icon Theme]\nInherits=Yaru\nDirectories=24x24/places\n[24x24/places]\nSize=24\nContext=Apps\n");
+    put(at("icons/Adwaita/index.theme"), "[Icon Theme]\nDirectories=24x24/places\n[24x24/places]\nSize=24\nContext=Apps\n");
     env_set("HOME", at("home"));
     env_set("XDG_DATA_HOME", at("datahome"));
     env_set("XDG_DATA_DIRS", root);
@@ -563,20 +512,20 @@ static void test_icons(void)
         { "Yaru-", "Yaru", 2 },
     };
     for (int k = 0; k < COUNT(FB); k++) {
-        icon_load(&ta, &db, str_from_c(FB[k].asked));
+        icon_load_apps(&ta, &db, str_from_c(FB[k].asked));
         checks++;
         if (db.n != FB[k].n || !str_eq(db.t[0].name, str_from_c(FB[k].first)) || !str_eq(db.t[db.n - 1].name, S("hicolor"))) {
             failures++;
             fprintf(stderr, "icon fallback for '%s': %td themes, first %.*s\n", FB[k].asked, db.n, STR_ARG(db.t[0].name));
         }
     }
-    icon_load(&ta, &db, S("Yaru-grey"));
+    icon_load_apps(&ta, &db, S("Yaru-grey"));
     CHECK(strcmp(FIND(24, 1, S("folder")), at("icons/Yaru/24x24/places/folder.png")) == 0);
     // No Yaru either: Adwaita.
     rename(at("icons/Yaru"), at("icons/Yaru-away"));
-    icon_load(&ta, &db, S("Nothing"));
+    icon_load_apps(&ta, &db, S("Nothing"));
     CHECK(db.n == 2 && str_eq(db.t[0].name, S("Adwaita")));
-    icon_load(&ta, &db, S("Yaru-grey"));
+    icon_load_apps(&ta, &db, S("Yaru-grey"));
     CHECK(db.n == 2 && str_eq(db.t[0].name, S("Adwaita")));
     rename(at("icons/Yaru-away"), at("icons/Yaru"));
     env_restore();
@@ -620,7 +569,7 @@ static void test_icons(void)
     env_set("HOME", at("nohome"));
     env_set("XDG_DATA_HOME", at("nodata"));
     env_set("XDG_DATA_DIRS", at("nodata2"));
-    icon_load(&ta, &db, S("Child"));
+    icon_load_apps(&ta, &db, S("Child"));
     CHECK(db.n == 0);
     CHECK(strcmp(FIND(24, 1, S("folder")), "") == 0);
     env_restore();
@@ -703,18 +652,12 @@ static void test_user_dirs(void)
     env_set("XDG_CONFIG_HOME", NULL);
     UserDirs u;
     user_dirs_load(&ta, &u);
-    CHECK_STR(user_dir_icon(&u, at("uh")), "user-home");
-    CHECK_STR(user_dir_icon(&u, at("uh/Desktop")), "user-desktop");
-    CHECK_STR(user_dir_icon(&u, at("uh/Downloads")), "folder-download");
-    CHECK_STR(user_dir_icon(&u, "/srv/music"), "folder-music");
-    CHECK_STR(user_dir_icon(&u, at("uh/x")), "");
-    CHECK_STR(user_dir_icon(&u, "relative"), "");
     // Their line glyphs (2026-12-06): Desktop and Templates a plain folder, as any other.
     CHECK(user_dir_glyph(&u, at("uh")) == GLYPH_HOME);
     CHECK(user_dir_glyph(&u, at("uh/Desktop")) == GLYPH_FOLDER);
     CHECK(user_dir_glyph(&u, at("uh/Downloads")) == GLYPH_DOWNLOADS);
     CHECK(user_dir_glyph(&u, "/srv/music") == GLYPH_MUSIC);
-    CHECK(user_dir_glyph(&u, at("uh/x")) == GLYPH_FOLDER);
+    CHECK(user_dir_glyph(&u, at("uh/x")) == GLYPH_FOLDER && user_dir_glyph(&u, "relative") == GLYPH_FOLDER);
     CHECK(u.n == 4);
     env_restore();
     put(at("cfg/user-dirs.dirs"), "XDG_PICTURES_DIR=\"$HOME/Pics\"\n");
@@ -722,7 +665,6 @@ static void test_user_dirs(void)
     env_set("XDG_CONFIG_HOME", at("cfg"));
     user_dirs_load(&ta, &u);
     CHECK(u.n == 2);
-    CHECK_STR(user_dir_icon(&u, at("uh/Pics")), "folder-pictures");
     CHECK(user_dir_glyph(&u, at("uh/Pics")) == GLYPH_PICTURES);
     env_restore();
 }
@@ -1579,31 +1521,12 @@ static void test_places(void)
     CHECK(pl.n == 4 && pl.p[1].kind == PL_HOME && places_current(&pl, "/home/m/x") == 1);
     env_restore();
     test_unmounted(&pl);
-    // Icons.
+    // Their line glyphs (2026-12-06): every drive one, the trash full or not.
     UserDirs ud = { 0 };
     snprintf(ud.d[0].path, sizeof ud.d[0].path, "/home/m/Pictures");
-    ud.d[0].icon = S("folder-pictures");
     ud.n = 1;
-    Str names[4];
     Place p = { .kind = PL_BOOKMARK };
-    snprintf(p.path, sizeof p.path, "/home/m/Pictures");
-    CHECK(place_icon_names(&p, &ud, false, names) == 2 && str_eq(names[0], S("folder-pictures")) && str_eq(names[1], S("folder")));
-    p.kind = PL_REMOVABLE;
-    CHECK(place_icon_names(&p, &ud, false, names) == 3 && str_eq(names[0], S("drive-removable-media")) && str_eq(names[1], S("drive-harddisk")));
-    p.kind = PL_ROOT;
-    CHECK(place_icon_names(&p, &ud, false, names) == 2 && str_eq(names[0], S("drive-harddisk")));
-    p.kind = PL_MOUNT;
-    CHECK(place_icon_names(&p, &ud, false, names) == 2 && str_eq(names[0], S("drive-harddisk")));
-    p.kind = PL_TRASH;
-    CHECK(place_icon_names(&p, &ud, false, names) == 2 && str_eq(names[0], S("user-trash")));
-    CHECK(place_icon_names(&p, &ud, true, names) == 3 && str_eq(names[0], S("user-trash-full")) && str_eq(names[1], S("user-trash")));
-    p.kind = PL_MOUNT;   // full is the Trash place's alone
-    CHECK(place_icon_names(&p, &ud, true, names) == 2 && str_eq(names[0], S("drive-harddisk")));
-    p.kind = PL_TRASH;
     snprintf(p.path, sizeof p.path, "/elsewhere");
-    p.kind = PL_BOOKMARK;
-    CHECK(place_icon_names(&p, &ud, false, names) == 1 && str_eq(names[0], S("folder")));
-    // Their line glyphs (2026-12-06): every drive one, the trash full or not.
     ud.d[0].glyph = GLYPH_PICTURES;
     CHECK(glyph_of_place(&p, &ud, true) == GLYPH_FOLDER);
     snprintf(p.path, sizeof p.path, "/home/m/Pictures");

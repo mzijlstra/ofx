@@ -1,6 +1,6 @@
-// The icons: the files' and places' line glyphs (fs/glyphs.c, 2026-12-06), the apps' and the top
-// bar's PNGs and SVGs from the theme, cached by name and size, and the previews' textures. Included
-// by main.c.
+// The icons: the files' and places' line glyphs (fs/glyphs.c, 2026-12-06) and Open With's apps'
+// PNGs and SVGs from the theme, cached by name and size, and the previews' textures. Included by
+// main.c.
 
 // ---- icons ----------------------------------------------------------------------------------
 
@@ -10,10 +10,9 @@ static int window_scale(void)
     return s >= 1.5f ? (int)lroundf(s) : 1;
 }
 
-// Every texture dropped, and the icon theme read again: a theme change, or a new scale.
 // The icon cache emptied (its textures, and the names that find them): a scale change, a cache
-// that filled, the theme's index read anew (icondb.c). The index itself isn't read here: on the
-// main thread it took about 600 ms on Yaru (plan.md step 9, the Doherty check).
+// that filled, the theme's apps' index read anew (icondb.c). The index itself isn't read here
+// (plan.md step 9, the Doherty check).
 static void icon_slots_reset(void)
 {
     for (int i = 0; i < app.nslots; i++)
@@ -78,32 +77,6 @@ static void icon_tex_load(IconSlot *s, const char *file, int px)
         UnloadImage(img);
     }
     if (s->tex.id) SetTextureFilter(s->tex, TEXTURE_FILTER_BILINEAR);
-}
-
-// The texture under key at px, from the first of names the theme has, loaded the first time it is
-// needed; NULL when the cache is full. names NULL: they are the MIME type's (key). A size other
-// than the list's is cached under "<px>:<key>".
-static IconSlot *icon_for_px(Str key, const Str *given, isize ngiven, int px)
-{
-    int k;
-    ArenaMark mark = arena_mark(&scratch);
-    Str slot_key = px == ICON_PX ? key : str_from_c(arena_sprintf(&scratch, "%d:%.*s", px, STR_ARG(key)));
-    if (strmap_get(&app.slot_of, slot_key, &k)) return arena_restore(&scratch, mark), &app.slot[k];
-    if (app.nslots >= app.icons_max) return app.icons_missed = true, arena_restore(&scratch, mark), NULL;
-    Str names[MIME_ICON_NAMES];
-    isize n = given ? ngiven : mime_icon_names(&scratch, &app.mime_db, key, names);
-    IconSlot *s = &app.slot[app.nslots];
-    *s = (IconSlot){ .key = { arena_cstr(&icona, slot_key), slot_key.len } };
-    const char *file = icon_find(&scratch, icondb_files(), given ? given : names, n, px, app.icon_scale);
-    if (file) icon_tex_load(s, file, px);
-    arena_restore(&scratch, mark);
-    strmap_put(&app.slot_of, s->key, app.nslots);
-    return &app.slot[app.nslots++];
-}
-
-static IconSlot *icon_for(Str key, const Str *given, isize ngiven)
-{
-    return icon_for_px(key, given, ngiven, ICON_PX);
 }
 
 // ---- line glyphs (fs/glyphs.c, 2026-12-06) ---------------------------------------------------

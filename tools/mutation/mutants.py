@@ -40,7 +40,7 @@ MUTANTS = [
     (M, "if (type.len == 0 || glob.len == 0) continue;", "if (glob.len == 0) continue;"),
     (M, "cs |= str_eq(str_cut(flags, fat, e), S(\"cs\"));", ""),
     (M, "if (glob_is_literal(glob)) map_best(db, cs ? &db->literal_cs : &db->literal_ci, cs ? glob : lower(a, glob), i);", "if (glob_is_literal(glob)) map_best(db, &db->literal_cs, glob, i);"),
-    (M, "if (strmap_get(m, type, &have)) continue;", ""),
+    # (2026-12-06: the files' icon names, mime_icon_names and place_icon_names, went with the line glyphs; their mutants with them)
     (M, "if (dh && dh[0]) out[n++] = arena_cstr(a, str_from_c(dh));", "if (0) {}"),
     (M, "if (e > at) out[n++] = arena_cstr(a, str_cut(dirs, at, e));", "out[n++] = arena_cstr(a, str_cut(dirs, at, e));"),
     (M, "if (best < 0) best = map_get(&db->literal_ci, low);", ""),
@@ -49,10 +49,6 @@ MUTANTS = [
     (M, "if (best < 0 || glob_better(db, i, best, folded, best_folded)) best = i, best_folded = folded;", "if (best < 0) best = i, best_folded = folded;"),
     (M, "if (e->kind == K_LINK_BROKEN) return S(\"inode/symlink\");", ""),
     (M, "return (e->mode & 0111) ? S(\"application/x-executable\") : S(\"application/octet-stream\");", "return S(\"application/octet-stream\");"),
-    (M, "if (strmap_get(&db->icon, t, &i)) names[n++] = db->icon_of[i];", ""),
-    (M, "if (*p == '/') *p = '-';", ""),
-    (M, "if (strmap_get(&db->generic, t, &i)) names[n++] = db->icon_of[i];", ""),
-    (M, "        if (up == 0) names[n++] = str_from_c(arena_sprintf(a, \"%.*s-x-generic\", STR_ARG(media)));", "        if (up == 0) names[n++] = S(\"text-x-generic\");"),
     # ---- icons
     (I, "in = line.len >= 2 && line.p[line.len - 1] == ']' && str_eq(str_cut(line, 1, line.len - 1), section);", "in = str_eq(str_cut(line, 1, line.len - 1), section);"),
     ('fs/icons.c', '    i64 n = v.len > 9 ? -1 :', '    i64 n = v.len > 10 ? -1 :'),
@@ -61,7 +57,7 @@ MUTANTS = [
     (I, "if (home && home[0]) out[n++] = arena_sprintf(a, \"%s/.icons\", home);", ""),
     (I, "if ((!png && !is_svg) || s.len == 4) continue;", "if (s.len == 4) continue;"),
     (I, "memcpy(grown, names, (size_t)n * sizeof *names), memcpy(kgrown, kind, (size_t)n);", "memcpy(kgrown, kind, (size_t)n);"),
-    (I, "return context.len == 0 || str_eq(context, S(\"Places\")) || str_eq(context, S(\"MimeTypes\")) ||", "return true || str_eq(context, S(\"Places\")) || str_eq(context, S(\"MimeTypes\")) ||"),
+    (I, "return str_eq(context, S(\"Apps\")) || str_eq(context, S(\"Applications\"));", "return true;"),
     (I, "if (depth > 8 || db->n == ICON_THEMES_MAX || icon_has_theme(db, name)) return;", "if (depth > 8 || db->n == ICON_THEMES_MAX) return;"),
     (I, "for (int list = 0; list < 2; list++) {", "for (int list = 0; list < 1; list++) {"),
     (I, ".scale = ini_int(index, sub, S(\"Scale\"), 1),", ".scale = 1,"),
@@ -69,8 +65,8 @@ MUTANTS = [
     (I, ".max = ini_int(index, sub, S(\"MaxSize\"), size),", ".max = size,"),
     (I, ".threshold = ini_int(index, sub, S(\"Threshold\"), 2),", ".threshold = 0,"),
     (I, ".type = str_eq(type, S(\"Fixed\")) ? IT_FIXED : str_eq(type, S(\"Scalable\")) ? IT_SCALABLE : IT_THRESHOLD,", ".type = str_eq(type, S(\"Fixed\")) ? IT_FIXED : IT_THRESHOLD,"),
-    (I, "for (isize at = 0; next_item(inherits, &at, &parent);) icon_add_theme(a, db, bases, nb, parent, depth + 1, apps);", ""),
-    (I, "icon_add_theme(a, db, bases, nb, S(\"hicolor\"), 0, apps);", ""),
+    (I, "for (isize at = 0; next_item(inherits, &at, &parent);) icon_add_theme(a, db, bases, nb, parent, depth + 1);", ""),
+    (I, "icon_add_theme(a, db, bases, nb, S(\"hicolor\"), 0);", ""),
     (I, "if (d->scale != scale) return false;", ""),
     (I, "case IT_SCALABLE: return d->min <= size && size <= d->max;", "case IT_SCALABLE: return d->min <= size;"),
     (I, "default: return d->size - d->threshold <= size && size <= d->size + d->threshold;", "default: return d->size == size;"),
@@ -139,7 +135,6 @@ MUTANTS += [
     (PL, "if (label.len == 0) label = strcmp(path, \"/\") == 0 ? S(\"/\") : path_base(str_from_c(path));", ""),
     (PL, "for (size_t n = strlen(path); n > 1 && path[n - 1] == '/';) path[--n] = 0;", ""),
     (PL, "if (home && home[0]) places_add(pl, PL_HOME, home, S(\"Home\"));", ""),
-    (PL, "    case PL_UNMOUNTED: names[n++] = S(\"drive-removable-media\"), names[n++] = S(\"drive-harddisk\"); break;", "    case PL_UNMOUNTED: names[n++] = S(\"drive-harddisk\"); break;"),
     # ---- F2: find
     ('ui/find.c', "isize i = ((from + dir * k) % l->n + l->n) % l->n;", "isize i = (from + dir * k) % l->n;"),
     ('ui/find.c', "u->find_miss = text.len > 0 && i < 0;", "u->find_miss = i < 0;"),
@@ -489,8 +484,8 @@ MUTANTS += [
     (I, "        while (dash > 0 && name.p[dash - 1] != '-') dash--;", "        while (dash > 0 && name.p[dash - 1] != '-') dash--, dash--;"),
     (I, "        name.len = dash > 1 ? dash - 1 : 0;", "        name.len = dash > 1 ? dash : 0;"),
     (I, "        name.len = dash > 1 ? dash - 1 : 0;", "        name.len = dash - 1;"),
-    (I, "    if (db->n == 0) icon_add_theme(a, db, bases, nb, S(\"Yaru\"), 0, apps);\n", ""),
-    (I, "    if (db->n == 0) icon_add_theme(a, db, bases, nb, S(\"Adwaita\"), 0, apps);\n", ""),
+    (I, "    if (db->n == 0) icon_add_theme(a, db, bases, nb, S(\"Yaru\"), 0);\n", ""),
+    (I, "    if (db->n == 0) icon_add_theme(a, db, bases, nb, S(\"Adwaita\"), 0);\n", ""),
 ]
 # ---- F6: places and drives, the headings, the modes, the state, the status line, the tree, the trash view
 ST, TR = 'fs/state.c', 'fs/tree.c'
@@ -500,7 +495,6 @@ MUTANTS += [
     (PL, "    places_head(pl, \"Drives\");\n", ""),
     (PL, "        if (pl->p[i].kind == PL_TRASH && strcmp(path, TRASH_URI) == 0) return i;\n", ""),
     ('fs/places.c', '        if (pl->p[i].kind == PL_HEAD || pl->p[i].kind == PL_TRASH || place_folderless(pl->p[i].kind)) continue;\n', ''),   # (retargeted, step 8 A)
-    (PL, "        names[n++] = S(\"user-trash\");\n        break;\n", "        break;\n"),
     (PL, "    *size = (i64)v.f_blocks * (i64)v.f_frsize;", "    *size = 0;"),
     ('ui/cursor.c', "    while (ui_side_head(u, i)) i += dir;", "    if (ui_side_head(u, i)) i += dir;"),
     ('ui/cursor.c', "    if (s->top == s->sel && ui_side_head(u, s->sel - 1)) s->top--;\n", ""),
@@ -745,8 +739,6 @@ MUTANTS += [
     (TH, '                ok = true;\n                for (int pass', '                ok = false;\n                for (int pass'),
     (TH, '    im.format = PNG_FORMAT_RGBA;', '    im.format = PNG_FORMAT_BGRA;'),
     (TH, '    isize k = n < s->n - s->at ? n : s->n - s->at;', '    isize k = n;'),
-    (M, '    if (!str_eq(media, S("application"))) names[n++] = S("application-x-generic");\n', ''),
-    (M, '        if (up == 0) names[n++] = str_from_c(arena_sprintf(a, "%.*s-x-generic", STR_ARG(media)));\n', ''),
     # ---- F6.5: the thumbnail cache's cleanup
     ("fs/conf.c", "#define CLEAN_UNUSED_S   (90 * 86400LL)", "#define CLEAN_UNUSED_S   (88 * 86400LL)"),
     ("fs/conf.c", "#define CLEAN_UNUSED_S   (90 * 86400LL)", "#define CLEAN_UNUSED_S   (92 * 86400LL)"),
@@ -1123,13 +1115,11 @@ MUTANTS += [
 ]
 # ---- the apps' icons apart, SVG among them (Michael, 2026-10-26)
 MUTANTS += [
-    (I, "    if (apps) return str_eq(context, S(\"Apps\")) || str_eq(context, S(\"Applications\"));", ""),
-    (I, "    if (apps) return str_eq(context, S(\"Apps\")) || str_eq(context, S(\"Applications\"));", "    if (apps) return str_eq(context, S(\"Apps\"));"),
-    ('fs/icons.c', 'is_svg = svg && str_ends_with(s, S(".svg"));', 'is_svg = str_ends_with(s, S(".svg"));'),   # (retargeted, step 7e)
+    (I, "    return str_eq(context, S(\"Apps\")) || str_eq(context, S(\"Applications\"));", "    return str_eq(context, S(\"Applications\"));"),
+    (I, "    return str_eq(context, S(\"Apps\")) || str_eq(context, S(\"Applications\"));", "    return str_eq(context, S(\"Apps\"));"),
+    ('fs/icons.c', 'is_svg = str_ends_with(s, S(".svg"));', 'is_svg = false;'),   # (retargeted, step 7e; the apps' lookup only, 2026-12-06)
     (I, "        if (!strmap_get(m, names[i], &had) || kind[i] < had) strmap_put(m, names[i], kind[i]);", "        strmap_put(m, names[i], kind[i]);"),
     (I, "kind == 2 ? \"svg\" : \"png\");", "\"png\");"),
-    (I, "    icon_load_ctx(a, db, theme, true);", "    icon_load_ctx(a, db, theme, false);"),
-    (I, "                if (icon_scan(a, d.path, &d.names, apps)) t->dirs[t->ndirs++] = d;", "                if (icon_scan(a, d.path, &d.names, false)) t->dirs[t->ndirs++] = d;"),
 ]
 # ---- F7.3.1: Set as default (Michael, 2026-10-26)
 MUTANTS += [
@@ -1465,14 +1455,9 @@ MUTANTS += [
 ]
 # ---- icons up the subclasses, a blank page last (Michael, 2026-10-27)
 MUTANTS += [
-    (M, "        if (up == 0) names[n++] = str_from_c(arena_sprintf(a, \"%.*s-x-generic\", STR_ARG(media)));", "        names[n++] = str_from_c(arena_sprintf(a, \"%.*s-x-generic\", STR_ARG(media)));"),
-    (M, "        if (!strmap_get(&db->parent, t, &i)) break;", "        break;"),
-    (M, "    for (int up = 0; up <= MIME_PARENTS_MAX; up++) {", "    for (int up = 0; up <= MIME_PARENTS_MAX + 1; up++) {"),
-    (M, "        t = db->icon_of[i];\n", ""),
-    (M, "    names[n++] = S(\"empty\");\n", ""),
     (M, "        if (strmap_get(&db->parent, type, &have)) continue;", ""),
-    (M, "        if (sp <= 0 || sp == line.len - 1 || db->nicons == MIME_GLOBS_MAX) continue;", "        if (sp <= 0 || db->nicons == MIME_GLOBS_MAX) continue;"),
-    (M, "        db->icon_of[db->nicons] = str_trim(str_cut(line, sp + 1, line.len));", "        db->icon_of[db->nicons] = str_cut(line, sp, line.len);"),
+    (M, "        if (sp <= 0 || sp == line.len - 1 || db->nparents == MIME_GLOBS_MAX) continue;", "        if (sp <= 0 || db->nparents == MIME_GLOBS_MAX) continue;"),
+    (M, "        db->parent_of[db->nparents] = str_trim(str_cut(line, sp + 1, line.len));", "        db->parent_of[db->nparents] = str_cut(line, sp, line.len);"),
     (M, "        mime_add_parents(db, read_file(a, arena_sprintf(a, \"%s/mime/subclasses\", dirs[k])));", ""),
 ]
 # ---- F8 review: Paste Into Folder greyed on a folder that takes no new files
@@ -1946,9 +1931,6 @@ MUTANTS += [
 ]
 MUTANTS += [
     # the Trash place's icon, full or empty (2026-10-30)
-    (PL, '        if (trash_full) names[n++] = S("user-trash-full");\n', ''),
-    (PL, '        if (trash_full) names[n++] = S("user-trash-full");\n', '        names[n++] = S("user-trash-full");\n'),
-    ('fs/icons.c', ' || str_eq(context, S("Status"));', ';'),
 ]
 
 # ---- unmounted drives, mounted by a click (2026-10-30)
@@ -2848,7 +2830,6 @@ MUTANTS += [
     ('fs/places.c', '&& place_is_net(pl->p[i].kind) == place_is_net(kind) && strcmp', '&& strcmp'),
     ('fs/places.c', '    return place_ejectable(p) || place_disk_unmountable(p) || p->kind == PL_SHARE;', '    return place_ejectable(p) || p->kind == PL_SHARE;'),
     ('fs/places.c', '    return place_ejectable(p) || place_disk_unmountable(p) || p->kind == PL_SHARE;', '    return place_ejectable(p) || place_disk_unmountable(p);'),
-    ('fs/places.c', '    case PL_SHARE:\n    case PL_NETBM: names[n++] = S("folder-remote"); break;', ''),
     ('ui/helpers.c', '    if (sh.len > 1 && sh.p[0] == \'/\' && ui_under(cw, sh) && label) {', '    if (sh.len > 1 && sh.p[0] == \'/\' && label) {'),
     ('ui/helpers.c', '    if (sh.len > 1 && sh.p[0] == \'/\' && ui_under(cw, sh) && label) {', '    if (sh.len > 1 && sh.p[0] == \'/\' && ui_under(cw, sh)) {'),
     ('ui/helpers.c', '    if (c->seg[i].share) return str_from_c(c->share_label);', ''),
@@ -3293,7 +3274,7 @@ MUTANTS += [
     ('fs/glyphs.c', '    { "text/x-log", GLYPH_DOCUMENTS },\n', ''),
     ('fs/glyphs.c', '    { "text/x-devicetree-binary", GLYPH_FILE },\n', ''),
     ('fs/places.c', '    u->d[0].glyph = GLYPH_HOME;\n', ''),
-    ('fs/places.c', '                u->d[u->n].glyph = KEYS[k].glyph;\n', ''),
+    ('fs/places.c', '                u->d[u->n++].glyph = KEYS[k].glyph;', '                u->n++;'),
     ('fs/places.c', '        if (strcmp(u->d[i].path, path) == 0) return u->d[i].glyph;', '        if (strcmp(u->d[i].path, path) != 0) return u->d[i].glyph;'),
     ('fs/places.c', '    return GLYPH_FOLDER;\n}', '    return GLYPH_FILE;\n}'),
     ('fs/places.c', '    case PL_UNMOUNTED: return GLYPH_DRIVE;', '    case PL_UNMOUNTED: return GLYPH_FOLDER;'),

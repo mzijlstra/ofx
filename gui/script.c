@@ -565,12 +565,13 @@ static void script_state(char *out, size_t cap)
     state_word(owtext, sizeof owtext, (Str){ app.ui.ow.filter.b, app.ui.ow.filter.len });
     isize owsel = app.ui.panel == UI_PANEL_OW && app.ui.ow.list.n > 0 ? app.ui.ow_idx[app.ui.ow.list.sel] : -1;
     snprintf(owapp, sizeof owapp, "%.*s", owsel >= 0 ? (int)ow.apps.a[owsel].id.len : 1, owsel >= 0 ? ow.apps.a[owsel].id.p : "-");
-    // The icon drawn for that app: its file's name ("-" none).
+    // The icon drawn for that app: its file's name, glyph:executable for the fallback ("-" none).
     const char *owicon = "-";
     char owicontheme[64] = "-";
     if (owsel >= 0) {
         IconSlot *ic = ow_icon(owsel);
-        if (ic && ic->file[0]) owicon = strrchr(ic->file, '/') ? strrchr(ic->file, '/') + 1 : ic->file;
+        if (!ic) owicon = "glyph:executable";
+        else if (ic->file[0]) owicon = strrchr(ic->file, '/') ? strrchr(ic->file, '/') + 1 : ic->file;
         // (the icon theme it came from: what a theme change while the panel is up changes, plan.md step 9)
         const char *th = ic && ic->file[0] ? strstr(ic->file, "/icons/") : NULL;
         if (th) snprintf(owicontheme, sizeof owicontheme, "%.*s", (int)strcspn(th + 7, "/"), th + 7);

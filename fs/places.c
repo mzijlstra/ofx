@@ -2,7 +2,7 @@
 // under a heading row: Places, with Home first, the GTK bookmarks (shared with Nemo) and Trash
 // last; Drives, with `/` and what is mounted under /mnt, /media or /run/media, each with its size
 // and free space. A path appears once in each section, at its first place in it. Also the XDG user
-// directories, for their icons, and a GTK bookmarks line's parts (Edit Bookmarks' too).
+// directories, for their glyphs, and a GTK bookmarks line's parts (Edit Bookmarks' too).
 
 #include "../base/base.h"
 
@@ -180,7 +180,6 @@ static void places_add_mounts(Arena *scratch, Places *pl, Str text, const char *
 
 typedef struct {
     char      path[4096];
-    Str       icon;
     LineGlyph glyph;   // its line glyph (fs/glyphs.c): home, downloads, documents and the media ones; else a folder
 } UserDir;
 
@@ -190,21 +189,19 @@ typedef struct {
 } UserDirs;
 
 // $HOME and the folders in ~/.config/user-dirs.dirs (XDG_DOWNLOAD_DIR="$HOME/Downloads/"), with
-// the icon each gets. A key pointing at $HOME itself (Michael's TEMPLATES, PUBLICSHARE) is skipped,
-// so home keeps user-home.
+// the glyph each gets. A key pointing at $HOME itself (Michael's TEMPLATES, PUBLICSHARE) is skipped,
+// so home keeps its house.
 static void user_dirs_load(Arena *scratch, UserDirs *u)
 {
-    static const struct { const char *key; const char *icon; LineGlyph glyph; } KEYS[] = {
-        { "XDG_DESKTOP_DIR", "user-desktop", GLYPH_FOLDER },       { "XDG_DOWNLOAD_DIR", "folder-download", GLYPH_DOWNLOADS },
-        { "XDG_TEMPLATES_DIR", "folder-templates", GLYPH_FOLDER }, { "XDG_PUBLICSHARE_DIR", "folder-publicshare", GLYPH_FOLDER },
-        { "XDG_DOCUMENTS_DIR", "folder-documents", GLYPH_DOCUMENTS }, { "XDG_MUSIC_DIR", "folder-music", GLYPH_MUSIC },
-        { "XDG_PICTURES_DIR", "folder-pictures", GLYPH_PICTURES },   { "XDG_VIDEOS_DIR", "folder-videos", GLYPH_VIDEOS },
+    static const struct { const char *key; LineGlyph glyph; } KEYS[] = {
+        { "XDG_DESKTOP_DIR", GLYPH_FOLDER },      { "XDG_DOWNLOAD_DIR", GLYPH_DOWNLOADS },  { "XDG_TEMPLATES_DIR", GLYPH_FOLDER },
+        { "XDG_PUBLICSHARE_DIR", GLYPH_FOLDER },  { "XDG_DOCUMENTS_DIR", GLYPH_DOCUMENTS }, { "XDG_MUSIC_DIR", GLYPH_MUSIC },
+        { "XDG_PICTURES_DIR", GLYPH_PICTURES },   { "XDG_VIDEOS_DIR", GLYPH_VIDEOS },
     };
     *u = (UserDirs){ 0 };
     const char *home = getenv("HOME");
     if (!home || !home[0]) return;
     snprintf(u->d[0].path, sizeof u->d[0].path, "%s", home);
-    u->d[0].icon = S("user-home");
     u->d[0].glyph = GLYPH_HOME;
     u->n = 1;
     ArenaMark mark = arena_mark(scratch);
@@ -224,19 +221,10 @@ static void user_dirs_load(Arena *scratch, UserDirs *u)
         for (int k = 0; k < COUNT(KEYS); k++)
             if (str_eq(key, str_from_c(KEYS[k].key))) {
                 snprintf(u->d[u->n].path, sizeof u->d[u->n].path, "%s", path);
-                u->d[u->n].glyph = KEYS[k].glyph;
-                u->d[u->n++].icon = str_from_c(KEYS[k].icon);
+                u->d[u->n++].glyph = KEYS[k].glyph;
             }
     }
     arena_restore(scratch, mark);
-}
-
-// The icon a folder at path gets, STR_EMPTY for a plain one.
-static Str user_dir_icon(const UserDirs *u, const char *path)
-{
-    for (int i = 0; i < u->n; i++)
-        if (strcmp(u->d[i].path, path) == 0) return u->d[i].icon;
-    return STR_EMPTY;
 }
 
 // The glyph a folder at path gets: its user dir's, else a plain folder's.
@@ -444,32 +432,6 @@ static int places_current(const Places *pl, const char *path)
         if (path_within(path, p) && (best < 0 || n > best_n)) best = i, best_n = n;
     }
     return best;
-}
-
-// The icon names for a place, most specific first (at most 3).
-static isize place_icon_names(const Place *p, const UserDirs *u, bool trash_full, Str *names)
-{
-    isize n = 0;
-    switch (p->kind) {
-    case PL_ROOT:
-    case PL_MOUNT: names[n++] = S("drive-harddisk"); break;
-    case PL_REMOVABLE:
-    case PL_UNMOUNTED: names[n++] = S("drive-removable-media"), names[n++] = S("drive-harddisk"); break;
-    case PL_SHARE:
-    case PL_NETBM: names[n++] = S("folder-remote"); break;
-    case PL_BROWSE: names[n++] = S("network-workgroup"), names[n++] = S("network-server"); break;   // (Yaru's and Adwaita's, PNGs)
-    case PL_TRASH:   // full: when any trash folder holds something (2026-10-30)
-        if (trash_full) names[n++] = S("user-trash-full");
-        names[n++] = S("user-trash");
-        break;
-    default: {
-        Str special = user_dir_icon(u, p->path);
-        if (special.len) names[n++] = special;
-        break;
-    }
-    }
-    names[n++] = S("folder");
-    return n;
 }
 
 // A place's glyph (fs/glyphs.c): a drive's, mounted or not, fixed or removable, is one; a share's

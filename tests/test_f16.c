@@ -1581,10 +1581,8 @@ static void test_places_net(void)
     CHECK(!place_folderless(PL_BROWSE) && !place_connects(PL_BROWSE) && !place_is_drive(PL_BROWSE) && place_is_net(PL_BROWSE));
     CHECK(place_connects(PL_NETBM) && !place_connects(PL_SHARE) && place_folderless(PL_NETBM) && place_folderless(PL_UNMOUNTED) && !place_folderless(PL_SHARE) && !place_folderless(PL_MOUNT));
     CHECK(place_is_net(PL_SHARE) && place_is_net(PL_NETBM) && !place_is_net(PL_MOUNT));
-    Str names[3];
-    CHECK(place_icon_names(&pl.p[1], &(UserDirs){ 0 }, false, names) == 3 && str_eq(names[0], S("network-workgroup")) && str_eq(names[1], S("network-server")));
-    CHECK(place_icon_names(&pl.p[2], &(UserDirs){ 0 }, false, names) == 2 && str_eq(names[0], S("folder-remote")));
-    CHECK(place_icon_names(&pl.p[4], &(UserDirs){ 0 }, false, names) == 2 && str_eq(names[0], S("folder-remote")));
+    CHECK(glyph_of_place(&pl.p[1], &(UserDirs){ 0 }, false) == GLYPH_NETWORK);   // (their line glyphs, 2026-12-06)
+    CHECK(glyph_of_place(&pl.p[2], &(UserDirs){ 0 }, false) == GLYPH_SHARE && glyph_of_place(&pl.p[4], &(UserDirs){ 0 }, false) == GLYPH_SHARE);
     Places none = { 0 };
     places_load_net(&ta, &none, at("places/none"), S(""));
     CHECK(none.n == 2 && none.p[1].kind == PL_BROWSE);   // (step 7e: the heading and Browse Network, always)

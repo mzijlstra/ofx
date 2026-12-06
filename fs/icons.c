@@ -1,9 +1,8 @@
-// The freedesktop icon theme lookup (Icon Theme Specification 0.13), PNG only: raylib loads PNG,
-// and Yaru ships every size as PNG (docs/plan.md, "Icons").
+// The freedesktop icon theme lookup (Icon Theme Specification 0.13), for the apps' icons in Open
+// With (F7.3) only: files and places are drawn as line glyphs since 2026-12-06 (fs/glyphs.c).
 //
-// At start the theme, its Inherits chain (depth first, as the spec's FindIcon) and hicolor are
-// read: each one's index.theme and, per subdirectory and base dir, the PNG names in it (of the
-// contexts ofx uses). A lookup
+// The theme, its Inherits chain (depth first, as the spec's FindIcon) and hicolor are read: each
+// one's index.theme and, per Apps subdirectory and base dir, the PNG and SVG names in it. A lookup
 // is then map probes, no file system calls. Base dirs: ~/.icons, then icons/ under every XDG data
 // dir.
 
@@ -20,7 +19,7 @@ typedef struct {
     const char *path;   // the directory, absolute
     int         size, scale, min, max, threshold;
     IconType    type;
-    StrMap      names;  // the PNGs in it, without ".png"
+    StrMap      names;  // the PNGs and SVGs in it, without ".png" or ".svg"
 } IconDir;
 
 typedef struct {
@@ -85,9 +84,9 @@ static isize icon_bases(Arena *a, const char **out, isize max)
     return n;
 }
 
-// The PNG names in dir into m (sized to them), and with svg the SVG ones too (a name with both:
-// the PNG); the value is 1 for a PNG, 2 for an SVG. False when dir isn't there.
-static bool icon_scan(Arena *a, const char *dir, StrMap *m, bool svg)
+// The PNG and SVG names in dir into m (sized to them; a name with both: the PNG); the value is 1
+// for a PNG, 2 for an SVG. False when dir isn't there.
+static bool icon_scan(Arena *a, const char *dir, StrMap *m)
 {
     DIR *d = opendir(dir);
     if (!d) return false;
@@ -96,7 +95,7 @@ static bool icon_scan(Arena *a, const char *dir, StrMap *m, bool svg)
     u8 *kind = arena_new(a, u8, cap);
     for (struct dirent *de; (de = readdir(d));) {
         Str s = str_from_c(de->d_name);
-        bool png = str_ends_with(s, S(".png")), is_svg = svg && str_ends_with(s, S(".svg"));
+        bool png = str_ends_with(s, S(".png")), is_svg = str_ends_with(s, S(".svg"));
         if ((!png && !is_svg) || s.len == 4) continue;
         if (n == cap) {
             Str *grown = arena_new(a, Str, cap * 2);
@@ -116,16 +115,10 @@ static bool icon_scan(Arena *a, const char *dir, StrMap *m, bool svg)
     return true;
 }
 
-// ofx asks only for folder, drive and file icons, which themes keep under Places, Devices and
-// MimeTypes, the top bar's search (edit-find, under Actions), and the full trash (user-trash-full,
-// under Status as the spec has it: 54 folders more in Yaru, 3 ms and 99 KiB, 2026-10-30); hicolor's
-// 600-odd app directories would take most of the start-up. A directory that names no context is read too.
-// The apps' own (Apps) are read apart, when Open With opens (icon_load_apps, Michael 2026-10-26).
-static bool icon_context_used(Str context, bool apps)
+// Only the apps' folders: Open With asks for nothing else.
+static bool icon_context_used(Str context)
 {
-    if (apps) return str_eq(context, S("Apps")) || str_eq(context, S("Applications"));
-    return context.len == 0 || str_eq(context, S("Places")) || str_eq(context, S("MimeTypes")) ||
-           str_eq(context, S("Mimetypes")) || str_eq(context, S("Devices")) || str_eq(context, S("Actions")) || str_eq(context, S("Status"));
+    return str_eq(context, S("Apps")) || str_eq(context, S("Applications"));
 }
 
 static bool icon_has_theme(const IconDb *db, Str name)
@@ -136,7 +129,7 @@ static bool icon_has_theme(const IconDb *db, Str name)
 }
 
 // Reads theme `name` (unless it is in already), then, depth first, every theme it inherits.
-static void icon_add_theme(Arena *a, IconDb *db, const char **bases, isize nb, Str name, int depth, bool apps)
+static void icon_add_theme(Arena *a, IconDb *db, const char **bases, isize nb, Str name, int depth)
 {
     if (depth > 8 || db->n == ICON_THEMES_MAX || icon_has_theme(db, name)) return;
     Str index = STR_EMPTY;
@@ -150,7 +143,7 @@ static void icon_add_theme(Arena *a, IconDb *db, const char **bases, isize nb, S
         Str sub;
         for (isize at = 0; next_item(subs[list], &at, &sub);) {
             int size = ini_int(index, sub, S("Size"), 0);
-            if (size <= 0 || !icon_context_used(ini_get(index, sub, S("Context")), apps)) continue;
+            if (size <= 0 || !icon_context_used(ini_get(index, sub, S("Context")))) continue;
             Str type = ini_get(index, sub, S("Type"));
             IconDir proto = {
                 .size = size,
@@ -163,47 +156,35 @@ static void icon_add_theme(Arena *a, IconDb *db, const char **bases, isize nb, S
             for (isize b = 0; b < nb && t->ndirs < ICON_DIRS_MAX; b++) {
                 IconDir d = proto;
                 d.path = arena_sprintf(a, "%s/%.*s/%.*s", bases[b], STR_ARG(name), STR_ARG(sub));
-                if (icon_scan(a, d.path, &d.names, apps)) t->dirs[t->ndirs++] = d;
+                if (icon_scan(a, d.path, &d.names)) t->dirs[t->ndirs++] = d;
             }
         }
     }
     Str inherits = ini_get(index, S("Icon Theme"), S("Inherits")), parent;
-    for (isize at = 0; next_item(inherits, &at, &parent);) icon_add_theme(a, db, bases, nb, parent, depth + 1, apps);
+    for (isize at = 0; next_item(inherits, &at, &parent);) icon_add_theme(a, db, bases, nb, parent, depth + 1);
 }
 
 // The theme named and what it inherits, then hicolor. A theme that isn't installed gives way to its
 // name cut at the last '-', again until one is (Yaru-grey, Yaru-sage-dark: Yaru, Yaru-sage):
 // Omarchy's vantablack and white themes name Yaru-gray and
-// Yaru-grey, which no package ships (omacom/omarchy#14851), and hicolor alone has no file or
-// folder icons. Then plain Yaru (Omarchy installs it), then Adwaita, GTK's own fallback, last:
-// GTK draws its SVGs, ofx only PNGs, and Adwaita has a few dozen PNGs, most of them 16 px. No
-// name (no icons.theme) takes the same way.
-static void icon_load_ctx(Arena *a, IconDb *db, Str theme, bool apps)
+// Yaru-grey, which no package ships (omacom/omarchy#14851), and hicolor alone has few
+// apps' icons. Then plain Yaru (Omarchy installed it until 2026-12-04), then Adwaita, GTK's own
+// fallback, last. No name (no icons.theme) takes the same way. Read off the main thread
+// (gui/icondb.c), into its own arena.
+static void icon_load_apps(Arena *a, IconDb *db, Str theme)
 {
     *db = (IconDb){ 0 };
     const char *bases[ICON_BASES_MAX];
     isize nb = icon_bases(a, bases, ICON_BASES_MAX);
     for (Str name = theme; name.len && db->n == 0;) {
-        icon_add_theme(a, db, bases, nb, name, 0, apps);
+        icon_add_theme(a, db, bases, nb, name, 0);
         isize dash = name.len;
         while (dash > 0 && name.p[dash - 1] != '-') dash--;
         name.len = dash > 1 ? dash - 1 : 0;
     }
-    if (db->n == 0) icon_add_theme(a, db, bases, nb, S("Yaru"), 0, apps);
-    if (db->n == 0) icon_add_theme(a, db, bases, nb, S("Adwaita"), 0, apps);
-    icon_add_theme(a, db, bases, nb, S("hicolor"), 0, apps);
-}
-
-static void icon_load(Arena *a, IconDb *db, Str theme)
-{
-    icon_load_ctx(a, db, theme, false);
-}
-
-// The apps' icons of the same chain, SVG ones too (Open With, F7.3): read when the panel opens,
-// into its own arena, and dropped with it.
-static void icon_load_apps(Arena *a, IconDb *db, Str theme)
-{
-    icon_load_ctx(a, db, theme, true);
+    if (db->n == 0) icon_add_theme(a, db, bases, nb, S("Yaru"), 0);
+    if (db->n == 0) icon_add_theme(a, db, bases, nb, S("Adwaita"), 0);
+    icon_add_theme(a, db, bases, nb, S("hicolor"), 0);
 }
 
 // ---- lookup ---------------------------------------------------------------------------------
@@ -260,8 +241,8 @@ static const IconDir *icon_in_theme(const IconTheme *t, Str name, int size, int 
 
 // The file for the first of names any theme in the chain has, at size logical pixels on a
 // scale-`scale` output; into a. NULL when there is none. Name by name, not the spec's FindBestIcon
-// (theme by theme): ofx's lists end in generic fallbacks (folder, text-x-generic), and Yaru-magenta
-// has a folder but no drive, so theme-first drew the drives as folders (2026-10-20).
+// (theme by theme): a later name is a fallback, and a theme that has it shouldn't win over one
+// that has the name asked for (2026-10-20, Yaru-magenta's drives).
 static const char *icon_find(Arena *a, const IconDb *db, const Str *names, isize nnames, int size, int scale)
 {
     for (isize k = 0; k < nnames; k++)

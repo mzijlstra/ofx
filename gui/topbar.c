@@ -3,12 +3,6 @@
 
 // ---- the top bar (F4) -----------------------------------------------------------------------
 
-static IconSlot *named_icon(const char *name)
-{
-    Str n = str_from_c(name);
-    return icon_for(n, &n, 1);
-}
-
 // The top bar's chevrons, drawn as two lines each (Nemo's look; the theme has its arrows only as
 // SVG, which ofx doesn't draw). Clay hands the data back to draw_custom at render time; it lives in
 // the frame arena, which outlasts the frame's render.

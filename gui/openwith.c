@@ -184,11 +184,10 @@ static void open_marked(void)
 // ---- the panel ----------------------------------------------------------------------------------
 
 // App i's icon: Icon= a name the theme's app folders have (PNG or SVG), a PNG or SVG of that name
-// in a data dir's pixmaps/ (Spotify's, hyprmon's), or a file's own path; else the generic one,
-// every frame (the first is all an idle window shows).
+// in a data dir's pixmaps/ (Spotify's, hyprmon's), or a file's own path; NULL for none (the row
+// draws the executable's line glyph: ow_icon_box).
 static IconSlot *ow_icon(isize i)
 {
-    Str generic = S("application-x-executable");
     IconSlot *s = &ow.icon[i];
     if (!ow.icon_tried[i]) {
         ow.icon_tried[i] = true;
@@ -210,7 +209,16 @@ static IconSlot *ow_icon(isize i)
         if (file) icon_tex_load(s, file, ICON_PX);
         arena_restore(&scratch, mark);
     }
-    return s->tex.id ? s : icon_for(generic, &generic, 1);
+    return s->tex.id ? s : NULL;
+}
+
+// App i's icon in its row: its own, else the executable's glyph in the foreground (2026-12-06: the
+// theme's application-x-executable before, from the files' icon index that the glyphs replaced).
+static void ow_icon_box(Clay_ElementId id, isize i, const Theme *t)
+{
+    IconSlot *s = ow_icon(i);
+    if (s) icon_box(id, s, ICON_PX);
+    else glyph_box(id, GLYPH_EXECUTABLE, ICON_PX, cc(t->fg));
 }
 
 // The rows the list shows for a window h high: OW_ROWS_MAX, fewer in a small window.
@@ -307,7 +315,7 @@ static void layout_ow_panel(void)
                                                           .childAlignment = { .y = CLAY_ALIGN_Y_CENTER } },
                                               .backgroundColor = bg,
                                               .border = { .color = first && v > 0 ? mix(t->fg_dim, t->bg_light, 0.3f) : bg, .width = { .top = first && v > 0 ? 1 : 0 } } }) {
-                    icon_box(CLAY_IDI("ow-icon", r), ow_icon(i), ICON_PX);
+                    ow_icon_box(CLAY_IDI("ow-icon", r), i, t);
                     text(fit(p->name, OW_W - 260, false), cc(t->fg));
                     CLAY_AUTO_ID({ .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIT(0) } } }) {}
                     if (first && p->section < AS_NONE) text(cz(SECTION[p->section]), cc(t->fg_dim));
