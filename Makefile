@@ -53,6 +53,10 @@ build/ofx-%: tools/%.c $(HELPER_DEPS) | build
 build/release/ofx-%: tools/%.c $(HELPER_DEPS) | build/release
 	$(CC) $(CFLAGS) $(IMG_INC) $(RELEASE) -o $@ $< $(IMG_LIBS) $(HELPER_LIBS_$*)$(if $(HELPER_LIBS_$*), )-lm
 
+# The line glyphs (fs/glyphs.c, 2026-12-06): checked by make test, drawn on a sheet for a look.
+build/glyph-sheet: tools/glyph-sheet.c $(HELPER_DEPS) vendor/nanosvg/nanosvg.h vendor/nanosvg/nanosvgrast.h | build
+	$(CC) $(CFLAGS) $(IMG_INC) -isystem vendor/nanosvg $(DEBUG) -o $@ $< $(IMG_LIBS) -lm
+
 # The tests warn of a function nothing calls: they take in every fs/ and ui/ function, so one unused
 # there is dead (2026-10-28: state_save had 20 checks on code ofx no longer ran). The binaries can't:
 # each takes in all of fs/ and uses part of it.
@@ -60,10 +64,11 @@ build/test: $(wildcard tests/*.c) $(wildcard base/*.c base/*.h fs/*.c ui/*.c) gu
 	$(CC) $(CFLAGS) -Wunused-function $(IMG_INC) -isystem vendor/raylib/src/external/glfw/include $(DEBUG) -o $@ tests/test.c $(IMG_LIBS) -lm
 
 # Then ofx-clean as its timer runs it, reading ofx.conf (a scratch cache and config, the guard on),
-# ofx-list's --do with the guard on, as the GUI tests run it, and the mutant lists still matching the
-# code.
-test: build/test build/ofx-clean build/ofx-list
+# ofx-list's --do with the guard on, as the GUI tests run it, the glyphs, and the mutant lists still
+# matching the code.
+test: build/test build/ofx-clean build/ofx-list build/glyph-sheet
 	./build/test
+	./build/glyph-sheet --check
 	tests/clean/run.sh "$(CURDIR)/build/ofx-clean"
 	tests/list/run.sh "$(CURDIR)/build/ofx-list"
 	python3 -B tools/mutation/check.py

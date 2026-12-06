@@ -836,6 +836,23 @@ step's page before it is kept.
    seeing steps 2 and 3 beside them.
 6. **The code-health review and cleanup** (AGENTS.md), then merge and `make install` on his go.
 
+**Step 1 done (2026-12-06):** `fs/glyphs.c` (24 glyphs, the type `LineGlyph`: `Glyph` is
+gui/font.c's letter), `glyph_of_mime`; `glyph_of_place` and `user_dir_glyph` in fs/places.c (a
+place is defined there, after glyphs.c); `build/glyph-sheet --check` in `make test` (each path
+parses, one shape, inside 2..22 of the grid so a stroke up to 4 units, 1.6 px on a 10 px glyph, is
+drawn whole; inked at 24 px); `ofx-probe` prints each entry's glyph. What the real MIME database
+settled, against 109 sample names and all 1,125 of its types:
+- **One step past Folio:** a type that is a kind of a code type up the subclasses is code. Tiled's
+  `*.tsx` (XML, 2026-10-27) and a notebook's `*.ipynb` (JSON) were a page and the blank page; 40 of
+  the 1,125 types change so, all XML or JSON kinds (glTF, GeoJSON, Glade, appstream). Only code is
+  inherited: up the subclasses a Python script is also a program, an ODF drawing a zip.
+- **A broken link:** a glyph of ofx's own, `broken`, the page crossed out: today's icon tells one
+  apart (Adwaita's `inode-symlink`), Folio has none.
+- **Not fixed here:** `*.otf` is a tie in shared-mime-info's globs (ODF formula template and
+  `font/otf`, both weight 50); ofx takes the first, as for the icon today, so a font file shows the
+  blank page. xdgmime settles it by the file's content, which ofx doesn't read.
+- Desktop, Templates and Public: a plain folder; Home's house only on home itself.
+
 **Later list (line icons):** round caps and corners on themes that round their windows; previews in
 the list's rows, as Folio shows them.
 

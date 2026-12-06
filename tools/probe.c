@@ -1,5 +1,5 @@
-// ofx-probe DIR [SIZE SCALE]: the listing as ofx sees it, one line per entry (kind, MIME type, icon
-// file), from the real MIME database, icon theme and Omarchy theme. No window: fs/ only.
+// ofx-probe DIR [SIZE SCALE]: the listing as ofx sees it, one line per entry (name, MIME type, line
+// glyph, icon file), from the real MIME database, icon theme and Omarchy theme. No window: fs/ only.
 // ofx-probe --conf: the ofx.conf Preferences writes (F10), for the README's copy (ui/ for its keys).
 #include "../base/base.c"
 #include "../fs/fs.c"
@@ -42,15 +42,17 @@ int main(int argc, char **argv)
         const Entry *e = &l.e[i];
         Str type = mime_of(&a, &db, e), names[MIME_ICON_NAMES];
         isize n = 0;
+        const char *path = arena_sprintf(&a, "%s/%.*s", argv[1], STR_ARG(e->name));
+        LineGlyph g = kind_is_dir(e->kind) ? user_dir_glyph(&u, path) : glyph_of_mime(&db, type, e->name);
         if (kind_is_dir(e->kind)) {
-            Str special = user_dir_icon(&u, arena_sprintf(&a, "%s/%.*s", argv[1], STR_ARG(e->name)));
+            Str special = user_dir_icon(&u, path);
             if (special.len) names[n++] = special;
             names[n++] = S("folder");
         } else {
             n = mime_icon_names(&a, &db, type, names);
         }
         const char *f = icon_find(&a, &icons, names, n, size, scale);
-        printf("%-28.*s %-34.*s %s\n", STR_ARG(e->name), STR_ARG(type), f ? f : "-");
+        printf("%-28.*s %-34.*s %-12.*s %s\n", STR_ARG(e->name), STR_ARG(type), STR_ARG(glyph_name(g)), f ? f : "-");
     }
     return 0;
 }

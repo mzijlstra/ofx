@@ -11,6 +11,7 @@
 #include "farcache.c"   // (what far children last said, for gui/fartree.c and fartrash.c; step 10's code-health review)
 #include "mime.c"
 #include "icons.c"
+#include "glyphs.c"   // (the line glyphs, 2026-12-06; after mime.c: a type's parents; before places.c: a place's)
 #include "theme.c"
 #include "connect.c"   // (F16 step 4: Connect to Server's address and what gio says; before places.c: a share's name)
 #include "places.c"

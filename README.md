@@ -571,7 +571,8 @@ search-skip = node_modules
 ## License
 
 MIT (`LICENSE`). The vendored raylib, Clay and nanosvg are zlib-licensed (their own files under
-`vendor/`).
+`vendor/`). The line glyphs (`fs/glyphs.c`) are Folio's (David Heinemeier Hansson, MIT: its notice
+in `LICENSE`).
 
 `base/` (arenas, strings), `gui/font.c` and `gui/render.c` come from uml-viewer, the author's own
 C take on [Uncle Bob's uml-viewer](https://github.com/unclebob/uml-viewer) (Clojure, BSD Zero
@@ -582,6 +583,6 @@ Clause), which showed the way: raylib and Clay in C, Wayland-native.
 `make test` runs the unit tests. `tools/mutation/run.py` mutates `fs/` and `ui/` one site at a
 time against them, `tools/mutation/gui.py` the window against the GUI scripts. GUI scripts run in
 a private headless weston, never on the desktop: see `AGENTS.md` and `tests/gui/run.sh`.
-`build/ofx-probe DIR` prints a folder as ofx sees it (types and icon files), without a window.
+`build/ofx-probe DIR` prints a folder as ofx sees it (types, line glyphs and icon files), without a window.
 `build/ofx-clean` is the cache's cleanup: it deletes in `~/.cache/thumbnails`, so try it with
 `--dry-run`, or with `XDG_CACHE_HOME` on a copy.

@@ -709,6 +709,12 @@ static void test_user_dirs(void)
     CHECK_STR(user_dir_icon(&u, "/srv/music"), "folder-music");
     CHECK_STR(user_dir_icon(&u, at("uh/x")), "");
     CHECK_STR(user_dir_icon(&u, "relative"), "");
+    // Their line glyphs (2026-12-06): Desktop and Templates a plain folder, as any other.
+    CHECK(user_dir_glyph(&u, at("uh")) == GLYPH_HOME);
+    CHECK(user_dir_glyph(&u, at("uh/Desktop")) == GLYPH_FOLDER);
+    CHECK(user_dir_glyph(&u, at("uh/Downloads")) == GLYPH_DOWNLOADS);
+    CHECK(user_dir_glyph(&u, "/srv/music") == GLYPH_MUSIC);
+    CHECK(user_dir_glyph(&u, at("uh/x")) == GLYPH_FOLDER);
     CHECK(u.n == 4);
     env_restore();
     put(at("cfg/user-dirs.dirs"), "XDG_PICTURES_DIR=\"$HOME/Pics\"\n");
@@ -717,6 +723,7 @@ static void test_user_dirs(void)
     user_dirs_load(&ta, &u);
     CHECK(u.n == 2);
     CHECK_STR(user_dir_icon(&u, at("uh/Pics")), "folder-pictures");
+    CHECK(user_dir_glyph(&u, at("uh/Pics")) == GLYPH_PICTURES);
     env_restore();
 }
 
@@ -1596,6 +1603,22 @@ static void test_places(void)
     snprintf(p.path, sizeof p.path, "/elsewhere");
     p.kind = PL_BOOKMARK;
     CHECK(place_icon_names(&p, &ud, false, names) == 1 && str_eq(names[0], S("folder")));
+    // Their line glyphs (2026-12-06): every drive one, the trash full or not.
+    ud.d[0].glyph = GLYPH_PICTURES;
+    CHECK(glyph_of_place(&p, &ud, true) == GLYPH_FOLDER);
+    snprintf(p.path, sizeof p.path, "/home/m/Pictures");
+    CHECK(glyph_of_place(&p, &ud, false) == GLYPH_PICTURES);
+    p.kind = PL_HOME;
+    CHECK(glyph_of_place(&p, &ud, false) == GLYPH_PICTURES);   // (its user dir's: home's own is GLYPH_HOME)
+    static const struct { PlaceKind k; bool full; LineGlyph g; } kinds[] = {
+        { PL_ROOT, false, GLYPH_DRIVE },   { PL_MOUNT, true, GLYPH_DRIVE },       { PL_REMOVABLE, false, GLYPH_DRIVE },
+        { PL_UNMOUNTED, false, GLYPH_DRIVE }, { PL_SHARE, false, GLYPH_SHARE },   { PL_NETBM, false, GLYPH_SHARE },
+        { PL_BROWSE, false, GLYPH_NETWORK }, { PL_TRASH, false, GLYPH_TRASH },    { PL_TRASH, true, GLYPH_TRASH_FULL },
+    };
+    for (int k = 0; k < COUNT(kinds); k++) {
+        p.kind = kinds[k].k;
+        CHECK(glyph_of_place(&p, &ud, kinds[k].full) == kinds[k].g);
+    }
     // The decoders.
     char buf[8];
     CHECK(percent_decode(S("a%41b"), buf, sizeof buf) && strcmp(buf, "aAb") == 0);
@@ -1763,6 +1786,7 @@ static void test_format(void)
 #include "test_fm1.c"
 #include "test_f15.c"
 #include "test_f16.c"
+#include "test_glyphs.c"
 
 // Each test starts with the guard on, at the run's root (step 10's code-health review: main never
 // set it, so a test that didn't set its own, or ran after one that turned it off, wrote unguarded,
@@ -1795,6 +1819,7 @@ int main(void)
     if (fast) GUARDED(test_list);
     if (fast) GUARDED(test_mime);
     if (fast) GUARDED(test_icons);
+    if (fast) GUARDED(test_glyphs);
     if (fast) GUARDED(test_theme);
     if (fast) GUARDED(test_theme_fit);
     if (fast) GUARDED(test_user_dirs);
