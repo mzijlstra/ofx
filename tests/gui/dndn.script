@@ -1,0 +1,16 @@
+# A press and its release read in one poll (a touchpad's tap, a quick click while a frame is drawn):
+# vptr's click sends them together. raylib keeps only whether the button is down, so before
+# 2026-12-06 such a click was lost: a tap selected nothing, a double tap opened nothing (Michael:
+# a double click in Open With didn't open). ofx counts GLFW's presses itself (input.c). Rows at
+# x 568: adir 106, a.txt 134, b.txt 162 (ofx fills the output).
+settle
+user-pointer
+expect sel=adir
+sh vptr move 568 162 wait 300 click >"$OFX_ROOT/vptr.log" 2>&1 &
+wait-for 3000 sel=b.txt
+# A double tap on a.txt: opened, as Enter opens it (the fake uwsm-app logs the launch).
+sh vptr move 568 134 wait 300 click wait 150 click >"$OFX_ROOT/vptr2.log" 2>&1 &
+wait-for 3000 sel=a.txt
+sleep 1500
+sh grep -q "/tree/a.txt$" "$OFX_ROOT/spawn.log"
+quit

@@ -6,7 +6,7 @@
 # printed whole, in order, once all are done; clip, keys and dnd share one (each starts a sway,
 # which takes the first free wayland-N).
 # The groups (one or more scripts on one tree): browse big gone watchgap f2 f3 f4 f5 f52 f53 f54
-# f6 (f6, f6b) usb f62 (f62, f62b) f63 (f63, f63b, f63c, f63d) f64 (f64, f64b, f64c, f64d, f64e) f7 (f7, f7b) f72 (f72, f72m) f73 (f73, f73b, f73c, f73d) f74 f75 (f75, f75b, f75c) f15 (f15, f15b) f16 (f16, f16b, f16c, f16d, f16e, f16f, f16g, f16h, f16m, f16q, f16r, f16s, f16t, f16u, f16v, f16w, f16x, f16y, f16z) net (net, netq, netc, netu, nets, netf, netn: the last only with the NFS test server) f8 (f8, f8b, f8c, f8d, f8e) f9 (f9, f9b) f10 (f10, f10b, f10c, f10d) f11 (f11, f11b, f11c, f11d, f11e, f11f, f11g, f11h, f11i, f11j, f11k, f11l, f11m, f11n, f11o, f11p, f11q, f11r, f11s, f11t) f12 (f12, f12b) f12g f12h f12i f13 (f13, f13b, f13c, f13d, f13e, f13f, f13g, f13h) clip (clip, copypath) keys dnd (dnd, dndb, dndc, dndd, dnde, dndf, dndg, dndh, dndi, dndj, dndk, dndl, dndm) (the three in sway) hang guard3 guard harness (harness, harnessb, harnessc, harnessd, harnesse, harnessf, harnessg). Named ones only, or all of them; a group
+# f6 (f6, f6b) usb f62 (f62, f62b) f63 (f63, f63b, f63c, f63d) f64 (f64, f64b, f64c, f64d, f64e) f7 (f7, f7b) f72 (f72, f72m) f73 (f73, f73b, f73c, f73d) f74 f75 (f75, f75b, f75c) f15 (f15, f15b) f16 (f16, f16b, f16c, f16d, f16e, f16f, f16g, f16h, f16m, f16q, f16r, f16s, f16t, f16u, f16v, f16w, f16x, f16y, f16z) net (net, netq, netc, netu, nets, netf, netn: the last only with the NFS test server) f8 (f8, f8b, f8c, f8d, f8e) f9 (f9, f9b) f10 (f10, f10b, f10c, f10d) f11 (f11, f11b, f11c, f11d, f11e, f11f, f11g, f11h, f11i, f11j, f11k, f11l, f11m, f11n, f11o, f11p, f11q, f11r, f11s, f11t) f12 (f12, f12b) f12g f12h f12i f13 (f13, f13b, f13c, f13d, f13e, f13f, f13g, f13h) clip (clip, copypath) keys dnd (dnd, dndb, dndc, dndd, dnde, dndf, dndg, dndh, dndi, dndj, dndk, dndl, dndm, dndn) (the three in sway) hang guard3 guard harness (harness, harnessb, harnessc, harnessd, harnesse, harnessf, harnessg). Named ones only, or all of them; a group
 # that fails says "== <script>: FAILED" or "<group>: FAILED" (tools/mutation/gui.py reads it).
 set -u
 par=1
@@ -865,7 +865,7 @@ tools_current dnd vptr dndpeer || failed dnd
 # also a program with no extension and a link to nothing (dndl, dndm).
 dnd_tree() { fresh "$1"; mkdir -p "$T/tree/adir" "$T/from"; touch "$T/tree/a.txt" "$T/tree/b.txt" "$T/from/c.txt"; printf '\177ELF' > "$T/from/tool"; chmod +x "$T/from/tool"; ln -s nowhere "$T/from/dead"; }
 dnd_tree dnd; rs dnd RUN_SCRIPT_LIMIT=40 OFX_COMPOSITOR=sway -- "$T/tree"
-for x in b c d e f g h i j k l m; do dnd_tree "dnd$x"; rs "dnd$x" RUN_SCRIPT_LIMIT=40 OFX_COMPOSITOR=sway -- "$T/tree"; done
+for x in b c d e f g h i j k l m n; do dnd_tree "dnd$x"; rs "dnd$x" RUN_SCRIPT_LIMIT=40 OFX_COMPOSITOR=sway -- "$T/tree"; done
 fi
 if want f12; then
 # F12 step 3: previews by thumbnailers, the run's own fakes (run-script.sh: the window reads no

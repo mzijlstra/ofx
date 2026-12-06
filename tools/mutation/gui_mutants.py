@@ -1447,4 +1447,6 @@ MUTANTS += [
     # --do's request written on its child's input by the wait thread (step 10's code-health review)
     ('gui/far.c', '    close(fdo.c.in);\n    fdo.ended = child_read(', '    fdo.ended = child_read(', 'f16'),
     ('gui/far.c', '        if (k > 0) at += k;\n        else if (k < 0 && errno == EAGAIN)', '        if (k > 0) break;\n        else if (k < 0 && errno == EAGAIN)', 'f16'),
+    # A press and its release in one poll counted from GLFW's callback, not raylib's state (2026-12-06)
+    ('gui/input.c', ' mouse_presses[button]++;', ' (void)0;', 'dnd'),
 ]

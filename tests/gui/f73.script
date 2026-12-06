@@ -188,6 +188,10 @@ expect own=4 owapp=ofx-t-code.desktop
 point-ui ow-row 1
 click-here
 expect owsel=1 owlist=1 owapp=ofx-t-edit.desktop
+click-here
+expect ow=0
+key shift-enter
+wait-for 2000 ow=1
 point-ui ow-field
 click-here
 expect owlist=0

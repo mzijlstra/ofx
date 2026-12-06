@@ -23,6 +23,11 @@ static struct {
 } evq;
 
 static int mouse_backs, mouse_forwards;
+// The left, right and middle presses since the last frame, counted as GLFW sends them: raylib keeps
+// only whether a button is down, so a press and its release read in one poll (a touchpad's tap, a
+// quick click while a frame is drawn) never showed as pressed, and a double click's second click
+// went the same way (2026-12-06).
+static int mouse_presses[3];
 
 // A key or character since the pointer last moved, clicked or scrolled: no hover highlights then.
 // Omarchy's Hyprland hides the pointer on a key (cursor:hide_on_key_press) and sends no leave, so
@@ -71,6 +76,7 @@ static void on_char(GLFWwindow *w, unsigned int cp)
 static void on_button(GLFWwindow *w, int button, int action, int mods)
 {
     if (debug_input) fprintf(stderr, "ofx: mouse button %d action %d mods %#x\n", button + 1, action, mods);
+    if (action == GLFW_PRESS && button >= GLFW_MOUSE_BUTTON_LEFT && button <= GLFW_MOUSE_BUTTON_MIDDLE) mouse_presses[button]++;
     if (action == GLFW_PRESS && (button == GLFW_MOUSE_BUTTON_4 || button == GLFW_MOUSE_BUTTON_7)) mouse_backs++;
     if (action == GLFW_PRESS && (button == GLFW_MOUSE_BUTTON_5 || button == GLFW_MOUSE_BUTTON_6)) mouse_forwards++;
     if (raylib_button) raylib_button(w, button, action, mods);
@@ -541,18 +547,23 @@ static UiInput input_real(bool *seen)
     while (GetCharPressed() != 0) {}
     Vector2 m = GetMousePosition(), d = GetMouseDelta();
     if (evq_keys) keys_since_pointer = true;
-    if (d.x != 0 || d.y != 0 || GetMouseWheelMove() != 0 || IsMouseButtonPressed(MOUSE_BUTTON_LEFT) || IsMouseButtonPressed(MOUSE_BUTTON_MIDDLE) ||
-        IsMouseButtonPressed(MOUSE_BUTTON_RIGHT))
-        keys_since_pointer = false;
+    // Each button's presses this frame: GLFW's count, at least raylib's (a script's input has neither).
+    int left = mouse_presses[GLFW_MOUSE_BUTTON_LEFT], right = mouse_presses[GLFW_MOUSE_BUTTON_RIGHT], middle = mouse_presses[GLFW_MOUSE_BUTTON_MIDDLE];
+    memset(mouse_presses, 0, sizeof mouse_presses);
+    if (!left && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) left = 1;
+    if (!right && IsMouseButtonPressed(MOUSE_BUTTON_RIGHT)) right = 1;
+    if (!middle && IsMouseButtonPressed(MOUSE_BUTTON_MIDDLE)) middle = 1;
+    if (left > 2) left = 2;   // (a third in one poll starts no new double click)
+    if (d.x != 0 || d.y != 0 || GetMouseWheelMove() != 0 || left || middle || right) keys_since_pointer = false;
     wheel_left += GetMouseWheelMove();
     int notches = (int)wheel_left;
     wheel_left -= (float)notches;
     *seen |= wheel_at(&in, m.x, notches, mods_held() & UI_MOD_CTRL);
     bool real = !script_on || user_pointer;   // (the pointer's own hover, drags and keys held)
     if (real) *seen |= hover_refresh(IsCursorOnScreen(), m.x, m.y);
-    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) press_at(&in, m.x, m.y, mods_held());
-    if (IsMouseButtonPressed(MOUSE_BUTTON_MIDDLE)) middle_at(&in, m.x, m.y);
-    if (IsMouseButtonPressed(MOUSE_BUTTON_RIGHT)) right_at(&in, m.x, m.y);
+    for (int k = 0; k < left; k++) press_at(&in, m.x, m.y, mods_held());   // (two: the second is a double click's, ui_press)
+    if (middle) middle_at(&in, m.x, m.y);
+    if (right) right_at(&in, m.x, m.y);
     bool held = IsMouseButtonDown(MOUSE_BUTTON_LEFT);
     // Off the window the drag ends: Wayland's leave releases no button, and a compositor grab
     // (a keybind, a screenshot) can take the release (F6.3 review).

@@ -1,8 +1,10 @@
 // The GUI scripts' pointer in the test sway (F14, 2026-11-05), as vkbd is their keyboard: a
 // virtual pointer (zwlr_virtual_pointer_v1), so the seat has one at all (the headless sway has no
 // devices), moved by its arguments:
-//   vptr move <x> <y> | press | release | wait <ms> ...
-// x and y are the output's logical pixels (936x516), 100 ms between steps. Refused unless
+//   vptr move <x> <y> | press | release | click | wait <ms> ...
+// x and y are the output's logical pixels (936x516), 100 ms between steps. click is a press and its
+// release sent together, as a touchpad's tap or a quick click on a busy window reaches a client:
+// both in one read. Refused unless
 // WAYLAND_DISPLAY is the test sway's, served by it (testsway.h): anywhere else it would move
 // Michael's pointer.
 
@@ -61,6 +63,10 @@ int main(int argc, char **argv)
             i += 2;
         } else if (strcmp(argv[i], "press") == 0 || strcmp(argv[i], "release") == 0) {
             zwlr_virtual_pointer_v1_button(p, now(), BTN_LEFT, strcmp(argv[i], "press") == 0 ? WL_POINTER_BUTTON_STATE_PRESSED : WL_POINTER_BUTTON_STATE_RELEASED);
+        } else if (strcmp(argv[i], "click") == 0) {
+            zwlr_virtual_pointer_v1_button(p, now(), BTN_LEFT, WL_POINTER_BUTTON_STATE_PRESSED);
+            zwlr_virtual_pointer_v1_frame(p);
+            zwlr_virtual_pointer_v1_button(p, now(), BTN_LEFT, WL_POINTER_BUTTON_STATE_RELEASED);
         } else if (strcmp(argv[i], "wait") == 0 && i + 1 < argc) {
             pause_ms(atoi(argv[++i]));
             continue;
