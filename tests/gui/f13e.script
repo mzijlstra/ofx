@@ -196,7 +196,7 @@ point-side bdir
 press-here
 expect crumbs=home|tree drag=press
 move-by 0 10
-expect drag=files dragname=bdir dragn=1 crumbs=home|tree
+expect drag=files dragname=bdir dragn=1 crumbs=home|tree dragglyph=music
 point-ui list
 move-here
 expect drop=list:-1 dropok=1 dropdir=tree

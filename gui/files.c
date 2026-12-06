@@ -151,6 +151,14 @@ static void layout_side_edge(float h)
                                                .attachPoints = { CLAY_ATTACH_POINT_RIGHT_TOP, CLAY_ATTACH_POINT_RIGHT_TOP } } }) {}
 }
 
+// A tree row's glyph: a drive's at the root, else its user dir's (the row and a drag of it).
+static LineGlyph tree_glyph(const TreeRow *row)
+{
+    char path[PATH_MAX];
+    snprintf(path, sizeof path, "%.*s", STR_ARG(row->path));
+    return row->depth == 0 ? GLYPH_DRIVE : user_dir_glyph(&app.user_dirs, path);
+}
+
 // The tree mode (F6): a row a folder, indented by its depth, with its open (▾) or closed (▸)
 // mark; the folder shown in the accent.
 static void layout_tree(float h)
@@ -177,10 +185,7 @@ static void layout_tree(float h)
                                                                .childAlignment = { .x = CLAY_ALIGN_X_CENTER, .y = CLAY_ALIGN_Y_CENTER } } }) {
                     text(cz(row->open ? "\xE2\x96\xBE" : "\xE2\x96\xB8"), cc(t->fg_dim));   // ▾ ▸
                 }
-                char path[PATH_MAX];
-                snprintf(path, sizeof path, "%.*s", STR_ARG(row->path));
-                LineGlyph g = row->depth == 0 ? GLYPH_DRIVE : user_dir_glyph(&app.user_dirs, path);
-                glyph_box(CLAY_IDI("side-icon", r), g, SIDE_ICON_PX, cc(t->accent));
+                glyph_box(CLAY_IDI("side-icon", r), tree_glyph(row), SIDE_ICON_PX, cc(t->accent));
                 float room = side_w() - PAD / 2 - indent - 16 - 4 - SIDE_ICON_PX - 4 - PAD;
                 if (room > 0) text(fit(row->name, room, false), here ? cc(t->accent) : cc(t->fg));
             }
@@ -591,17 +596,28 @@ static void layout_hit(int r, const SearchHit *h, float room)
     }
 }
 
-// A row's name colour: the cursor's row plain (blue on the selection is faint), marked the accent; a
-// git change's over the type's, ignored dimmed (F12); else the type's.
 // The first marked row's name colour as drawn last (a script's state line: which theme copy the
 // files area draws from, 2026-11-08); alpha 0 when none was drawn.
 static Clay_Color marked_name_drawn;
 
-static Clay_Color row_name_colour(isize i, bool sel, bool marked, GitState gs)
+// Entry i's name colour by its rule (name_rule): in the icon view a type's is the foreground (the
+// list's ls colours aren't drawn there).
+static Clay_Color name_colour(isize i, NameRule rule, GitState gs)
 {
     Theme *t = &app.theme_list;   // (the files area: theme_fit_list)
-    const Entry *e = &app.list.e[i];
-    return e->kind == K_LINK_BROKEN ? cc(t->red) : marked ? cc(t->accent) : sel ? cc(t->fg) : gs != GS_NONE ? git_colour(gs) : ls_name_colour(e, i);
+    switch (rule) {
+    case NAME_BROKEN: return cc(t->red);
+    case NAME_MARKED: return cc(t->accent);
+    case NAME_CURSOR: return cc(t->fg);
+    case NAME_GIT: return git_colour(gs);
+    case NAME_KIND: break;
+    }
+    return app.ui.grid ? cc(t->fg) : ls_name_colour(&app.list.e[i], i);
+}
+
+static Clay_Color row_name_colour(isize i, bool sel, bool marked, GitState gs)
+{
+    return name_colour(i, name_rule(i, sel, marked, gs), gs);
 }
 
 static void layout_row(int r, isize i, float w, i64 now)
@@ -711,7 +727,7 @@ static void layout_cell(int k, isize i)
     Theme *t = &app.theme_list;   // (the files area: theme_fit_list)
     bool sel = i == app.ui.list.sel, hover = k == app.hov.row, marked = ui_marked(&app.ui, i);
     GitState gs = entry_git(i);   // (F12: the label tinted, a dot on the icon's corner)
-    Clay_Color fg = e->kind == K_LINK_BROKEN ? cc(t->red) : marked ? cc(t->accent) : gs != GS_NONE ? git_colour(gs) : cc(t->fg);
+    Clay_Color fg = row_name_colour(i, false, marked, gs);   // (the cursor's name is on the selection colour)
     Clay_Color bg = marked ? mix(t->accent, t->bg, 0.28f) : hover ? cc(t->bg_light) : NO_COLOR;
     int cw = cell_w(), px = grid_px();
     float name_w = (float)(cw - 2 * CELL_PAD);

@@ -230,11 +230,11 @@ static int state_drag(char *out, size_t cap)
     const char *dropop = files_over() && app.drop.ok ? OP_WORDS[drop_op(&app.drop)] : "-";
     const char *badge = !badge_drawn ? "-" : app.in_nofiles && app.drag == DRAG_NONE ? "nofiles" : badge_op ? badge_op : "none";
     return snprintf(out, cap,
-                    " drag=%s edgelit=%d resizeptr=%d dragn=%td dragname=%s dragglyph=%s drop=%s dropok=%d dropop=%s dropdir=%s dropmark=%d badge=%s"
+                    " drag=%s edgelit=%d resizeptr=%d dragn=%td dragname=%s dragglyph=%s dragtint=%s drop=%s dropok=%d dropop=%s dropdir=%s dropmark=%d badge=%s"
                     " spring=%d springbar=%d badgein=%d dndok=%d dndpress=%d dndover=%d dndat=%.0f,%.0f dndaction=%u dndreading=%d drops=%d"
                     " dropfail=%d dropn=%td dropfirst=%s owndrops=%d dndout=%s dndoutact=%u dndsent=%lld dndwrote=%d dndicon=%d",
                     DRAG_WORDS[app.drag], edge_lit && side_w(), cursor_now == MOUSE_CURSOR_RESIZE_EW, files_over() ? dragged.n : (isize)0,
-                    dragname, badge_icon[0] ? badge_icon : "-", dropw, app.drop.ok, dropop, dropdir, drop_marked, badge, app.spring_tab,
+                    dragname, badge_icon[0] ? badge_icon : "-", badge_tint[0] ? badge_tint : "-", dropw, app.drop.ok, dropop, dropdir, drop_marked, badge, app.spring_tab,
                     spring_fill < 0 ? -1 : (int)(spring_fill * 100), badge_drawn && badge_in(), dnd.ok, dnd.press != 0, dnd.over >= 0,
                     dnd.x, dnd.y, dnd.action, dnd.reading, dnd.drops, dnd.drops_failed, dnd.got.n, dropfirst, dnd.own_drops,
                     DND_OUT_WORD[dnd.out], dnd.out_action, (long long)atomic_load(&dnd.sent), atomic_load(&dnd.wrote), dnd.icon != NULL);

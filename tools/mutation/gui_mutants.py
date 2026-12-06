@@ -470,7 +470,7 @@ MUTANTS = [
     ('gui/git.c', '    if (r) git.sw_ready = false, git.sw_busy = false, *got = git.sw_got,', '    if (r) git.sw_ready = false, *got = git.sw_got,', 'f12h'),
     ('gui/input.c', 'UI_SPRING_MS : 0, git.due,\n', 'UI_SPRING_MS : 0, 0,\n', 'f12g'),
     ('gui/watch.c', 'strcmp(e->name, "index") == 0 || strcmp(e->name, "HEAD") == 0', 'strcmp(e->name, "HEAD") == 0', 'f12g'),
-    ('gui/files.c', ' : sel ? cc(t->fg) : gs != GS_NONE ? git_colour(gs) : ls_name_colour(e, i);', ' : sel ? cc(t->fg) : ls_name_colour(e, i);', 'f12g'),
+    ('gui/icons.c', ' : sel ? NAME_CURSOR : gs != GS_NONE ? NAME_GIT : NAME_KIND;', ' : sel ? NAME_CURSOR : NAME_KIND;', 'f12g'),   # (name_rule since the step 6 code-health review)
     ('gui/files.c', '        if (in_git) git_cell(r, i, gs);   // (beside the name it marks, before Size: Michael, 2026-11-03)\n', '', 'f12g'),
     ('gui/footer.c', '.changed = git_shown() ? git_shown()->g.changed : 0, .opening', '.changed = 0, .opening', 'f12g'),
     # ---- Clear Previews (F12 step 4): counted, run, its end taken
@@ -788,16 +788,16 @@ MUTANTS = [
     ('gui/render.c', "    Clay_Color c = tint ? *(const Clay_Color *)tint : (Clay_Color){ 255, 255, 255, 255 };", "    Clay_Color c = (Clay_Color){ 255, 255, 255, 255 };", 'f54'),
     ('gui/files.c', 'glyph_box(CLAY_IDI("icon", r), entry_glyph(i), ICON_PX, entry_tint(i, t));', 'glyph_box(CLAY_IDI("icon", r), entry_glyph(i), ICON_PX, cc(t->accent));', 'f12g'),
     ('gui/files.c', 'glyph_box(CLAY_IDI("icon", k), entry_glyph(i), px, entry_tint(i, t));', 'glyph_box(CLAY_IDI("icon", k), entry_glyph(i), px, cc(t->fg));', 'f12g'),
-    ('gui/drag.c', "        if (link && stat(f->path[0], &st) != 0) e.kind = K_LINK_BROKEN;\n        else e.kind", "        e.kind", 'dnd'),
+    ('gui/drag.c', "lstat(f->path[0], &st) == 0) e.kind = kind_of(AT_FDCWD, f->path[0], &st), e.mode", "lstat(f->path[0], &st) == 0) e.mode", 'dnd'),   # (kind_of since the step 6 code-health review)
     ('gui/drag.c', ", e.mode = (u32)st.st_mode;", ";", 'dnd'),
     # A git-ignored entry's glyph dimmed as its name (2026-12-06): not at all, under the list's
     # cursor too, under the icon view's not. Not run: a marked one's (no script marks an ignored file).
-    ('gui/icons.c', "    if (e->kind != K_LINK_BROKEN && !named_plain && entry_git(i) == GS_IGNORED) return cc(t->fg_dim);\n", '', 'f12g'),
-    ('gui/icons.c', "ui_marked(&app.ui, i) || (!app.ui.grid && i == app.ui.list.sel);", "ui_marked(&app.ui, i);", 'f12g'),
-    ('gui/icons.c', "ui_marked(&app.ui, i) || (!app.ui.grid && i == app.ui.list.sel);", "ui_marked(&app.ui, i) || i == app.ui.list.sel;", 'f12g'),
+    ('gui/icons.c', "    if (gs == GS_IGNORED && name_rule(i, !app.ui.grid && i == app.ui.list.sel, ui_marked(&app.ui, i), gs) == NAME_GIT) return TINT_DIM;\n", '', 'f12g'),
+    ('gui/icons.c', "name_rule(i, !app.ui.grid && i == app.ui.list.sel, ui_marked(&app.ui, i), gs) == NAME_GIT) return TINT_DIM;", "name_rule(i, false, ui_marked(&app.ui, i), gs) == NAME_GIT) return TINT_DIM;", 'f12g'),
+    ('gui/icons.c', "name_rule(i, !app.ui.grid && i == app.ui.list.sel, ui_marked(&app.ui, i), gs) == NAME_GIT) return TINT_DIM;", "name_rule(i, i == app.ui.list.sel, ui_marked(&app.ui, i), gs) == NAME_GIT) return TINT_DIM;", 'f12g'),
     # A folder's line glyph in the accent (f54's theme); a broken link's red is not run: no script
     # checks a broken link's tint.
-    ('gui/icons.c', ': kind_is_dir(e->kind) || e->net ? cc(t->accent) : cc(t->fg);', ': e->net ? cc(t->accent) : cc(t->fg);', 'f54'),   # (line glyphs 2026-12-06)
+    ('gui/icons.c', ': kind_is_dir(k) || net ? TINT_ACCENT : TINT_FG;', ': net ? TINT_ACCENT : TINT_FG;', 'f54'),   # (line glyphs 2026-12-06; kind_tint since step 6)
     ('gui/icons.c', 'return glyph_of_place(&app.places.p[i], &app.user_dirs, app.trash_full);', 'return glyph_of_place(&app.places.p[i], &app.user_dirs, false);', 'f6'),   # (retargeted, line glyphs 2026-12-06)
     ('gui/main.c', '    if (atomic_exchange(&watch.trash_ready, false) && trash_state()) dirty = true;\n', '', 'f6'),
     ('gui/main.c', 'places_reload(), trash_state(), dirty = true;', 'places_reload(), dirty = true;', 'f6'),
@@ -919,7 +919,9 @@ MUTANTS = [
     # (dndk), keys swallowed during another program's drag (dnd), the badge's icon by its key (f13h).
     ('gui/drag.c', '        drop_reset(-1), dnd_own_answer(false, false);', '        app.drop = (Drop){ .kind = DROP_NONE, .at = -1 }, dnd_own_answer(false, false);', 'dnd'),
     ('gui/main.c', ' || app.drag == DRAG_OUT || app.drag == DRAG_IN;\n}\n\n// A drag with another program', ' || app.drag == DRAG_OUT;\n}\n\n// A drag with another program', 'dnd'),
-    ('gui/icons.c', '    app.drag_glyph = g, app.drag_dir = dir;', '    app.drag_dir = dir;', 'f13'),   # (retargeted, line glyphs 2026-12-06)
+    ('gui/icons.c', '    app.drag_glyph = g, app.drag_tint = tint;', '    app.drag_tint = tint;', 'f13'),
+    ('gui/icons.c', '    app.drag_glyph = g, app.drag_tint = tint;', '    app.drag_glyph = g;', 'f13'),   # (the step 6 code-health review: the badge's colour is its row's)
+    ('gui/input.c', '        drag_arm(x, y, row->path, false, true, tree_glyph(row), TINT_ACCENT);', '        drag_arm(x, y, row->path, false, true, GLYPH_FOLDER, TINT_ACCENT);', 'f13'),   # (retargeted, line glyphs 2026-12-06)
     # Not run: drag_out's out_failed and dnd_can_start (a hand-off that can't start not tried again
     # each motion): what they save is time, which no state word shows.
     # Code-health step E (2026-11-06): the search fields' rules as the view changes are ui_view_set's
@@ -952,7 +954,7 @@ MUTANTS = [
     # The files area's copy, rescued only (2026-11-08): f54's listacc.
     (G, '    theme_fit_list(&app.theme_list);   // (2026-11-07: the files area only rescued)\n', '', 'f54'),
     # A files-area function drawing from the frame's copy: f54's markedname (the theme-fit review, 2026-11-08).
-    ('gui/files.c', "    Theme *t = &app.theme_list;   // (the files area: theme_fit_list)\n    const Entry *e = &app.list.e[i];\n    return e->kind == K_LINK_BROKEN", "    Theme *t = &app.theme;\n    const Entry *e = &app.list.e[i];\n    return e->kind == K_LINK_BROKEN", 'f54'),
+    ('gui/files.c', "    Theme *t = &app.theme_list;   // (the files area: theme_fit_list)\n    switch (rule) {", "    Theme *t = &app.theme;\n    switch (rule) {", 'f54'),
     # F15 step 1 (2026-11-08): the key callback sends ui/keys.c's event, the character callback a
     # typed character's with its command, the menus and the shortcuts panel show the table's keys.
     ('gui/input.c', "    else if (e.key || e.cmd) ev_push(e);", "    else if (e.cmd) ev_push(e);", 'keys'),

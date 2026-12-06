@@ -131,22 +131,6 @@ static void glyph_box(Clay_ElementId id, LineGlyph g, int px, Clay_Color tint)
                .image = { .imageData = s && s->tex.id ? &s->tex : NULL }, .userData = c }) {}
 }
 
-// The badge's glyph, and whether it is a folder's (in the accent).
-static void drag_icon_set(LineGlyph g, bool dir)
-{
-    app.drag_glyph = g, app.drag_dir = dir;
-}
-
-static IconSlot *drag_icon_slot(void)
-{
-    return line_glyph_slot(app.drag_glyph, ICON_PX);
-}
-
-static Clay_Color drag_tint(void)
-{
-    return app.drag_dir ? cc(app.theme.accent) : cc(app.theme.fg);
-}
-
 // The icon view's icon size and its cells' (F6.3): as wide as the icon and a little, a cell's width
 // at least, so two lines of a name fit under a small one.
 static int grid_px(void)
@@ -182,16 +166,50 @@ static LineGlyph entry_glyph(isize i)
     return !e->trash && entry_path(i, path, sizeof path) ? user_dir_glyph(&app.user_dirs, path) : GLYPH_FOLDER;
 }
 
-// Its colour in the files area (t: theme_fit_list's): a folder's and a server's in the accent,
-// a broken link's red as its name, a file's in the foreground (Michael, 2026-12-06).
-static Clay_Color entry_tint(isize i, const Theme *t)
+// Which rule colours entry i's name, the first that holds: a broken link red; marked the accent; the
+// cursor's row plain (sel: the list's; blue on the selection is faint); a git change's over the
+// type's, ignored dimmed (F12); else the type's. One rule for the list's rows, the icon view's cells
+// and the glyphs' dimming (files.c's name_colour, entry_tint; the step 6 code-health review).
+typedef enum { NAME_KIND, NAME_GIT, NAME_CURSOR, NAME_MARKED, NAME_BROKEN } NameRule;
+static NameRule name_rule(isize i, bool sel, bool marked, GitState gs)
+{
+    return app.list.e[i].kind == K_LINK_BROKEN ? NAME_BROKEN : marked ? NAME_MARKED : sel ? NAME_CURSOR : gs != GS_NONE ? NAME_GIT : NAME_KIND;
+}
+
+// A glyph's colour, by its part in the theme (a drag keeps the part: a theme switch recolours it).
+typedef enum { TINT_FG, TINT_ACCENT, TINT_RED, TINT_DIM } GlyphTint;
+static Clay_Color tint_of(GlyphTint g, const Theme *t)
+{
+    return g == TINT_RED ? cc(t->red) : g == TINT_ACCENT ? cc(t->accent) : g == TINT_DIM ? cc(t->fg_dim) : cc(t->fg);
+}
+
+// By its kind: a folder's and a server's in the accent, a broken link's red as its name, a file's in
+// the foreground (Michael, 2026-12-06).
+static GlyphTint kind_tint(Kind k, bool net)
+{
+    return k == K_LINK_BROKEN ? TINT_RED : kind_is_dir(k) || net ? TINT_ACCENT : TINT_FG;
+}
+
+// Entry i's: its kind's, dimmed with its name when that is git-ignored's (Michael, 2026-12-06), so
+// not where the name isn't: marked, or under the list's cursor.
+static GlyphTint entry_tint_of(isize i)
 {
     const Entry *e = &app.list.e[i];
-    // A git-ignored entry's glyph dimmed with its name (Michael, 2026-12-06), and where its name
-    // isn't: marked, or under the list's cursor (row_name_colour, the icon view's cell).
-    bool named_plain = ui_marked(&app.ui, i) || (!app.ui.grid && i == app.ui.list.sel);
-    if (e->kind != K_LINK_BROKEN && !named_plain && entry_git(i) == GS_IGNORED) return cc(t->fg_dim);
-    return e->kind == K_LINK_BROKEN ? cc(t->red) : kind_is_dir(e->kind) || e->net ? cc(t->accent) : cc(t->fg);
+    GitState gs = entry_git(i);
+    if (gs == GS_IGNORED && name_rule(i, !app.ui.grid && i == app.ui.list.sel, ui_marked(&app.ui, i), gs) == NAME_GIT) return TINT_DIM;
+    return kind_tint(e->kind, e->net != NULL);
+}
+
+// Its colour on t (the files area's theme_fit_list, or the window's).
+static Clay_Color entry_tint(isize i, const Theme *t)
+{
+    return tint_of(entry_tint_of(i), t);
+}
+
+// The badge's glyph and its colour: the row's it was dragged from (the step 6 code-health review).
+static void drag_icon_set(LineGlyph g, GlyphTint tint)
+{
+    app.drag_glyph = g, app.drag_tint = tint;
 }
 
 // Entry i's preview in the icon view (F6.4), asked for when not known yet; NULL while there is none.

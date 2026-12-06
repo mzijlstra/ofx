@@ -894,6 +894,7 @@ side_state f13d abc; rs f13d -- "$H/tree"
 home_tree f13e; mkdir -p "$H/tree/adir" "$H/tree/bdir" "$H/tree/ro" "$T/config/gtk-3.0"
 for f in a b c; do printf %s "$f" > "$H/tree/$f.txt"; done; chmod 555 "$H/tree/ro"
 printf 'file://%s/tree/bdir\n' "$H" > "$T/config/gtk-3.0/bookmarks"
+printf 'XDG_MUSIC_DIR="%s/tree/bdir"\n' "$H" > "$T/config/user-dirs.dirs"   # (bdir's glyph music: a tree row's drag shows its own)
 RS_HOME=$H
 rs f13e -- "$H/tree"
 chmod 755 "$H/tree/ro"
@@ -913,7 +914,10 @@ if want f12g; then
 # F12 step 5: git status, on a scratch repository made here (git's own config files out of it), the
 # real git behind a wrapper among the fakes (the guard runs no program outside the run's folder), in
 # bubblewrap as always. HOME is the run's: no config of Michael's comes in.
-fresh f12g; mkdir -p "$T/tree/repo/src" "$T/fakes"
+fresh f12g; mkdir -p "$T/tree/repo/src" "$T/fakes" "$T/state/omarchy/current/theme"
+# (its glyph colours pinned, whatever the machine's theme is: the step 6 code-health review, after
+# Michael's theme changed again)
+printf 'accent = "#faa968"\nforeground = "#f6dcac"\nbackground = "#031222"\ndark_foreground = "#3f8f8a"\n' > "$T/state/omarchy/current/theme/colors.toml"
 git_fake "$T"
 ( cd "$T/tree/repo" && git_env "$T" &&
   git init -q -b main . && printf 'a\n' > a.txt && printf 'k\n' > kept.txt && printf '*.log\nbuild/\n' > .gitignore && printf 'b\n' > src/b.txt &&

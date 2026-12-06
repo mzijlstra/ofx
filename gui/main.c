@@ -370,9 +370,8 @@ static struct {
     bool      drag_tree;    // a tree row: let go without a drag, it opens
     int       drag_side;    // its row on screen: a press let go there without a drag opens it
     char      drag_name[NAME_MAX + 1];   // the badge's: the entry pressed, or the tree row's folder
-    LineGlyph drag_glyph;   // its glyph (fs/glyphs.c): its texture looked up when drawn, as an icon cache
-                            // reset mid-drag gives its slot to another (drag_icon_slot)
-    bool      drag_dir;     // a folder: the glyph in the accent
+    LineGlyph drag_glyph;   // its glyph (fs/glyphs.c): its texture looked up when drawn
+    int       drag_tint;    // and its colour, its row's (GlyphTint, gui/icons.c; drag_icon_set)
     bool      out_failed;   // (DRAG_FILES) the hand-off to the compositor failed: not tried again this drag
     int       drag_mods;    // Ctrl, Shift held (UI_MOD_*): a copy, a move
     Drop      drop;         // where it would land now
