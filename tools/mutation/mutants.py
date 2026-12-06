@@ -651,6 +651,10 @@ MUTANTS += [
     ('ui/cursor.c', "    if (px <= 0) px = UI_ZOOM_DEFAULT;", ""),
     ('ui/cursor.c', "        if (abs(UI_ZOOM_PX[k] - px) < abs(UI_ZOOM_PX[best] - px)) best = k;", "        if (abs(UI_ZOOM_PX[k] - px) <= abs(UI_ZOOM_PX[best] - px)) best = k;"),
     ('ui/cursor.c', "    for (int k = 1; k < UI_ZOOMS; k++)\n        if (abs(", "    for (int k = 1; k < UI_ZOOMS - 1; k++)\n        if (abs("),
+    # A paste into itself, by far_real (moved from fs/job.c and gui/actions.c: the step 6 code-health review)
+    (L, '&& far_real(ms, dst_dir, d, sizeof d, &fd) && path_within(d, s);', '&& far_real(ms, dst_dir, d, sizeof d, &fd) && path_within(s, d);'),
+    (L, 'return far_real(ms, src, s, sizeof s, &fs) && far_real(ms, dst_dir', 'return realpath(src, s) && far_real(ms, dst_dir'),
+    (L, '&& far_real(ms, dst_dir, d, sizeof d, &fd) && path_within(d, s);', '&& realpath(dst_dir, d) && path_within(d, s);'),
     # Normal Size is ofx.conf's zoom (the step 6 code-health review, 2026-12-06)
     ('ui/handle.c', 'ui_zoom(u, ui_zoom_level(ui_zoom_home(u)))', 'ui_zoom(u, ui_zoom_level(UI_ZOOM_DEFAULT))'),
     ('ui/menus.c', 'ui_zoom_px(u) != ui_zoom_home(u);', 'ui_zoom_px(u) != UI_ZOOM_DEFAULT;'),
@@ -1698,7 +1702,7 @@ MUTANTS += [
     ('fs/paths.c', '    if (sp <= 0 || !octal_decode(str_cut(f, 0, sp), mp, cap)) return false;', '    if (!octal_decode(str_cut(f, 0, sp < 0 ? 0 : sp), mp, cap)) return false;'),
     ('fs/guard.c', '    if (ops_resolve(path, r, sizeof r) && path_below(r, ops_root)) return true;', '    if (ops_resolve(path, r, sizeof r) && path_within(r, ops_root)) return true;'),
     ('fs/guard.c', '    if (ops_resolve(path, r, sizeof r) && path_below(r, ops_root)) return true;', '    if (ops_resolve(path, r, sizeof r)) return true;'),
-    ('fs/job.c', '    return path_within(d, s);', '    return path_below(d, s);'),
+    (L, '&& far_real(ms, dst_dir, d, sizeof d, &fd) && path_within(d, s);', '&& far_real(ms, dst_dir, d, sizeof d, &fd) && path_below(d, s);'),   # (into_itself, now in fs/list.c)
     ('fs/places.c', ' || path_below(mp, "/media") ||', ' ||'),
     ('fs/places.c', ' || (places_test_media[0] && path_below(mp, places_test_media));', ';'),   # (retargeted, step 10's code-health review)
     ('fs/places.c', '        bool removable = m && strcmp(m->mp, mp) == 0 && m->removable;', '        bool removable = m && m->removable;'),

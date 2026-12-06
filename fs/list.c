@@ -239,6 +239,15 @@ static bool far_real(const Mounts *ms, const char *path, char *out, size_t cap, 
     return path_walk(ms, path, out, cap, 0, far);
 }
 
+// A folder pasted into itself, or below itself: src is dst_dir's folder or above it, both resolved
+// by far_real (never past a far drive in ms, F16 step 3b; NULL: none). False when either isn't there.
+static bool into_itself(const Mounts *ms, const char *src, const char *dst_dir)
+{
+    char s[PATH_MAX], d[PATH_MAX];
+    bool fs, fd;
+    return far_real(ms, src, s, sizeof s, &fs) && far_real(ms, dst_dir, d, sizeof d, &fd) && path_within(d, s);
+}
+
 // The drive path is on, by the mount list alone, into out: its mount point, and under gvfs's one
 // FUSE mount for every share, the share's own folder below it (F16 step 3 review: one share that
 // doesn't answer isn't another). *gvfs says it is one (gvfs gives a share no trash). False when no

@@ -23,7 +23,7 @@ MUTANTS = [
     (J, "            if (it->out != OUT_NEW) continue;", ""),
     (J, "    if (r->own_cut && !atomic_load(&j->cancel) && own_gen == r->own_gen) own.n = 0, clip_clear_own();", ""),
     ('gui/actions.c', "            name_free(dest, base, pf.kind[i] == 'd', true, true, pf.names[i], sizeof pf.names[i]);", "            name_free(dest, base, pf.kind[i] == 'd', false, true, pf.names[i], sizeof pf.names[i]);"),   # (retargeted, step 10 A)
-    ('gui/actions.c', "        if (pf.kind[i] == 'd' && into_itself_far(src, dest)) {", '        if (0) {'),   # (retargeted, step 10 A)
+    ('gui/actions.c', "        if (pf.kind[i] == 'd' && into_itself(far_mounts(), src, dest)) {", '        if (0) {'),   # (retargeted, step 10 A)
     ('gui/actions.c', '        } else if (pf.cut) {\n            pf.here++;', '        } else if (0) {\n            pf.here++;'),   # (retargeted, step 10 A)
     ('gui/actions.c', '        undo_start(a->made ? a->made : UNDO_RENAME);', '        undo_start(UNDO_RENAME);'),   # (retargeted, step 10A review)
     ('gui/actions.c', "    if (back[0]) go_to(app.cwd, str_from_c(back), app.ui.list.sel);\n    else reload();", "    reload();"),
@@ -1081,7 +1081,7 @@ MUTANTS = [
     ('gui/actions.c', '        if (far_silent(err)) fb.first = *err, far_slow_said(&fb.first, fb.ok, fb.path[fb.i]), fb.stopped = true;', '        if (far_silent(err)) fb.first = *err, far_slow_said(&fb.first, fb.ok, fb.path[fb.i]);', 'f16'),   # (retargeted, step 10 A)
     ('gui/actions.c', '        } else if (!far_dir(dest)) {\n            name_free(', '        } else if (1) {\n            name_free(', 'f16'),
     # (Dropped, step 3 review: into_itself by realpath for a paste's far folder. As same_dir, it is reached only after ofx-list answered for the batch; on a live share it answers the same.)
-    ('gui/actions.c', '    return far_path(src, s, sizeof s, &fs) && far_path(dst_dir, d, sizeof d, &fd) && path_within(d, s);', '    return false;', 'f13'),
+    # (Dropped, step 6 code-health review: into_itself_far became fs/list.c's into_itself, its unit mutants in mutants.py; the call's own mutant stays.)
     ('gui/actions.c', '    if (!far_dir(in)) return op_symlink(', '    if (1) return op_symlink(', 'f16'),   # (retargeted, step D)
     # (dropped, step 10 A: step 10 A: Make Link and trash share fb_item_end (its stop: #850))
     ('gui/actions.c', '    if (far_dir(in)) {   // (started, not waited for: its end in rename_far_then', '    if (0) {   // (started, not waited for: its end in rename_far_then', 'f16'),   # (retargeted, step 10 A)

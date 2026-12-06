@@ -760,11 +760,11 @@ static void test_job(void)
     // Into itself.
     mkdirs(at("j/self/a/b"));
     mkdirs(at("j/self/ab"));
-    CHECK(into_itself(at("j/self/a"), at("j/self/a")));
-    CHECK(into_itself(at("j/self/a"), at("j/self/a/b")));
-    CHECK(!into_itself(at("j/self/a"), at("j/self/ab")));
-    CHECK(!into_itself(at("j/self/a"), at("j/self")));
-    CHECK(!into_itself(at("j/self/none"), at("j/self")));
+    CHECK(into_itself(NULL, at("j/self/a"), at("j/self/a")));
+    CHECK(into_itself(NULL, at("j/self/a"), at("j/self/a/b")));
+    CHECK(!into_itself(NULL, at("j/self/a"), at("j/self/ab")));
+    CHECK(!into_itself(NULL, at("j/self/a"), at("j/self")));
+    CHECK(!into_itself(NULL, at("j/self/none"), at("j/self")));
 
     // Part names: by name, or numbered when too long.
     char part[NAME_MAX + 1], longname[NAME_MAX + 1];

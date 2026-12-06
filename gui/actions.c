@@ -426,15 +426,6 @@ static void copy_targets(bool cut, const char *only)
     else set_status(false, "%s %td items%s", cut ? "Cut" : "Copied", own.n, note);
 }
 
-// Whether folder src would go into itself in dst_dir (fs/job.c's into_itself), resolved by far_path:
-// never past a far drive (F16 step 3b).
-static bool into_itself_far(const char *src, const char *dst_dir)
-{
-    char s[PATH_MAX], d[PATH_MAX];
-    bool fs, fd;
-    return far_path(src, s, sizeof s, &fs) && far_path(dst_dir, d, sizeof d, &fd) && path_within(d, s);
-}
-
 // Whether a and b are the same folder, resolved (never past a far drive: far_path, F16 step 3).
 static bool same_dir(const char *a, const char *b)
 {
@@ -497,7 +488,7 @@ static void paste_names(void)
             pf.gone++;
             continue;
         }
-        if (pf.kind[i] == 'd' && into_itself_far(src, dest)) {
+        if (pf.kind[i] == 'd' && into_itself(far_mounts(), src, dest)) {
             pf.self++;
             continue;
         }

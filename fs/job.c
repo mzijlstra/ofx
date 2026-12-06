@@ -468,14 +468,6 @@ static bool move_into(Job *j, int sdir, const char *sname, int ddir, const char 
 
 // ---- the job ----------------------------------------------------------------------------------
 
-// A folder pasted into itself, or below itself: src is dst's folder or above it.
-static bool into_itself(const char *src, const char *dst_dir)
-{
-    char s[PATH_MAX], d[PATH_MAX];
-    if (!realpath(src, s) || !realpath(dst_dir, d)) return false;
-    return path_within(d, s);
-}
-
 // The parent folder of path opened, and its last part into name.
 static int open_parent(const char *path, char *name, size_t cap)
 {

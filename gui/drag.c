@@ -28,7 +28,7 @@ static void drag_arm_entry(float x, float y, isize i)
 }
 
 // The folders dragged, resolved (dragged_real): a target reached through a link into one of them is
-// refused as copy_here's into_itself would refuse it, so the outline and the job agree (step 3
+// refused as copy_here's into_itself (fs/list.c) would refuse it, so the outline and the job agree (step 3
 // review).
 static void drag_real(void)
 {

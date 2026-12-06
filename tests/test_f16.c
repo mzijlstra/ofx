@@ -455,6 +455,13 @@ static void test_far_real(void)
         CHECK(ok && strcmp(out, want) == 0 && far == c[i].far);
     }
     CHECK(far_real(&mounts, "/", out, sizeof out, &far) && strcmp(out, "/") == 0 && !far);
+    // A paste into itself, judged the same way (into_itself): a local link into the share is the
+    // share; past the mount by the text alone (missing isn't looked up there); a sibling isn't.
+    CHECK(into_itself(&mounts, at("fr/home/nas"), at("fr/share/d")));
+    CHECK(into_itself(&mounts, at("fr/home/mylinks/nas/missing"), at("fr/share/missing/x")));
+    CHECK(!into_itself(&mounts, at("fr/share/d"), at("fr/home/nas")));
+    CHECK(!into_itself(&mounts, at("fr/home"), at("fr/links")));
+    CHECK(!into_itself(&mounts, at("fr/home/missing"), at("fr/home/missing/x")));   // (a local part not there)
     // Errors as realpath's, from the local parts.
     struct { const char *path; int e; } bad[] = {
         { "fr/home/missing/x", ENOENT }, { "fr/home/x.txt/y", ENOTDIR }, { "fr/home/loop", ELOOP },
