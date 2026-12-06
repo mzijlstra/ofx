@@ -623,6 +623,7 @@ static void layout_row(int r, isize i, float w, i64 now)
                                            .childAlignment = { .y = CLAY_ALIGN_Y_CENTER } },
                                .backgroundColor = bg,
                                .border = { .color = cc(t->accent), .width = { .left = sel && app.ui.focus != UI_FOCUS_SIDE ? 3 : 0 } } }) {
+        if (sel) render_watch_id = CLAY_IDI("icon", r).id;
         glyph_box(CLAY_IDI("icon", r), entry_glyph(i), ICON_PX, entry_tint(i, t));
         CLAY(CLAY_IDI("name", r), { .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIT(0) }, .childGap = 6 } }) {
             if (sel && app.ui.focus == UI_FOCUS_EDIT && !app.ui.edit_path) {
@@ -727,6 +728,7 @@ static void layout_cell(int k, isize i)
                                              .image = { .imageData = th } }) {}
             }
         } else {
+            if (sel) render_watch_id = CLAY_IDI("icon", k).id;
             glyph_box(CLAY_IDI("icon", k), entry_glyph(i), px, entry_tint(i, t));
         }
         if (gs > GS_IGNORED) {   // (the list's ● on the icon's corner: the renderer draws no round boxes)

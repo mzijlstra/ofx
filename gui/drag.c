@@ -294,13 +294,21 @@ static void drag_in_start(const ClipFiles *f, u32 id)
     dragged.n = f->n, dragged.cut = false;
     drag_real();
     Str name = path_base(str_from_c(f->path[0]));
+    // Its glyph as the list would show the file: by its kind and mode as well as its name (a program
+    // with no extension, a broken link), a user dir's own (step 2 review, 2026-12-06). One on a far
+    // drive isn't looked at (F16): by its name.
+    Entry e = { .name = name, .kind = K_FILE };
     struct stat st;
-    bool dir = stat(f->path[0], &st) == 0 && S_ISDIR(st.st_mode);
+    if (!far_dir(f->path[0]) && lstat(f->path[0], &st) == 0) {
+        bool link = S_ISLNK(st.st_mode);
+        if (link && stat(f->path[0], &st) != 0) e.kind = K_LINK_BROKEN;
+        else e.kind = S_ISDIR(st.st_mode) ? (link ? K_LINK_DIR : K_DIR) : S_ISREG(st.st_mode) ? (link ? K_LINK_FILE : K_FILE) : K_OTHER, e.mode = (u32)st.st_mode;
+    }
+    bool dir = kind_is_dir(e.kind);
     app.drag = DRAG_IN, app.in_id = id;
     drop_reset(DROP_AGAIN);
     app.drag_marked = app.drag_tree = false;
-    Str type = dir ? S("inode/directory") : mime_of_name(&scratch, &app.mime_db, name);
-    drag_icon_set(glyph_of_mime(&app.mime_db, type.len ? type : S("application/octet-stream"), name), dir);
+    drag_icon_set(dir ? user_dir_glyph(&app.user_dirs, f->path[0]) : glyph_of_mime(&app.mime_db, mime_of(&scratch, &app.mime_db, &e), name), dir);
     snprintf(app.drag_path, sizeof app.drag_path, "%s", f->path[0]);
     snprintf(app.drag_name, sizeof app.drag_name, "%.*s", STR_ARG(name));
 }

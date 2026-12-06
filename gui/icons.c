@@ -117,8 +117,9 @@ static void line_glyph_load(IconSlot *s, LineGlyph g, int px)
     static u8 pixels[GLYPH_TEX_PX_MAX * GLYPH_TEX_PX_MAX * 4];
     static NSVGrasterizer *r;
     int w = px * app.icon_scale;
+    if (w > GLYPH_TEX_PX_MAX) w = GLYPH_TEX_PX_MAX;   // (256 px at scale 3: drawn at 512, stretched; step 2 review)
     char svg[1024];
-    if (w < 1 || w > GLYPH_TEX_PX_MAX || !glyph_svg(svg, sizeof svg, g, glyph_stroke(px))) return;
+    if (w < 1 || !glyph_svg(svg, sizeof svg, g, glyph_stroke(px))) return;
     if (!r) r = nsvgCreateRasterizer();
     NSVGimage *im = r ? nsvgParse(svg, "px", 96.0f) : NULL;   // (it parses in place: svg is ours)
     if (!im) return;

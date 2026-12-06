@@ -1,0 +1,13 @@
+# Step 2 review (2026-12-06): a file dragged in from another program gets the glyph the list would
+# give it, by its kind and mode as well as its name: here a link to nothing (dndl: a program with no
+# extension). Layout as dnd.script; it is dragged over the files and let go back over dndpeer, so
+# nothing is dropped here.
+settle
+sh dndpeer source "file://$OFX_ROOT/from/dead" "$OFX_ROOT/peer.log" >/dev/null 2>&1 &
+sleep 800
+settle
+sh vptr move 700 250 press move 650 250 move 352 300 wait 1500 move 700 250 wait 300 release >"$OFX_ROOT/vptr.log" 2>&1 &
+wait-for 3000 drag=in dragname=dead dragglyph=broken
+wait-for 4000 drag=- dndover=0
+expect n=3 drops=0
+quit

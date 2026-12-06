@@ -637,6 +637,10 @@ static void script_state(char *out, size_t cap)
     sw(out, cap, &len, "themes=%d ", app.themes);
     sw(out, cap, &len, "maxframe=%d maxframeat=%d ", (int)(turn_us_max / 1000), turn_max_line);   // (the Doherty check, plan.md step 9)
     sw(out, cap, &len, "glyph=%.*s glyphtint=%s glyphsdim=%d ", STR_ARG(glyph), tint, glyphsdim);
+    // The cursor's glyph's tint as the renderer drew it (the last frame's; - when none was drawn).
+    Clay_Color dt = render_watch_tint;
+    if (dt.a) sw(out, cap, &len, "drawntint=%02x%02x%02x ", (int)dt.r, (int)dt.g, (int)dt.b);
+    else sw(out, cap, &len, "drawntint=- ");
     sw(out, cap, &len, "shown=%d ", app.show_hidden);
     sw(out, cap, &len, "sort=%s ", app.ui.sort.key == SORT_NAME ? "name" : app.ui.sort.key == SORT_SIZE ? "size" : "mtime");
     sw(out, cap, &len, "rev=%d ", app.ui.sort.reverse);

@@ -68,12 +68,19 @@ static void render_border(Clay_BoundingBox b, Clay_BorderRenderData *r)
 // 48 px into a 24 px box on a scale-2 output: texel for device pixel). Its tint: the element's
 // userData, a Clay_Color, when it has one (a line glyph drawn white, gui/icons.c's glyph_box), else
 // white; and the fade's either way.
-static void render_image(Clay_BoundingBox b, Clay_ImageRenderData *r, const void *tint)
+// render_watch_id: an element whose image's tint the tests read back as drawn (render_watch_tint;
+// alpha 0 while none was drawn this frame).
+static u32        render_watch_id;
+static Clay_Color render_watch_tint;
+
+static void render_image(Clay_BoundingBox b, Clay_ImageRenderData *r, const void *tint, u32 id)
 {
     const Texture2D *t = r->imageData;
     if (!t || t->id == 0) return;
     Rectangle src = { 0, 0, (float)t->width, (float)t->height }, dst = { b.x, b.y, b.width, b.height };
-    DrawTexturePro(*t, src, dst, (Vector2){ 0, 0 }, 0, render_color(tint ? *(const Clay_Color *)tint : (Clay_Color){ 255, 255, 255, 255 }));
+    Clay_Color c = tint ? *(const Clay_Color *)tint : (Clay_Color){ 255, 255, 255, 255 };
+    if (id == render_watch_id) render_watch_tint = c;
+    DrawTexturePro(*t, src, dst, (Vector2){ 0, 0 }, 0, render_color(c));
 }
 
 // Clips nest (a clipped row inside a clipped card), so they are a stack: each one is cut to the one
@@ -130,7 +137,7 @@ static void render_cmds(Clay_RenderCommandArray cmds)
         case CLAY_RENDER_COMMAND_TYPE_CUSTOM:
             if (render_custom) render_custom(b, cmd->renderData.custom.customData);
             break;
-        case CLAY_RENDER_COMMAND_TYPE_IMAGE:     render_image(b, &cmd->renderData.image, cmd->userData); break;
+        case CLAY_RENDER_COMMAND_TYPE_IMAGE:     render_image(b, &cmd->renderData.image, cmd->userData, cmd->id); break;
         default: break;
         }
     }
@@ -141,6 +148,7 @@ static void render_draw(Clay_RenderCommandArray cmds, Clay_Color clear)
 {
     BeginDrawing();
     ClearBackground(render_color(clear));
+    render_watch_tint = (Clay_Color){ 0 };
     render_cmds(cmds);
     EndDrawing();
 }

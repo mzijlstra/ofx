@@ -783,6 +783,13 @@ MUTANTS = [
     # The Trash place's icon full or empty (2026-10-30). Not run: trash_state at the start (each
     # script starts with an empty trash), and after a job (the trash folder's watch sees what a
     # job does there as well).
+    # The tint as drawn (step 2 review, 2026-12-06): the renderer dropping it, the files passing a
+    # fixed colour; a drag in typed by its name only (the review's LOW).
+    ('gui/render.c', "    Clay_Color c = tint ? *(const Clay_Color *)tint : (Clay_Color){ 255, 255, 255, 255 };", "    Clay_Color c = (Clay_Color){ 255, 255, 255, 255 };", 'f54'),
+    ('gui/files.c', 'glyph_box(CLAY_IDI("icon", r), entry_glyph(i), ICON_PX, entry_tint(i, t));', 'glyph_box(CLAY_IDI("icon", r), entry_glyph(i), ICON_PX, cc(t->accent));', 'f12g'),
+    ('gui/files.c', 'glyph_box(CLAY_IDI("icon", k), entry_glyph(i), px, entry_tint(i, t));', 'glyph_box(CLAY_IDI("icon", k), entry_glyph(i), px, cc(t->fg));', 'f12g'),
+    ('gui/drag.c', "        if (link && stat(f->path[0], &st) != 0) e.kind = K_LINK_BROKEN;\n        else e.kind", "        e.kind", 'dnd'),
+    ('gui/drag.c', ", e.mode = (u32)st.st_mode;", ";", 'dnd'),
     # A git-ignored entry's glyph dimmed as its name (2026-12-06): not at all, under the list's
     # cursor too, under the icon view's not. Not run: a marked one's (no script marks an ignored file).
     ('gui/icons.c', "    if (e->kind != K_LINK_BROKEN && !named_plain && entry_git(i) == GS_IGNORED) return cc(t->fg_dim);\n", '', 'f12g'),

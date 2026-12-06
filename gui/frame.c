@@ -271,6 +271,7 @@ static Clay_RenderCommandArray layout(int w, int h)
     menu_facts();
     arena_reset(&frame);
     arena_reset(&scratch);
+    render_watch_id = 0;   // (the cursor's glyph sets it, for the state's drawntint)
     app.grid_cells = app.grid_full_lines = app.grid_hover_lines = 0, app.grid_hover_cut = false;
     app.grid_first = app.grid_last = -1;
     Theme *t = &app.theme;

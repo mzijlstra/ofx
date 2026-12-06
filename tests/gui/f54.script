@@ -30,7 +30,7 @@ expect markedname=#3b4e61
 press 1 ctrl
 expect markedname=-
 # The folder's line glyph in the files area's accent: a switch recolours it (2026-12-06).
-expect glyph=folder glyphtint=3b4e61
+expect glyph=folder glyphtint=3b4e61 drawntint=3b4e61
 shot theme-blue.png
 key end
 key shift-enter
