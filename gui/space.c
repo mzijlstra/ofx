@@ -18,6 +18,7 @@ static struct {
     char            req_drive[SPACE_PATHS][PATH_MAX];   // a far one's drive (far_drive_of): one late, the rest there not asked
     int             nreq;
     bool            ready;                       // an answer not taken by the main thread yet
+    bool            reading;                     // the thread at a request (the scripts' spacebusy=)
     char            res[SPACE_PATHS][PATH_MAX];
     i64             size[SPACE_PATHS], avail[SPACE_PATHS];
     int             nres;
@@ -58,7 +59,7 @@ static void *space_loop(void *arg)
         memcpy(path, space.req, sizeof path[0] * (size_t)n);
         memcpy(is_far, space.req_far, sizeof is_far[0] * (size_t)n);
         memcpy(drive, space.req_drive, sizeof drive[0] * (size_t)n);
-        space.asked = false;
+        space.asked = false, space.reading = true;
         pthread_mutex_unlock(&space.mu);
         if (space.delay_ms > 0) nanosleep(&(struct timespec){ space.delay_ms / 1000, (space.delay_ms % 1000) * 1000000L }, NULL);
         for (int i = 0; i < n; i++)
@@ -78,7 +79,7 @@ static void *space_loop(void *arg)
         memcpy(space.res, path, sizeof path[0] * (size_t)n);
         memcpy(space.size, size, sizeof size[0] * (size_t)n);
         memcpy(space.avail, avail, sizeof avail[0] * (size_t)n);
-        space.nres = n, space.ready = true;
+        space.nres = n, space.ready = true, space.reading = false;
         wake_main();
     }
     pthread_mutex_unlock(&space.mu);

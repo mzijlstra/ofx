@@ -4,6 +4,10 @@
 settle
 wait-for 8000 faron=1 farloading=0 n=2 sel=sub canwrite=1
 wait-for 5000 sizecell=50_items
+# The share in the Network section (the watch thread's first look) and the free space that reload
+# asks for, read before the server stops: else that ofx-list --df hangs too, and is held beside the
+# lister below (settle no longer waits on the icon index, whose time hid this: 2026-12-06).
+wait-for 5000 shares=1 spacebusy=0
 # The server stops answering: listed again, the listing kept meanwhile; after 3 s it says so.
 sh "$OFX_ROOT/pause"
 key ctrl-r

@@ -658,6 +658,9 @@ static void script_state(char *out, size_t cap)
     sw(out, cap, &len, "find=%.*s ", app.ui.find.len ? app.ui.find.len : 1, app.ui.find.len ? app.ui.find.b : "-");
     sw(out, cap, &len, "last=%.*s ", app.ui.last_len ? app.ui.last_len : 1, app.ui.last_len ? app.ui.last : "-");
     sw(out, cap, &len, "side=%td ", app.ui.side.sel);
+    int shares = 0;   // the Network section's shares (F16 step 5): the watch thread's first look adds them
+    for (int i = 0; i < app.places.n; i++) shares += app.places.p[i].kind == PL_SHARE;
+    sw(out, cap, &len, "shares=%d ", shares);
     sw(out, cap, &len, "sidefocus=%d ", app.ui.focus == UI_FOCUS_SIDE);
     sw(out, cap, &len, "place=%s ", app.ui.side_mode == SIDE_PLACES && app.ui.side.sel < app.places.n ? app.places.p[app.ui.side.sel].label : "-");
     sw(out, cap, &len, "here=%s ", app.place_cur >= 0 ? app.places.p[app.place_cur].label : "-");
@@ -873,7 +876,10 @@ static void script_state(char *out, size_t cap)
     sw(out, cap, &len, "searchtext=%s ", searchtext);
     sw(out, cap, &len, "searchdone=%d ", app.search_done);
     sw(out, cap, &len, "treefar=%d treefarstops=%d ", atomic_load(&ftree.runs), atomic_load(&ftree.stops));   // (step 10 D: ofx-list --dirs children started, stopped unanswered; a count, not "any" as spacefar=: it pins FT_FRESH_MS, step 10's code-health review)
-    sw(out, cap, &len, "spacefar=%d spacefarstops=%d ", atomic_load(&space.far_runs) > 0, atomic_load(&space.far_stops));   // (step 10 D: whether any ofx-list --df child started; those stopped unanswered)
+    sw(out, cap, &len, "spacefar=%d spacefarstops=%d ", atomic_load(&space.far_runs) > 0, atomic_load(&space.far_stops));
+    pthread_mutex_lock(&space.mu);
+    sw(out, cap, &len, "spacebusy=%d ", space.asked || space.reading || space.ready);   // (a free space asked and not shown yet: net waits for it before it pauses the server)
+    pthread_mutex_unlock(&space.mu);   // (step 10 D: whether any ofx-list --df child started; those stopped unanswered)
     sw(out, cap, &len, "searchfar=%d ", atomic_load(&search.far_runs));   // (step 10 B4b: ofx-list --search children)
     sw(out, cap, &len, "searchfarstops=%d ", atomic_load(&search.far_stops));
     sw(out, cap, &len, "searchlate=%d ", app.search_s.late);
