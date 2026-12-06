@@ -12,13 +12,12 @@ static void test_glyphs(void)
     CHECK_STR(glyph_name(GLYPH_SHARE), "share");
     CHECK_STR(glyph_name(GLYPH_BROKEN), "broken");
 
-    // 1.6 px whatever the size up to 64 px, then a 64th of 1.6 px per px; never a division by 0.
+    // 1.6 px at every size (step 3, 2026-12-06: not grown above 64 px); never a division by 0.
     CHECK(fabsf(glyph_stroke(24) - 1.6f) < 1e-4f);
     CHECK(fabsf(glyph_stroke(16) - 2.4f) < 1e-4f);
     CHECK(fabsf(glyph_stroke(48) - 0.8f) < 1e-4f);
-    CHECK(fabsf(glyph_stroke(63) - 38.4f / 63) < 1e-4f);
-    CHECK(fabsf(glyph_stroke(64) - 0.6f) < 1e-4f);
-    CHECK(fabsf(glyph_stroke(256) - 0.6f) < 1e-4f);
+    CHECK(fabsf(glyph_stroke(96) - 0.4f) < 1e-4f);
+    CHECK(fabsf(glyph_stroke(256) - 0.15f) < 1e-4f);
     CHECK(fabsf(glyph_stroke(0) - 38.4f) < 1e-4f);
 
     char svg[512];

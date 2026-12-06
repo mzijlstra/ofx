@@ -776,7 +776,8 @@ monitor, 2 px sharp but hard.
 - A preview in the icon view still takes the glyph's place (F6.4).
 - The stroke is 1.6 px times the output's scale up to a 64 px icon, and grows with the size above
   it (2.4 px at 96, 6.4 px at 256), so the icon view's large sizes don't thin out to a wireframe.
-  To judge on the step 3 page.
+  To judge on the step 3 page. **Michael, step 3: 1.6 px at every size** (a big glyph a fine
+  drawing, as Folio's tiles; both shown at 32, 48, 96 and 256 px).
 
 **What changes in the code:**
 - **`fs/glyphs.c`** (new, raylib-free, unit-tested): the glyphs as an enum with each one's name and
@@ -874,6 +875,12 @@ f63c/f63d now fill a cache of 14 slots (the glyphs of a folder of 12 types are 6
   2026-12-04 and the themes no longer name one (`icons.theme`), so they come from Adwaita now and
   `f73` fails on master as here (its `owicon=utilities-terminal.png`, Yaru's); Omarchy's own app
   icons in `~/.local/state/omarchy/current/icons/` are a possible source.
+
+**Step 3 done (2026-12-06):** the icon view already drew glyphs at each of its sizes (32, 48, 64,
+96, 128, 256) after step 2; what was left was the stroke. Michael picked 1.6 px at every size from
+a page of both (https://claude.ai/artifact/RMJ34KQkVNqSaaThmv4rBW), so `glyph_stroke` lost its
+64 px cap. Previews still take the glyph's place. A glyph past 512 device px (256 px at scale 3) is
+drawn at 512 and stretched (the step 2 review). Help → About credits Folio, as planned.
 
 **Later list (line icons):** round caps and corners on themes that round their windows; previews in
 the list's rows, as Folio shows them.

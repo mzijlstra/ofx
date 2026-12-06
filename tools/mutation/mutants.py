@@ -3252,8 +3252,8 @@ MUTANTS += [
     # (not one for '    int argc = n < (isize)sizeof req ?': a request filling FAR_REQ_MAX's 32 MiB, which the window
     # refuses to write, cut there at a field's end; no unit test writes 32 MiB through a pipe)
     # fs/glyphs.c: the line glyphs, which file gets which (2026-12-06)
-    ('fs/glyphs.c', 'return 1.6f * 24.0f / (float)(px < 64 ? (px > 0 ? px : 1) : 64);', 'return 1.6f * 24.0f / (float)(px < 64 ? px : 64);'),
-    ('fs/glyphs.c', 'return 1.6f * 24.0f / (float)(px < 64 ? (px > 0 ? px : 1) : 64);', 'return 1.6f * 24.0f / (float)(px > 0 ? px : 1);'),
+    ('fs/glyphs.c', 'return 1.6f * 24.0f / (float)(px > 0 ? px : 1);', 'return 1.6f * 24.0f / (float)px;'),
+    ('fs/glyphs.c', 'return 1.6f * 24.0f / (float)(px > 0 ? px : 1);', 'return 1.6f * 24.0f / (float)(px < 64 ? (px > 0 ? px : 1) : 64);'),   # (the stroke grown above 64 px, as step 3's page showed it)
     ('fs/glyphs.c', '    return n > 0 && (size_t)n < cap;', '    return n > 0;'),
     ('fs/glyphs.c', 'stroke-linecap=\\"square\\"', 'stroke-linecap=\\"round\\"'),
     ('fs/glyphs.c', '    if (a.len != b.len) return false;\n', ''),

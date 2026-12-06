@@ -75,13 +75,13 @@ static Str glyph_name(LineGlyph g)
     return str_from_c(GLYPHS[g].name);
 }
 
-// The stroke, in the grid's units, for a glyph drawn px pixels square (Michael's pick, 2026-12-06:
-// 1.6 px, not snapped to the pixel grid). Up to 64 px the stroke stays 1.6 px whatever the size;
-// above, it grows with the glyph (1.6 px a 64th of it), so a 256 px tile's lines aren't hairs. The
-// output scale cancels: px and the stroke's pixels are both the output's.
+// The stroke, in the grid's units, for a glyph drawn px pixels square: 1.6 px at every size, not
+// snapped to the pixel grid (Michael's picks, 2026-12-06: a big icon-view glyph a fine drawing, as
+// Folio's tiles, rather than a stroke grown with it). The output scale cancels: px and the stroke's
+// pixels are both the output's.
 static float glyph_stroke(int px)
 {
-    return 1.6f * 24.0f / (float)(px < 64 ? (px > 0 ? px : 1) : 64);
+    return 1.6f * 24.0f / (float)(px > 0 ? px : 1);
 }
 
 // The glyph as an SVG document, white strokes on nothing, into out: nanosvg draws it, and the
