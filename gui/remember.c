@@ -73,7 +73,7 @@ static void remember_apply(const char *dir)
     bool grid = f && f->view >= 0 ? f->view == 1 : app.conf.icons;
     int zoom = f && f->zoom > 0 ? f->zoom : app.conf.zoom;
     Sort sort = { (SortKey)(f && f->sort >= 0 ? f->sort : app.conf.sort), f && f->rev >= 0 ? f->rev == 1 : app.conf.sort_rev };
-    if (grid != app.ui.grid || zoom != ui_zoom_px(&app.ui)) app.icons_reset_armed = true, app.zoomed = true;
+    if (grid != app.ui.grid || zoom != ui_zoom_px(&app.ui)) app.zoomed = true;
     app.ui.grid = grid, app.ui.zoom = zoom, app.ui.sort = sort;   // (the loop sets the columns before the next frame)
 }
 

@@ -155,8 +155,6 @@ expect locating=0
 type /very
 key enter
 expect idx=23 top=6
-# The cache never filled.
-expect iconresets=0
 # Tooltips (Michael, 2026-10-24): after 600 ms on an icon button; the window asleep meanwhile is
 # woken by the timer, not the 3 s stand-in. (First the view's own write, 100 ms in a test, done: its
 # timer would wake the window before the tooltip's.)

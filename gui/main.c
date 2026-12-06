@@ -1,6 +1,6 @@
 // ofx: a file explorer, drawn natively on Wayland. One folder at a time, as a list. Clay lays out
 // the window, render.c draws it with raylib. docs/plan.md has the plan; ui/ decides what input
-// does, fs/ reads the folder, the MIME types, the icon theme and the Omarchy theme.
+// does, fs/ reads the folder, the MIME types, the Omarchy theme and (for Open With) the icon theme.
 //
 // One Clay unit is one logical pixel.
 #include "../base/base.c"
@@ -147,7 +147,7 @@ static void timer_stop(void)
 
 #include "watch.c"
 #include "browse.c"   // (F16 step 7e: Browse Network)
-#include "icondb.c"   // (plan.md step 9: the icon theme's indexes, read on a thread)
+#include "icondb.c"   // (plan.md step 9: the icon theme's apps' index, read on a thread)
 #include "gtype.c"    // (plan.md step 10: a file's type from gio, asked on a thread)
 #include "clipboard.c"
 #include "dnd.c"
@@ -166,7 +166,6 @@ static u8 frame_mem[MiB(1)];       // strings for one frame; reset before each l
 static u8 clay_mem[MiB(8)];        // Clay's own arena, checked against Clay_MinMemorySize
 static u8 list_mem[2][MiB(32)];    // the folder shown, and the one being read (a failed read keeps the old)
 static u8 data_mem[MiB(4)];        // the MIME database and the user directories, read once
-static u8 icon_mem[MiB(16)];       // the icon cache (the theme's index is icondb.c's); reset as it empties
 static u8 scratch_mem[MiB(1)];
 static u8 undo_mem[MiB(4)];        // the undo record's paths
 static u8 own_mem[MiB(2)];         // what ofx itself copied or cut
@@ -175,7 +174,7 @@ static u8 paste_mem[MiB(2)];       // another program's files, read for one past
 static u8 tree_mem[MiB(4)];        // the sidebar tree's paths and names; reset per build
 static u8 bm_mem[MiB(1)], bmw_mem[MiB(1)];   // the bookmarks file as the menu lists it; a change's own read (F7.5)
 
-static Arena frame, lists[2], data, icona, scratch, undoa, owna, pastea, treea, bma, bmwa, draga;
+static Arena frame, lists[2], data, scratch, undoa, owna, pastea, treea, bma, bmwa, draga;
 static Bookmarks bmarks;   // the bookmarks file's lines (F7.5), read with the places
 static int   watch_delay_ms;   // OFX_TEST_WATCH_DELAY_MS, for one test
 
@@ -185,7 +184,7 @@ enum { TREE_STEP = 10, TRASH_BAR_H = 38, SEARCH_BAR_H = 38, SEARCH_ROW_H = 32 };
 enum { MENU_H = 26, MENU_TITLE_PAD = 10, MENU_ROW_H = 26, MENU_SEP_H = 9, MENU_W_MIN = 280 };
 enum { TAB_H = 30, TAB_X_W = 22, JOB_ROW_H = 40, JOB_WAIT_H = 22, MODE_BTN_W = 28, MODE_BTN_H = 22, MODE_GAP = 4, FIND_BAR_H = 36 };
 enum { FONT_PX = 15, ROW_H = 28, ICON_PX = 24, HEADER_H = 40, COLS_H = 26, FOOTER_H = 28, PAD = 12, SIZE_W = 90,
-       DATE_W = 100, OWNER_W = 100, OWNER_PAD = 20, GROUP_W = 80, PERM_W = 84, SIDE_EDGE = 4, SIDE_ROW_H = 28, SIDE_ICON_PX = 20, GAP = 10, ICONS_MAX = 512 };
+       DATE_W = 100, OWNER_W = 100, OWNER_PAD = 20, GROUP_W = 80, PERM_W = 84, SIDE_EDGE = 4, SIDE_ROW_H = 28, SIDE_ICON_PX = 20, GAP = 10 };
 // The icon view (F6.2): a cell holds its icon (48 px at first, F6.3's zoom from 32 to 256) over two
 // lines of its name; the cursor's name in full, up to CELL_LINES_FULL lines, over the cells below it.
 enum { CELL_W_MIN = 112, CELL_W_ROOM = 64, CELL_H_ROOM = 56, CELL_PAD = 4, CELL_LINE_H = FONT_PX + 4, CELL_LINES_FULL = 8 };
@@ -195,11 +194,21 @@ enum { GIT_W = 16 };   // the git letter's column, after the name, in a reposito
 
 // ---- state ----------------------------------------------------------------------------------
 
+// An app's icon in Open With (openwith.c): its texture (id 0: no file for it, or it would not load)
+// and the file it came from.
 typedef struct {
-    Str        key;       // an app's or the top bar's icon name; a line glyph's "glyph:<px>:<name>"
-    Texture2D  tex;       // id 0: no file for it, or it would not load
-    char       file[PATH_MAX];   // "" for a glyph
-} IconSlot;
+    Texture2D  tex;
+    char       file[PATH_MAX];
+} AppIcon;
+
+// A line glyph drawn at one size (gui/icons.c): px 0 for a free place. Each glyph is drawn at the
+// few sizes ofx has (16 to 48 in the bars, the list and Properties, the icon view's six from 32 to
+// 256: nine in all), so the table never fills; a size past GLYPH_SIZES_MAX would draw nothing.
+enum { GLYPH_SIZES_MAX = 16 };
+typedef struct {
+    int        px;
+    Texture2D  tex;
+} GlyphTex;
 
 // What the left button holds, from its press until it is let go (input.c's drag_at): the zoom
 // slider's knob, the sidebar's edge; a press on files that may become a drag of them (DRAG_PRESS,
@@ -327,10 +336,8 @@ static struct {
     Theme     theme_list;   // the files area's (theme_fit_list); theme is the frame's (theme_fit), 2026-11-07
     MimeDb    mime_db;
     UserDirs  user_dirs;
-    IconSlot  slot[ICONS_MAX];
-    int       nslots;
-    StrMap    slot_of;
-    int       icon_scale;   // the scale the cache holds icons for
+    GlyphTex  glyph[GLYPH_COUNT][GLYPH_SIZES_MAX];   // each glyph's textures, by size (gui/icons.c)
+    int       icon_scale;   // the scale they, and Open With's icons, are drawn for
     Hit       hov;          // what the pointer is over (hover_at), for the highlights; -1 or 0 for nothing
     int       reloads, themes;
     int       reloads_asked;   // Reload picked or Ctrl+R (F7.4): the tests count these apart from the watcher's
@@ -353,11 +360,6 @@ static struct {
     int       grid_cells, grid_full_lines, grid_hover_lines;
     bool      grid_hover_cut;
     isize     grid_first, grid_last;   // the entries in the first and last cell drawn, -1 for none
-    int       icons_max;    // the icon cache's slots: ICONS_MAX, or OFX_TEST_ICONS_MAX for a test
-    int       icon_full_resets;   // a full cache emptied at a listing (F6.2 review), or a zoom
-    // A lookup found the cache full; after a zoom or a view change that may empty it once, before
-    // the next frame (F6.3 review: zooming in one folder filled it, icons went blank).
-    bool      icons_missed, icons_reset_armed;
     UiTip     tip;          // the tooltip of the icon button under the pointer (Michael, 2026-10-24)
     bool      zoomed;       // the icon size changed: the next refit keeps the cursor's row (ui_refit)
     int       drag;         // what the left button holds, or the compositor's drag (DRAG_*, above)
@@ -672,8 +674,6 @@ static void wake_close(void)
 static void test_knobs(void)
 {
     watch_delay_ms = env_int("OFX_TEST_WATCH_DELAY_MS", 0, 0, 1000);   // a window must never stall long
-    // OFX_TEST_ICONS_MAX: a smaller icon cache, so a test can fill it.
-    app.icons_max = env_int("OFX_TEST_ICONS_MAX", ICONS_MAX, 1, ICONS_MAX);
     // OFX_TEST_COPY_DELAY_MS: a sleep per copied block, so a test sees the progress (capped short:
     // a job never stalls the window, but a test must not run long).
     app.copy_delay_ms = env_int("OFX_TEST_COPY_DELAY_MS", 0, 0, 500);
@@ -700,8 +700,6 @@ static void arenas_init(void)
     arena_init(&lists[0], "list", list_mem[0], sizeof list_mem[0]);
     arena_init(&lists[1], "list", list_mem[1], sizeof list_mem[1]);
     arena_init(&data, "data", data_mem, sizeof data_mem);
-    arena_init(&icona, "icons", icon_mem, sizeof icon_mem);
-    strmap_init(&app.slot_of, &icona, ICONS_MAX);   // (the cache, empty: icon_slots_reset empties it again)
     arena_init(&scratch, "scratch", scratch_mem, sizeof scratch_mem);
     arena_init(&undoa, "undo", undo_mem, sizeof undo_mem);
     arena_init(&owna, "clipboard", own_mem, sizeof own_mem);
@@ -932,8 +930,7 @@ static void app_end(void)
     ui_matcher_set(&app.search_m, STR_EMPTY, app.ui.find_opts);
     ui_matcher_set(&app.search_im, STR_EMPTY, app.ui.inside_opts);
     timer_stop();
-    for (int i = 0; i < app.nslots; i++)
-        if (app.slot[i].tex.id) UnloadTexture(app.slot[i].tex);
+    glyphs_reset();
     wake_close();
 }
 
@@ -1081,10 +1078,6 @@ int main(int argc, char **argv)
         // sidebar's mode, the view (F6.2) and the jobs' rows all change them.
         int rows = list_rows(GetScreenHeight()), srows = side_rows(GetScreenHeight()), cols = list_cols(GetScreenWidth());
         if (app.zoomed) ui_refit(&app.ui.list, cols, rows), app.zoomed = false, dirty = true;
-        // Once a zoom or view change: the cache emptied, it fills with this size's icons (a frame
-        // that alone needs more than it holds would otherwise empty it every frame: f62c).
-        if (app.icons_missed && app.icons_reset_armed) icon_slots_reset(), app.icon_full_resets++, app.icons_reset_armed = false, dirty = true;
-        app.icons_missed = false;
         if (cols != (int)ui_cols(&app.ui.list)) ui_set_cols(&app.ui.list, cols), dirty = true;
         if (rows != app.ui.list.rows) ui_resize(&app.ui.list, rows), dirty = true;
         if (srows != app.ui.side.rows) ui_resize(&app.ui.side, srows), dirty = true;
@@ -1105,13 +1098,12 @@ int main(int argc, char **argv)
             Vector2 m = GetMousePosition();
             if (scripted && !script.user_pointer ? script.pointing && hover_refresh(true, script.px, script.py) : hover_refresh(IsCursorOnScreen(), m.x, m.y))
                 dirty = true, glfwPostEmptyEvent();
-            if (app.icons_missed && app.icons_reset_armed) dirty = true, glfwPostEmptyEvent();   // emptied and drawn again at once
             if (files_over() && app.spring_tab >= 0) glfwPostEmptyEvent();   // (the spring's bar: the next frame at once)
         }
         PollInputEvents();   // waits for input, or for watch.c's wake-up
         if (atomic_exchange(&close_signal, false)) close_asked = true, closing_all = true;
         dirty |= poll_workers();
-        if (icondb_take()) icon_slots_reset(), ow_icons_again(), dirty = true;   // (the theme's icon indexes read: plan.md step 9)
+        if (icondb_take()) ow_icons_again(), dirty = true;   // (the theme's apps' index read: Open With's icons found again; plan.md step 9)
         bool seen;
         UiInput in = input_real(&seen);
         i64 s0 = now_us();

@@ -1,5 +1,5 @@
-// The icons: the files' and places' line glyphs (fs/glyphs.c, 2026-12-06) and Open With's apps'
-// PNGs and SVGs from the theme, cached by name and size, and the previews' textures. Included by
+// The icons: the files' and places' line glyphs (fs/glyphs.c, 2026-12-06), drawn once per size and
+// tinted where they are drawn; Open With's apps' PNGs and SVGs; the previews' textures. Included by
 // main.c.
 
 // ---- icons ----------------------------------------------------------------------------------
@@ -10,16 +10,15 @@ static int window_scale(void)
     return s >= 1.5f ? (int)lroundf(s) : 1;
 }
 
-// The icon cache emptied (its textures, and the names that find them): a scale change, a cache
-// that filled, the theme's apps' index read anew (icondb.c). The index itself isn't read here
-// (plan.md step 9, the Doherty check).
-static void icon_slots_reset(void)
+// The glyphs' textures dropped, for the window's scale now (a scale change, and the end). A theme
+// switch keeps them: they are white, tinted as they are drawn.
+static void glyphs_reset(void)
 {
-    for (int i = 0; i < app.nslots; i++)
-        if (app.slot[i].tex.id) UnloadTexture(app.slot[i].tex);
-    app.nslots = 0;
-    arena_reset(&icona);
-    strmap_init(&app.slot_of, &icona, ICONS_MAX);
+    for (int g = 0; g < GLYPH_COUNT; g++)
+        for (int k = 0; k < GLYPH_SIZES_MAX; k++) {
+            if (app.glyph[g][k].tex.id) UnloadTexture(app.glyph[g][k].tex);
+            app.glyph[g][k] = (GlyphTex){ 0 };
+        }
     app.icon_scale = window_scale();
 }
 
@@ -29,47 +28,53 @@ static Str entry_mime(isize i)
     return app.mime[i];
 }
 
-// An SVG drawn into an image `want` px on its longer side (app icons, F7.3; nanosvg, vendored):
-// into a static buffer, which LoadTextureFromImage copies. data NULL when it won't parse, or is
-// over 1 MiB: nanosvg takes seconds on the main thread for a 10 MB one, and real icons are a few
-// KiB (F7.3.1 review).
-static Image svg_image(const char *file, int want)
+// An SVG drawn into a texture w x h at sc (nanosvg, vendored): into a static buffer, which the
+// texture copies; id 0 when it won't. The glyphs' and the apps' SVGs both.
+static Texture2D svg_texture(NSVGimage *svg, float sc, int w, int h)
 {
-    enum { SVG_PX_MAX = 512, SVG_BYTES_MAX = 1 << 20 };
+    enum { SVG_PX_MAX = 512 };
     static u8 pixels[SVG_PX_MAX * SVG_PX_MAX * 4];
-    Image img = { 0 };
-    struct stat st;
-    if (stat(file, &st) != 0 || st.st_size > SVG_BYTES_MAX) return img;
-    if (want > SVG_PX_MAX) want = SVG_PX_MAX;
-    NSVGimage *svg = nsvgParseFromFile(file, "px", 96.0f);
-    if (!svg) return img;
-    float big = svg->width > svg->height ? svg->width : svg->height;
-    NSVGrasterizer *r = big > 0 ? nsvgCreateRasterizer() : NULL;
-    if (r) {
-        float sc = (float)want / big;
-        int w = (int)(svg->width * sc + 0.5f), h = (int)(svg->height * sc + 0.5f);
-        if (w < 1) w = 1;
-        if (h < 1) h = 1;
-        memset(pixels, 0, (size_t)w * (size_t)h * 4);
-        nsvgRasterize(r, svg, 0, 0, sc, pixels, w, h, w * 4);
-        img = (Image){ .data = pixels, .width = w, .height = h, .mipmaps = 1, .format = PIXELFORMAT_UNCOMPRESSED_R8G8B8A8 };
-        nsvgDeleteRasterizer(r);
-    }
-    nsvgDelete(svg);
-    return img;
+    static NSVGrasterizer *r;
+    if (!r) r = nsvgCreateRasterizer();   // (kept: freed with the process)
+    if (!r || w < 1 || h < 1 || w > SVG_PX_MAX || h > SVG_PX_MAX) return (Texture2D){ 0 };
+    memset(pixels, 0, (size_t)w * (size_t)h * 4);
+    nsvgRasterize(r, svg, 0, 0, sc, pixels, w, h, w * 4);
+    Texture2D t = LoadTextureFromImage((Image){ .data = pixels, .width = w, .height = h, .mipmaps = 1, .format = PIXELFORMAT_UNCOMPRESSED_R8G8B8A8 });
+    if (t.id) SetTextureFilter(t, TEXTURE_FILTER_BILINEAR);
+    return t;
 }
 
-// file into s's texture, px logical pixels on its longer side. A bigger file than drawn (F6.3:
-// Yaru's 256 and 256@2x stand in for 64 to 256 px) is made the drawn size once here: the GPU's
-// bilinear filter alone blurs a 4x shrink to grains, and holds four times the pixels, or sixteen.
-static void icon_tex_load(IconSlot *s, const char *file, int px)
+// An app's SVG icon (F7.3) as a texture `want` px on its longer side (512 at most); id 0 when it
+// won't parse, or is over 1 MiB: nanosvg takes seconds on the main thread for a 10 MB one, and real
+// icons are a few KiB (F7.3.1 review).
+static Texture2D svg_file_texture(const char *file, int want)
+{
+    enum { SVG_BYTES_MAX = 1 << 20 };
+    struct stat st;
+    if (stat(file, &st) != 0 || st.st_size > SVG_BYTES_MAX) return (Texture2D){ 0 };
+    if (want > 512) want = 512;
+    NSVGimage *svg = nsvgParseFromFile(file, "px", 96.0f);
+    if (!svg) return (Texture2D){ 0 };
+    float big = svg->width > svg->height ? svg->width : svg->height;
+    Texture2D t = { 0 };
+    if (big > 0) {
+        float sc = (float)want / big;
+        int w = (int)(svg->width * sc + 0.5f), h = (int)(svg->height * sc + 0.5f);
+        t = svg_texture(svg, sc, w < 1 ? 1 : w, h < 1 ? 1 : h);
+    }
+    nsvgDelete(svg);
+    return t;
+}
+
+// An app's icon file into s's texture, px logical pixels on its longer side. A bigger PNG than
+// drawn is made the drawn size once here: the GPU's bilinear filter alone blurs a 4x shrink to
+// grains, and holds four times the pixels, or sixteen.
+static void icon_tex_load(AppIcon *s, const char *file, int px)
 {
     snprintf(s->file, sizeof s->file, "%s", file);
     int want = px * app.icon_scale;
-    if (str_ends_with(str_from_c(file), S(".svg"))) {
-        Image img = svg_image(file, want);
-        if (img.data) s->tex = LoadTextureFromImage(img);   // (the buffer is static: not unloaded)
-    } else {
+    if (str_ends_with(str_from_c(file), S(".svg"))) s->tex = svg_file_texture(file, want);
+    else {
         Image img = LoadImage(file);
         int big = img.width > img.height ? img.width : img.height;
         if (img.data && big > want) ImageResize(&img, img.width * want / big, img.height * want / big);   // the longer side drawn
@@ -81,54 +86,54 @@ static void icon_tex_load(IconSlot *s, const char *file, int px)
 
 // ---- line glyphs (fs/glyphs.c, 2026-12-06) ---------------------------------------------------
 
-// Glyph g drawn white into s's texture, px logical pixels square: nanosvg from glyph_svg's
-// document, at the output's scale, the stroke not snapped to the pixel grid (Michael's pick: its
-// soft edge). The window tints it where it is drawn (glyph_box).
-static void line_glyph_load(IconSlot *s, LineGlyph g, int px)
+// Glyph g drawn white into a texture px logical pixels square: nanosvg from glyph_svg's document,
+// at the output's scale, the stroke not snapped to the pixel grid (Michael's pick: its soft edge).
+// The window tints it where it is drawn (glyph_box).
+static Texture2D line_glyph_load(LineGlyph g, int px)
 {
-    enum { GLYPH_TEX_PX_MAX = 512 };
-    static u8 pixels[GLYPH_TEX_PX_MAX * GLYPH_TEX_PX_MAX * 4];
-    static NSVGrasterizer *r;
     int w = px * app.icon_scale;
-    if (w > GLYPH_TEX_PX_MAX) w = GLYPH_TEX_PX_MAX;   // (256 px at scale 3: drawn at 512, stretched; step 2 review)
+    if (w > 512) w = 512;   // (256 px at scale 3: drawn at 512, stretched; step 2 review)
     char svg[1024];
-    if (w < 1 || !glyph_svg(svg, sizeof svg, g, glyph_stroke(px))) return;
-    if (!r) r = nsvgCreateRasterizer();
-    NSVGimage *im = r ? nsvgParse(svg, "px", 96.0f) : NULL;   // (it parses in place: svg is ours)
-    if (!im) return;
-    memset(pixels, 0, (size_t)w * (size_t)w * 4);
-    nsvgRasterize(r, im, 0, 0, (float)w / 24.0f, pixels, w, w, w * 4);
+    if (w < 1 || !glyph_svg(svg, sizeof svg, g, glyph_stroke(px))) return (Texture2D){ 0 };
+    NSVGimage *im = nsvgParse(svg, "px", 96.0f);   // (it parses in place: svg is ours)
+    if (!im) return (Texture2D){ 0 };
+    Texture2D t = svg_texture(im, (float)w / 24.0f, w, w);
     nsvgDelete(im);
-    s->tex = LoadTextureFromImage((Image){ .data = pixels, .width = w, .height = w, .mipmaps = 1, .format = PIXELFORMAT_UNCOMPRESSED_R8G8B8A8 });
-    if (s->tex.id) SetTextureFilter(s->tex, TEXTURE_FILTER_BILINEAR);
+    return t;
 }
 
-// Glyph g's texture at px, in the icon cache beside the apps' icons (its full-cache rules hold
-// for both); NULL when the cache is full.
-static IconSlot *line_glyph_slot(LineGlyph g, int px)
+// Glyph g's place at px in the table: the one it has, else a free one when load (load false: a
+// look that draws nothing new, the state line's); NULL when it has none.
+static GlyphTex *glyph_at(LineGlyph g, int px, bool load)
 {
-    int k;
-    ArenaMark mark = arena_mark(&scratch);
-    Str key = str_from_c(arena_sprintf(&scratch, "glyph:%d:%.*s", px, STR_ARG(glyph_name(g))));
-    if (strmap_get(&app.slot_of, key, &k)) return arena_restore(&scratch, mark), &app.slot[k];
-    if (app.nslots >= app.icons_max) return app.icons_missed = true, arena_restore(&scratch, mark), NULL;
-    IconSlot *s = &app.slot[app.nslots];
-    *s = (IconSlot){ .key = { arena_cstr(&icona, key), key.len } };
-    arena_restore(&scratch, mark);
-    line_glyph_load(s, g, px);
-    strmap_put(&app.slot_of, s->key, app.nslots);
-    return &app.slot[app.nslots++];
+    GlyphTex *row = app.glyph[g];
+    for (int k = 0; k < GLYPH_SIZES_MAX; k++) {
+        if (row[k].px == px) return &row[k];
+        if (!row[k].px) {
+            if (!load) return NULL;
+            row[k] = (GlyphTex){ .px = px, .tex = line_glyph_load(g, px) };
+            return &row[k];
+        }
+    }
+    return NULL;
+}
+
+// Glyph g's texture at px, drawn the first time it is asked for; NULL when it would not draw.
+static Texture2D *line_glyph_tex(LineGlyph g, int px)
+{
+    GlyphTex *t = glyph_at(g, px, true);
+    return t && t->tex.id ? &t->tex : NULL;
 }
 
 // Glyph g in a px box, in colour tint: the image element's userData carries it to render_image
 // (an element's background colour would draw a box behind it as well).
 static void glyph_box(Clay_ElementId id, LineGlyph g, int px, Clay_Color tint)
 {
-    IconSlot *s = line_glyph_slot(g, px);
+    Texture2D *tex = line_glyph_tex(g, px);
     Clay_Color *c = arena_push(&frame, sizeof *c, _Alignof(Clay_Color));
     *c = tint;
     CLAY(id, { .layout = { .sizing = { CLAY_SIZING_FIXED(px), CLAY_SIZING_FIXED(px) } },
-               .image = { .imageData = s && s->tex.id ? &s->tex : NULL }, .userData = c }) {}
+               .image = { .imageData = tex }, .userData = c }) {}
 }
 
 // The icon view's icon size and its cells' (F6.3): as wide as the icon and a little, a cell's width

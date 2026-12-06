@@ -5,7 +5,7 @@
 // One command per line; # starts a comment.
 //   settle                  wait until the window's size has held for 20 frames (the compositor
 //                           resizes a new window after its first frames) and the icon theme's
-//                           indexes are read (gui/icondb.c's thread)
+//                           apps' index is read (gui/icondb.c's thread)
 //   wait <frames>
 //   sleep <ms>              frames until that much time has passed
 //   key <name>              the event a real key sends (ui/keys.c, F15): ctrl-, shift- and alt-
@@ -258,16 +258,13 @@ static void script_state(char *out, size_t cap)
 {
     Str glyph = S("-");
     Str sel = S("-");
-    char tint[8] = "-";   // the cursor's glyph colour, rrggbb (2026-12-06: a theme switch recolours it)
     int icontex = 0;   // the width of the cursor's glyph texture as drawn (F6.2: the view's size, times the scale)
     if (app.have_list && app.ui.list.n > 0) {
         sel = app.list.e[app.ui.list.sel].name;
         LineGlyph g = entry_glyph(app.ui.list.sel);
         glyph = glyph_name(g);
-        IconSlot *s = line_glyph_slot(g, entry_px());
-        if (s) icontex = s->tex.width;
-        Clay_Color c = entry_tint(app.ui.list.sel, &app.theme_list);
-        snprintf(tint, sizeof tint, "%02x%02x%02x", (int)c.r, (int)c.g, (int)c.b);
+        GlyphTex *gtex = glyph_at(g, entry_px(), false);   // (looked up, not drawn: the state line changes nothing)
+        if (gtex) icontex = gtex->tex.width;
     }
     int glyphsdim = 0;   // the entries whose glyph is dimmed (git-ignored, as their names)
     for (isize i = 0; app.have_list && i < app.list.n; i++) {
@@ -569,7 +566,7 @@ static void script_state(char *out, size_t cap)
     const char *owicon = "-";
     char owicontheme[64] = "-";
     if (owsel >= 0) {
-        IconSlot *ic = ow_icon(owsel);
+        AppIcon *ic = ow_icon(owsel);
         if (!ic) owicon = "glyph:executable";
         else if (ic->file[0]) owicon = strrchr(ic->file, '/') ? strrchr(ic->file, '/') + 1 : ic->file;
         // (the icon theme it came from: what a theme change while the panel is up changes, plan.md step 9)
@@ -637,7 +634,7 @@ static void script_state(char *out, size_t cap)
     sw(out, cap, &len, "h=%d ", GetScreenHeight());
     sw(out, cap, &len, "themes=%d ", app.themes);
     sw(out, cap, &len, "maxframe=%d maxframeat=%d ", (int)(turn_us_max / 1000), turn_max_line);   // (the Doherty check, plan.md step 9)
-    sw(out, cap, &len, "glyph=%.*s glyphtint=%s glyphsdim=%d ", STR_ARG(glyph), tint, glyphsdim);
+    sw(out, cap, &len, "glyph=%.*s glyphsdim=%d ", STR_ARG(glyph), glyphsdim);
     // The cursor's glyph's tint as the renderer drew it, or Open With's selected app's icon's while
     // its panel is up (the last frame's; - when none was drawn).
     Clay_Color dt = render_watch_tint;
@@ -715,7 +712,6 @@ static void script_state(char *out, size_t cap)
     sw(out, cap, &len, "cellcut=%d ", app.grid_hover_cut);
     sw(out, cap, &len, "iconpx=%d ", entry_px());
     sw(out, cap, &len, "icontex=%d ", icontex);
-    sw(out, cap, &len, "iconresets=%d ", app.icon_full_resets);
     sw(out, cap, &len, "crumbfocus=%d ", app.ui.focus == UI_FOCUS_CRUMBS);
     sw(out, cap, &len, "tooltip=%s ", tipword);
     sw(out, cap, &len, "idlewoke=%s ", idle_woke);
@@ -724,7 +720,6 @@ static void script_state(char *out, size_t cap)
     sw(out, cap, &len, "cellh=%d ", cell_h());
     sw(out, cap, &len, "zoomshown=%d ", Clay_GetElementData(CLAY_ID("zoom-track")).found);
     sw(out, cap, &len, "tipin=%d ", tipin);
-    sw(out, cap, &len, "slots=%d ", app.nslots);
     sw(out, cap, &len, "previews=%d ", thumbs.drawn_now);
     sw(out, cap, &len, "thumbsel=%s ", thumbsel);
     sw(out, cap, &len, "thumbbox=%s ", thumbbox);

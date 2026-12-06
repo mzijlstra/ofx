@@ -1333,7 +1333,6 @@ static void act(UiAction a)
     case UA_ZOOM:     // F6.3: as the view, the cursor kept on its row at the refit (ui_refit)
     case UA_VIEW: {   // F6.2: remembered; the loop lays it out before the next frame
         if (a.kind == UA_ZOOM) app.zoomed = true;
-        app.icons_reset_armed = true;   // the other size's icons may not fit beside these
         remember_view(a.kind == UA_ZOOM ? FP_ZOOM : FP_VIEW);   // (the folder shown's own, F11)
         break;
     }

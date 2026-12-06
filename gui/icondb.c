@@ -2,7 +2,7 @@
 // the Doherty check, Michael 2026-11-12: on Yaru it took about 350 ms on the main thread, as each
 // window opened, on every theme change, and at the first Open With). The files' index went with
 // the line glyphs (2026-12-06). A thread reads it into the buffer the window isn't using; the main
-// loop takes it when it is done (icondb_take), and the icon cache is emptied then, so Open With
+// loop takes it when it is done (icondb_take), and Open With's icons are found again then, so it
 // draws the last theme's icons (none, as a window opens) for that long instead of the window
 // stopping. One read at a time: a theme change while one runs, or while its result waits to be
 // taken, is read after the take, so the thread never writes a buffer the window reads. Reading

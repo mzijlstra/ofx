@@ -268,9 +268,9 @@ copy, scripts included, so editing `tests/gui` during a run is safe.
   run-script.sh follows with SIGKILL when a window outlives it.
 - Test switches: `OFX_TEST_LEAK=1` plants a 4 KiB leak (the control that shows LeakSanitizer
   reports arrive); `OFX_GUI_DEBUG=1` logs every key, character and mouse button event;
-  `OFX_TEST_CROSS=1` makes a move copy as across drives; `OFX_TEST_ICONS_MAX`,
-  `OFX_TEST_FOLDERS_MEM` and `OFX_TEST_THUMB_HELD_MAX` shrink the icon cache, the remembered
-  folders' room and the previews' texture bytes so a script can fill them;
+  `OFX_TEST_CROSS=1` makes a move copy as across drives; `OFX_TEST_FOLDERS_MEM` and
+  `OFX_TEST_THUMB_HELD_MAX` shrink the remembered folders' room and the previews' texture bytes so
+  a script can fill them;
   `OFX_TEST_COPY_DELAY_MS` sleeps per copied block (500 ms at most).
 - The script language is at the top of `gui/script.c`. Start every script with `settle`; check the
   `state` line rather than screenshots where you can.

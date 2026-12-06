@@ -167,9 +167,9 @@ static bool drag_image(DndImage *im)
     BeginBlendMode(BLEND_CUSTOM_SEPARATE);
     BeginMode2D((Camera2D){ .zoom = (float)sc });
     float ix = 4, iy = (float)(DRAG_IMG_PX - DRAG_IMG_ICON) - 4;
-    IconSlot *icon = line_glyph_slot(app.drag_glyph, DRAG_IMG_ICON);   // (drawn at its size: sharp, its stroke 1.6 px)
-    if (icon && icon->tex.id) {
-        Texture2D tx = icon->tex;
+    Texture2D *icon = line_glyph_tex(app.drag_glyph, DRAG_IMG_ICON);   // (drawn at its size: sharp, its stroke 1.6 px)
+    if (icon) {
+        Texture2D tx = *icon;
         Clay_Color c = tint_of(app.drag_tint, &app.theme);
         DrawTexturePro(tx, (Rectangle){ 0, 0, (float)tx.width, (float)tx.height }, (Rectangle){ ix, iy, DRAG_IMG_ICON, DRAG_IMG_ICON }, (Vector2){ 0 }, 0,
                        (Color){ (u8)c.r, (u8)c.g, (u8)c.b, 255 });

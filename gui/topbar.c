@@ -111,9 +111,8 @@ static Clay_Color dim_color(void)
     return mix(app.theme.fg_dim, app.theme.bg_light, 0.5f);
 }
 
-// A top bar button: a chevron, an icon from the theme, or a glyph from the UI font. Dimmed when it
-// can't act.
-static void bar_button(UiBar which, int chev, const char *glyph, IconSlot *icon, bool enabled, float w)
+// A top bar button, a chevron on it; dimmed when it can't act.
+static void bar_button(UiBar which, ChevronDir chev, bool enabled, float w)
 {
     Theme *t = &app.theme;
     bool hover = enabled && app.hov.bar == which;
@@ -123,9 +122,7 @@ static void bar_button(UiBar which, int chev, const char *glyph, IconSlot *icon,
                            .childAlignment = { .x = CLAY_ALIGN_X_CENTER, .y = CLAY_ALIGN_Y_CENTER } },
                .backgroundColor = hover ? cc(t->bg) : cc(t->bg_light) }) {
         Clay_ElementId inner = Clay_GetElementId(cz(arena_sprintf(&frame, "%.*s-icon", (int)id.stringId.length, id.stringId.chars)));
-        if (chev >= 0) chevron(inner, (ChevronDir)chev, fg);
-        else if (icon && icon->tex.id) icon_box(inner, icon, CRUMB_ICON_PX);
-        else text(cz(glyph), fg);
+        chevron(inner, chev, fg);
     }
 }
 
@@ -150,7 +147,7 @@ static void layout_crumbs(float room)
     Clay_Color line = rule_color();
     CLAY(CLAY_ID("crumb-group"), { .layout = { .sizing = { CLAY_SIZING_FIT(0), CLAY_SIZING_FIXED(BAR_BTN_H) } },
                                    .border = { .color = line, .width = { 1, 1, 1, 1, 1 } } }) {
-    if (app.crumb_arrows) bar_button(UB_LEFT, CHEV_LEFT, NULL, NULL, lo > 0, ARROW_W);
+    if (app.crumb_arrows) bar_button(UB_LEFT, CHEV_LEFT, lo > 0, ARROW_W);
     for (int i = lo; i < hi; i++) {
         bool cur = i == c->cur, hover = app.hov.bar == UB_CRUMB && app.hov.crumb == i;
         bool keyed = app.ui.focus == UI_FOCUS_CRUMBS && app.ui.crumb_at == i;   // Ctrl+K's mark: an accent outline
@@ -164,7 +161,7 @@ static void layout_crumbs(float room)
             text(fit(label, most > 20 ? most : 20, false), cur ? cc(t->accent) : i > c->cur ? cc(t->fg_dim) : cc(t->fg));
         }
     }
-    if (app.crumb_arrows) bar_button(UB_RIGHT, CHEV_RIGHT, NULL, NULL, hi < c->n, ARROW_W);
+    if (app.crumb_arrows) bar_button(UB_RIGHT, CHEV_RIGHT, hi < c->n, ARROW_W);
     }
 }
 
@@ -345,9 +342,9 @@ static void layout_bar(float w)
                                           .padding = { PAD / 2, PAD / 2, 0, 0 }, .childGap = BAR_GAP,
                                           .childAlignment = { .y = CLAY_ALIGN_Y_CENTER } },
                               .backgroundColor = cc(t->bg_light) }) {
-        bar_button(UB_BACK, CHEV_LEFT, NULL, NULL, hist.nback > 0, BAR_BTN_W);
-        bar_button(UB_FORWARD, CHEV_RIGHT, NULL, NULL, hist.nfwd > 0, BAR_BTN_W);
-        bar_button(UB_UP, CHEV_UP, NULL, NULL, can_up, BAR_BTN_W);
+        bar_button(UB_BACK, CHEV_LEFT, hist.nback > 0, BAR_BTN_W);
+        bar_button(UB_FORWARD, CHEV_RIGHT, hist.nfwd > 0, BAR_BTN_W);
+        bar_button(UB_UP, CHEV_UP, can_up, BAR_BTN_W);
         float room = bar_room(w);
         bool locating = app.ui.focus == UI_FOCUS_EDIT && app.ui.edit_path;
         const char *branch = locating ? NULL : branch_label();   // (the location line takes the room)

@@ -129,7 +129,7 @@ MUTANTS = [
     ('gui/files.c', "    int c = (w - side_w() - 2 * PAD) / cell_w();", "    int c = (w - 2 * PAD) / cell_w();"),
     ('gui/files.c', "    int r = app.ui.grid ? (room - PAD) / cell_h() : (room - COLS_H) / ROW_H;", "    int r = (room - COLS_H) / ROW_H;"),
     ('gui/input.c', "    for (int r = 0; r < list_cells() && h.row < 0; r++)", "    for (int r = 0; r < app.ui.list.rows && h.row < 0; r++)"),
-    ('gui/folder.c', '    if (!same && app.nslots >= app.icons_max) icon_slots_reset(), app.icon_full_resets++;\n', ''),   # (retargeted, Doherty, step 9)
+    # (Dropped, step 6 code-health review: the glyph cache became a fixed table that can't fill; its full-cache reset is gone)
     (G, "        if (rows != app.ui.list.rows) ui_resize(&app.ui.list, rows), dirty = true;\n", ""),
     ('gui/files.c', "    if (!app.ui.grid) return 1;\n    int c = (w", "    int c = (w"),
     ('gui/icons.c', "    return app.ui.grid ? grid_px() : ICON_PX;", "    return ICON_PX;"),
@@ -164,9 +164,9 @@ MUTANTS = [
     ('gui/input.c', "    return on && !keys_since_pointer ? hover_at(x, y) : hover_at(-1e6f, -1e6f);", "    return hover_at(x, y);"),
     (G, "            if (scripted && !script.user_pointer ? script.pointing && hover_refresh(true, script.px, script.py) : hover_refresh(IsCursorOnScreen(), m.x, m.y))\n                dirty = true, glfwPostEmptyEvent();\n", ""),
     # a full icon cache at a zoom (F6.3 review)
-    ('gui/main.c', '        if (app.icons_missed && app.icons_reset_armed) icon_slots_reset()', '        if (app.icons_missed) icon_slots_reset()'),   # (retargeted, Doherty, step 9)
-    ('gui/actions.c', "        app.icons_reset_armed = true;   // the other", "        ;   // the other"),
-    ('gui/icons.c', "slot_of, key, &k)) return arena_restore(&scratch, mark), &app.slot[k];\n    if (app.nslots >= app.icons_max) return app.icons_missed = true, arena_restore(&scratch, mark), NULL;", "slot_of, key, &k)) return arena_restore(&scratch, mark), &app.slot[k];\n    if (app.nslots >= app.icons_max) return arena_restore(&scratch, mark), NULL;"),   # (retargeted to the line glyphs' slots, 2026-12-06)
+    # (Dropped, step 6 code-health review: the glyph cache became a fixed table that can't fill; its full-cache reset is gone)
+    # (Dropped, step 6 code-health review: the glyph cache became a fixed table that can't fill; its full-cache reset is gone)
+    # (Dropped, step 6 code-health review: the glyph cache became a fixed table that can't fill; its full-cache reset is gone)
     # F6.4: previews in the icon view
     (TB, "        if (thumbs.e[i].state == TS_ASKED) thumbs.e[i].state = TS_UNKNOWN;\n", ""),
     (TB, "    if (may && ((e->state == TS_UNKNOWN && (draw || kind != TK_NONE)) || (draw && e->state == TS_DROPPED))) {", "    if (may && (e->state == TS_UNKNOWN || e->state == TS_DROPPED)) {"),
@@ -260,10 +260,10 @@ MUTANTS = [
     (OW, '    else glyph_box(id, GLYPH_EXECUTABLE, ICON_PX, cc(t->fg));', '    else icon_box(id, NULL, ICON_PX);', 'f73'),   # (the fallback drawn: step 4 review, 2026-12-06)   # (retargeted: the executable's glyph for none, 2026-12-06)
     (OW, '        if (file) icon_tex_load(s, file, ICON_PX);', '', 'f73'),
     ('gui/openwith.c', '            file = icon_find(&scratch, icondb_apps(), &icon, 1, ICON_PX, app.icon_scale);', '            file = NULL;', 'f73'),   # (retargeted, Doherty, step 9)
-    (OW, '        if (ow.icon[i].tex.id) UnloadTexture(ow.icon[i].tex);\n        ow.icon[i] = (IconSlot){ 0 }, ow.icon_tried[i] = false;', '        ow.icon_tried[i] = false;', 'f73'),
+    (OW, '        if (ow.icon[i].tex.id) UnloadTexture(ow.icon[i].tex);\n        ow.icon[i] = (AppIcon){ 0 }, ow.icon_tried[i] = false;', '        ow.icon_tried[i] = false;', 'f73'),
     (G, '        if (app.ui.panel != UI_PANEL_OW && ow.icons_on) ow_drop();   // the panel closed: its icons go (F7.3)', '', 'f73'),
-    ('gui/icons.c', '    if (str_ends_with(str_from_c(file), S(".svg"))) {', '    if (false) {', 'f73'),
-    ('gui/icons.c', '    if (stat(file, &st) != 0 || st.st_size > SVG_BYTES_MAX) return img;', '    if (stat(file, &st) != 0) return img;', 'f73'),
+    ('gui/icons.c', '    if (str_ends_with(str_from_c(file), S(".svg"))) s->tex = svg_file_texture(file, want);', '    if (false) s->tex = svg_file_texture(file, want);', 'f73'),
+    ('gui/icons.c', '    if (stat(file, &st) != 0 || st.st_size > SVG_BYTES_MAX) return (Texture2D){ 0 };', '    if (stat(file, &st) != 0) return (Texture2D){ 0 };', 'f73'),
     # ---- the find bar (Michael, 2026-10-26)
     ('gui/frame.c', '        if (app.ui.finding) layout_find_bar();', '', 'f2'),
     (G, ' || (!start_far && stat(dir, &sst) == 0 && !S_ISDIR(sst.st_mode))) {', ') {', 'f73'),
@@ -641,7 +641,7 @@ MUTANTS = [
     ('gui/remember.c', '    return v == UI_VIEW_FOLDER || v == UI_VIEW_TRASH;', '    return v != UI_VIEW_TRASH;', 'f11'),
     ('gui/remember.c', '    bool grid = f && f->view >= 0 ? f->view == 1 : app.conf.icons;', '    bool grid = f && f->view >= 0 ? f->view == 1 : false;', 'f11'),
     ('gui/remember.c', '    int zoom = f && f->zoom > 0 ? f->zoom : app.conf.zoom;', '    int zoom = app.conf.zoom;', 'f11'),
-    ('gui/remember.c', '    if (grid != app.ui.grid || zoom != ui_zoom_px(&app.ui)) app.icons_reset_armed = true, app.zoomed = true;', '', 'f63'),
+    ('gui/remember.c', '    if (grid != app.ui.grid || zoom != ui_zoom_px(&app.ui)) app.zoomed = true;', '', 'f63'),
     ('gui/remember.c', '    if (mask & FP_VIEW) f->view = app.ui.grid == app.conf.icons ? -1 : app.ui.grid;', '    if (mask & FP_VIEW) f->view = app.ui.grid;', 'f62'),
     ('gui/remember.c', '    if (mask & FP_SORT) f->sort = (int)app.ui.sort.key == app.conf.sort ? -1 : (int)app.ui.sort.key;', '    if (mask & FP_SORT) f->sort = (int)app.ui.sort.key;', 'f11'),
     ('gui/remember.c', '    if (mask & FP_REV) f->rev = app.ui.sort.reverse == app.conf.sort_rev ? -1 : app.ui.sort.reverse;', '    if (mask & FP_REV) f->rev = app.ui.sort.reverse;', 'f11'),
@@ -920,6 +920,7 @@ MUTANTS = [
     ('gui/drag.c', '        drop_reset(-1), dnd_own_answer(false, false);', '        app.drop = (Drop){ .kind = DROP_NONE, .at = -1 }, dnd_own_answer(false, false);', 'dnd'),
     ('gui/main.c', ' || app.drag == DRAG_OUT || app.drag == DRAG_IN;\n}\n\n// A drag with another program', ' || app.drag == DRAG_OUT;\n}\n\n// A drag with another program', 'dnd'),
     ('gui/icons.c', '    app.drag_glyph = g, app.drag_tint = tint;', '    app.drag_tint = tint;', 'f13'),
+    ('gui/icons.c', '        if (row[k].px == px) return &row[k];\n', '', 'f12g'),   # (the glyphs' table, step 6 code-health review: a size found again, not drawn anew)
     ('gui/icons.c', '    app.drag_glyph = g, app.drag_tint = tint;', '    app.drag_glyph = g;', 'f13'),   # (the step 6 code-health review: the badge's colour is its row's)
     ('gui/input.c', '        drag_arm(x, y, row->path, false, true, tree_glyph(row), TINT_ACCENT);', '        drag_arm(x, y, row->path, false, true, GLYPH_FOLDER, TINT_ACCENT);', 'f13'),   # (retargeted, line glyphs 2026-12-06)
     # Not run: drag_out's out_failed and dnd_can_start (a hand-off that can't start not tried again
@@ -1295,8 +1296,8 @@ MUTANTS = [
     ('gui/icondb.c', '    if (idb.running || idb.done >= 0) idb.again = true;', '    if (idb.running || idb.done >= 0) {}', 'f54'),   # (retargeted, step 9 review)
     ('gui/icondb.c', '    if (idb.again && !idb.running) idb.again = false, icondb_spawn();', '    idb.again = false;', 'f54'),   # (retargeted, step 9 review)
     ('gui/icondb.c', '    bool busy = idb.running || idb.done >= 0 || idb.again;\n    pthread_mutex_unlock', '    bool busy = idb.running;\n    pthread_mutex_unlock', 'f63'),   # (Doherty, step 9)
-    ('gui/main.c', '        if (icondb_take()) icon_slots_reset(), ow_icons_again(), dirty = true;', '        if (icondb_take()) ow_icons_again(), dirty = true;', 'f54'),   # (Doherty, step 9)
-    ('gui/main.c', '        if (icondb_take()) icon_slots_reset(), ow_icons_again(), dirty = true;', '        if (icondb_take()) icon_slots_reset(), dirty = true;', 'f54'),   # (Doherty, step 9)
+    # (Dropped, step 6 code-health review: the apps' index no longer empties the glyphs, which don't come from it)
+    ('gui/main.c', '        if (icondb_take()) ow_icons_again(), dirty = true;', '        if (icondb_take()) dirty = true;', 'f54'),   # (Doherty, step 9; retargeted step 6)
     ('gui/script.c', '    if (ms > limit) script_fail(', '    if (0) script_fail(', 'harness'),   # (Doherty, step 9)
     ('gui/script.c', 'limit = script.doherty_ms ? script.doherty_ms : DOHERTY_MS;', 'limit = DOHERTY_MS;', 'harness'),   # (Doherty, step 9)
     ('gui/main.c', '        script_us += now_us() - s0;\n', '', 'f2'),   # (Doherty, step 9)

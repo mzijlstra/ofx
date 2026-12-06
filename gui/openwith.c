@@ -19,7 +19,7 @@ static struct {
     char   def_why[PATH_MAX + 64];   // why the type's default can't be set here, "" when it can (F7.3.1)
     // The apps' icons (Michael, 2026-10-26: only while the panel is up): each app's texture when its
     // row is first drawn, all dropped when it closes; the theme's app folders are icondb.c's.
-    IconSlot icon[UI_APPS_MAX];
+    AppIcon icon[UI_APPS_MAX];
     bool     icon_tried[UI_APPS_MAX];
     bool     icons_on;
 } ow;
@@ -30,7 +30,7 @@ static void ow_icons_again(void)
 {
     for (isize i = 0; i < UI_APPS_MAX; i++) {
         if (ow.icon[i].tex.id) UnloadTexture(ow.icon[i].tex);
-        ow.icon[i] = (IconSlot){ 0 }, ow.icon_tried[i] = false;
+        ow.icon[i] = (AppIcon){ 0 }, ow.icon_tried[i] = false;
     }
 }
 
@@ -186,9 +186,9 @@ static void open_marked(void)
 // App i's icon: Icon= a name the theme's app folders have (PNG or SVG), a PNG or SVG of that name
 // in a data dir's pixmaps/ (Spotify's, hyprmon's), or a file's own path; NULL for none (the row
 // draws the executable's line glyph: ow_icon_box).
-static IconSlot *ow_icon(isize i)
+static AppIcon *ow_icon(isize i)
 {
-    IconSlot *s = &ow.icon[i];
+    AppIcon *s = &ow.icon[i];
     if (!ow.icon_tried[i]) {
         ow.icon_tried[i] = true;
         Str icon = ow.apps.a[i].icon;
@@ -216,7 +216,7 @@ static IconSlot *ow_icon(isize i)
 // theme's application-x-executable before, from the files' icon index that the glyphs replaced).
 static void ow_icon_box(Clay_ElementId id, isize i, const Theme *t)
 {
-    IconSlot *s = ow_icon(i);
+    AppIcon *s = ow_icon(i);
     if (s) icon_box(id, s, ICON_PX);
     else glyph_box(id, GLYPH_EXECUTABLE, ICON_PX, cc(t->fg));
 }

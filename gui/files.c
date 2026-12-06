@@ -81,7 +81,7 @@ static int side_rows(int h)
     return r > 0 ? r : 0;
 }
 
-static void icon_box(Clay_ElementId id, IconSlot *icon, int px)
+static void icon_box(Clay_ElementId id, AppIcon *icon, int px)
 {
     CLAY(id, { .layout = { .sizing = { CLAY_SIZING_FIXED(px), CLAY_SIZING_FIXED(px) } },
                .image = { .imageData = icon && icon->tex.id ? &icon->tex : NULL } }) {}
