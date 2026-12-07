@@ -951,12 +951,15 @@ order is the recommendation, Michael's to change.
    through `OFX_TEST_GIO_INFO` and `OFX_TEST_AVAHI`) and checks neither is left: both scripts fail
    on master's binary and pass here. Unit tests on the helper (test_worker.c) and its unit and GUI
    mutants, all killed.
-3. **ui/'s per-frame facts in one place** (finding F). What gui/ hands ui/ each frame is split
-   between UiInput (`crumb_n`, `job_n`, `paste`...) and fields written into Ui (`tab_n`, `bm_n`,
-   `can_*`); the "a press happened" fields are listed three times (`ui_input_none`,
-   `ui_input_acts`, `clicked`); five places repeat the focus guards (`focus == FIND && finding`,
-   ...). One UiFacts, one press list the others derive from, one `ui_field_has_keys`. No behaviour
-   change: the unit tests as they are, and the mutants of the old copies retargeted to the one.
+3. **Done (2026-12-07, branch ui-facts): ui/'s per-frame facts in one place** (finding F). What
+   gui/ knows is one `UiFacts` in `Ui.fact` (the `can_*` flags, tabs, bookmarks, branches, path
+   buttons, jobs, the pickers' names), written by gui/ and only read by ui/; UiInput holds what the
+   user did (and the paste text of its Ctrl+V, which belongs to that key). The presses are listed
+   once, `UI_PRESSES`, which `ui_input_none`, `ui_input_acts` and `ui_input_clicks` read; the
+   field focus guards are `ui_field_has_keys`. No behaviour change: four unit tests that counted
+   on a fresh UiInput zeroing a fact say it now, one types a frame through ui_handle under
+   Connect's question (a mutant survived without it); every ui/ unit mutant (1,057) run, the old
+   copies' retargeted to the list.
 4. **The panels' table, at the next panel** (as the F15 and step 10 reviews left it), taking in:
    Edit Bookmarks' "close and go there" written twice, About and the bar note closing past
    `ui_panel_close`, the questions listed three times. One fix not to wait for it: Edit Bookmarks'
