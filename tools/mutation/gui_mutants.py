@@ -327,7 +327,7 @@ MUTANTS = [
     ('gui/input.c', '    if (UI_ON_KIND[on].wheel) return', '    if (ui_picker_on(on) != UI_PANEL_NONE) return', 'f75'),   # (step 4: Keyboard Shortcuts' wheel)
     ('gui/panels.c', 'panel_box(480, 10, UI_ON_KIND[k].danger ? t->red : t->accent)', 'panel_box(480, 10, UI_ON_KIND[k].question ? t->red : t->accent)', 'f11'),   # (step 4: Bring back isn't red)
     ('ui/ui.c', '[UI_ON_EMPTY] = { "empty", .question = true, .danger = true },', '[UI_ON_EMPTY] = { "empty", .question = true },', 'f6'),   # (step 4: Empty Trash is red)
-    ('gui/script.c', '    sw(out, cap, &len, "bmptop=%td ", app.ui.bmp_list.top);', '    sw(out, cap, &len, "bmptop=0 ");', 'f75'),   # (step 4)
+    ('gui/script.c', '    sw(out, cap, len, "bmptop=%td ", app.ui.bmp_list.top);', '    sw(out, cap, len, "bmptop=0 ");', 'f75'),   # (step 4)
     ('gui/files.c', '    ui_resize(&app.ui.keys_list, keys_rows(GetScreenHeight()));   // Keyboard Shortcuts\'', '', 'f75'),
     # Left out: the panel's drawing (pixels); shortcuts.png shows it.
     # ---- Help → About (2026-10-27); its drawing left out (pixels), about.png shows it
@@ -663,7 +663,7 @@ MUTANTS = [
     ('gui/prefs.c', '        remember_defaults();\n        if (fold_view_of', '        if (fold_view_of', 'f11'),
     ('gui/prefs.c', '        if (fold_view_of(app.ui.view)) remember_apply(app.cwd);', '', 'f11'),
     # F11 step 2: Reopen Closed Tab, the tree's open folders (2026-11-01)
-    ('gui/actions.c', '        tree_remember();   // (F11)\n', '', 'f11'),
+    ('gui/actions.c', '    tree_remember();   // (F11)\n', '', 'f11'),
     ('gui/main.c', '        tree_open_load(&tree, state_value(&scratch, state_file, "tree"));', '', 'f11'),
     ('gui/actions.c', '"%s", shown ? app.cwd : tabs[tabbar.slot[at]].dir);', '"%s", tabs[tabbar.slot[at]].dir);', 'f11'),
     ('gui/actions.c', '        else closed_tabs.n--, tab_open(', '        else tab_open(', 'f11'),
@@ -880,7 +880,7 @@ MUTANTS = [
     # The script runner's early-quit checks (2026-11-04): the harness group runs scripts that must fail
     ('gui/script.c', "        if (line.len && line.p[0] != '#') script.expects++", "        if (false) script.expects++", 'harness'),
     ('gui/script.c', "        if (line.len && line.p[0] != '#') script.expects++", "        if (line.len) script.expects++", 'harness'),
-    ('gui/script.c', '    if (script.quits_ran && script.quits-- > 0) return true;\n    if (script.quits_ran) {', '    if (script.quits_ran && script.quits-- > 0) return true;\n    if (false) {', 'harness'),
+    ('gui/script.c', '    if (script.quits_ran && script.quits-- > 0) return 1;\n    if (script.quits_ran) {', '    if (script.quits_ran && script.quits-- > 0) return 1;\n    if (false) {', 'harness'),
     ('gui/script.c', '        if (script.quits && !str_eq(cmd, S("quits"))) script.quits_ran = true;', '        if (script.quits) script.quits_ran = true;', 'harness'),
     ('gui/script.c', '    if (script.waiting_for[0]) script_fail("the window quit during a wait-for', '    if (false) script_fail("the window quit during a wait-for', 'harness'),
     # (the scripts that end on their quitting key say `quits` first: review, 2026-11-04)
@@ -1171,7 +1171,7 @@ MUTANTS = [
     ('gui/folder.c', '        if (!far_share_uri(app.cwd, app.cwd_uri, sizeof app.cwd_uri)) app.cwd_uri[0] = 0;', '        app.cwd_uri[0] = 0;', 'f16'),
     ('gui/folder.c', '    Str name = net && strcmp(dir, root) != 0 ? path_base(str_from_c(dir)) : str_from_c(label);', '    Str name = str_from_c(label);', 'f16'),
     ('gui/folder.c', '    if (!now || !(net ? bm_add_uri(&bmwa, now, uri, name, &err) : bm_add(&bmwa, now, dir, &err))', '    if (!now || !bm_add(&bmwa, now, dir, &err)', 'f16'),
-    ('gui/script.c', '    state_unspace(crumbs);   // (a share\'s button', '    // (a share\'s button', 'f16'),
+    ('gui/script.c', '    state_unspace(crumbs);\n', '', 'f16'),   # (a share's button: "pub on nas")
     # (step 5 review: the shares listed by ofx-list --shares, its wait bounded, held when stuck)
     ('gui/watch.c', 'now_ms() + answer_ms);', 'now_ms() + 600000);', 'net'),   # (retargeted, step G)
     # (Dropped, not seen by a script: the scan's check for ofx-list's "." end. Only a lister killed

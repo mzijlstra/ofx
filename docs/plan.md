@@ -969,11 +969,22 @@ order is the recommendation, Michael's to change.
    bar note close through `ui_panel_close`, and Edit Bookmarks' list scrolls with the wheel (f75,
    `bmptop=`). `zoom_home` and `shift_add` (ofx.conf's) moved into UiFacts (reviewer-2's note on
    step 3).
-5. **The main loop's per-row work and the longest functions** (gui reviewer's minor items). A
-   row's glyph is worked out each frame (`glyph_of_mime`: the table, then up the subclasses); cache
-   it beside `app.mime[i]` if a measurement says it matters (the Doherty numbers of a 5,000-file
-   folder before and after). `script_state` (691 lines) split by area as the state line's own
-   sections, `act` and `script_input` read again for the same.
+5. **Done (2026-12-07, branch row-work): the main loop's per-row work and the longest functions**
+   (gui reviewer's minor items). A row's glyph is worked out for each row drawn
+   (`glyph_of_mime`: the table, then up the subclasses). Measured with the real MIME database on
+   5,000 files of mixed types: 229 ns a call in the release build (the worst type, text/markdown,
+   732 ns), 2.8 µs under ASan. The most rows a frame draws is about 900 (the icon view at its
+   smallest, full screen on a 4K monitor): 0.21 ms a frame, 0.66 ms were every one the worst type,
+   against 16.7 ms a frame at 60 Hz and the 400 ms Doherty limit; an idle window draws no frame. So
+   no cache: it would be state to keep in step with `app.mime[i]` for no time anyone could see.
+   `script_state` (698 lines) is one function per area of the state line (the list, the look, the
+   edit line and find, the jobs, the path, the sidebar, the footer, the previews, the menus, the
+   panels, far, network, search, git, what ofx started), each with its own words; the line's
+   words and values are the same (one state line compared word by word, before and after).
+   `script_input`'s holds before a line, its key commands and its pointer commands are functions
+   of their own (`script_hold`, `script_keys`, `script_pointer`; the point-* commands' end is
+   `script_point`). `act` is a switch of one-line calls, as long as the actions are many; the tabs'
+   eleven (`tab_act`, as `bmp_act`) and the tree's (`tree_act`) moved out.
 6. **Carried from earlier reviews, still open:** one record framing for every far protocol;
    `--trash`'s D lines for orphans only; the pointer chain's `!prompt` guards.
 

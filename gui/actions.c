@@ -1293,6 +1293,79 @@ static bool branch_switched(void)
     return true;
 }
 
+// The tree's Left, Right and toggle (F6): the cursor moved, or the row opened or closed.
+static void tree_act(UiAction a)
+{
+    if (a.index < 0 || a.index >= tree.n) return;
+    bool toggle = a.kind == UA_TREE_TOGGLE;
+    int to = a.kind == UA_TREE_LEFT ? tree_left(&tree, (int)a.index, &toggle) : a.kind == UA_TREE_RIGHT ? tree_right(&tree, (int)a.index, &toggle) : app.ui.side.sel;
+    if (!toggle) {
+        app.ui.side.sel = to, ui_show_sel(&app.ui.side);
+        return;
+    }
+    TreeRow *r = &tree.row[a.index];
+    if (r->open) tree_close(&tree, r->path);
+    else tree_open(&tree, r->path);
+    tree_remember();   // (F11)
+    // The cursor stays on its folder; one hidden by the close goes to the closed folder.
+    tree_refresh(false, (int)a.index);
+}
+
+// The tabs' actions: new, close, show, step, jump, move, reopen (F11), close the others (F8), and
+// open in the background a row's, a sidebar row's or a path button's folder.
+static void tab_act(UiAction a)
+{
+    switch (a.kind) {
+    case UA_TAB_NEW: tab_open(app.cwd, sel_name(), true); break;
+    case UA_TAB_CLOSE: tab_close((int)a.index); break;
+    case UA_TAB_SHOW: tab_show((int)a.index); break;
+    case UA_TAB_STEP: {
+        UiTabs t = tabbar;
+        ui_tabs_step(&t, (int)a.index);
+        tab_show(t.cur);
+        break;
+    }
+    case UA_TAB_JUMP: {
+        UiTabs t = tabbar;
+        ui_tabs_jump(&t, (int)a.index);
+        tab_show(t.cur);
+        break;
+    }
+    case UA_TAB_MOVE: ui_tabs_move(&tabbar, (int)a.index); break;
+    case UA_TAB_REOPEN:   // (F11) open again, shown
+        if (closed_tabs.n == 0) set_status(false, "No closed tab to open again");
+        else if (tabbar.n == UI_TABS_MAX) set_status(true, "%d tabs is the most ofx keeps open", UI_TABS_MAX);   // (kept for when one closes)
+        else closed_tabs.n--, tab_open(closed_tabs.dir[closed_tabs.n], STR_EMPTY, true);
+        break;
+    case UA_TAB_OTHERS:   // (F8) from the last, so each place stays right as the ones after it go
+        for (int i = tabbar.n - 1; i >= 0; i--)
+            if (i != tabbar.cur) tab_close(i);
+        break;
+    case UA_TAB_BG_ROW: {
+        char path[PATH_MAX];
+        const NetServer *ns = a.index < app.list.n ? app.list.e[a.index].net : NULL;
+        if (ns && ns->kind == NET_SMB && !ns->share) snprintf(path, sizeof path, "%s%s", NETWORK_URI, ns->addr), tab_open_bg(path);   // (an SMB server's shares, F16 step 7e)
+        else if (ns) set_status(true, "%s: Enter connects to it, then it opens here", ns->name);   // (a share, an SFTP server: no folder before the connect)
+        else if (a.index < app.list.n && app.ui.view != UI_VIEW_TRASH && entry_path(a.index, path, sizeof path)) tab_open_bg(path);
+        break;
+    }
+    case UA_TAB_BG_PLACE: {
+        char buf[PATH_MAX];
+        const char *p = side_path(a.index, buf, sizeof buf);
+        if (p) tab_open_bg(p);
+        break;
+    }
+    case UA_TAB_BG_CRUMB:
+        if (a.index >= 0 && a.index < app.crumbs.n) {
+            char path[PATH_MAX];
+            snprintf(path, sizeof path, "%.*s", STR_ARG(ui_crumb_path(&app.crumbs, (int)a.index)));
+            tab_open_bg(path);
+        }
+        break;
+    default: break;
+    }
+}
+
 static void act(UiAction a)
 {
     switch (a.kind) {
@@ -1355,24 +1428,7 @@ static void act(UiAction a)
         else if (pl && place_bring(pl)) {}   // (no folder yet: mounted or connected first)
         break;
     }
-    case UA_TREE_LEFT:
-    case UA_TREE_RIGHT:
-    case UA_TREE_TOGGLE: {
-        if (a.index < 0 || a.index >= tree.n) break;
-        bool toggle = a.kind == UA_TREE_TOGGLE;
-        int to = a.kind == UA_TREE_LEFT ? tree_left(&tree, (int)a.index, &toggle) : a.kind == UA_TREE_RIGHT ? tree_right(&tree, (int)a.index, &toggle) : app.ui.side.sel;
-        if (!toggle) {
-            app.ui.side.sel = to, ui_show_sel(&app.ui.side);
-            break;
-        }
-        TreeRow *r = &tree.row[a.index];
-        if (r->open) tree_close(&tree, r->path);
-        else tree_open(&tree, r->path);
-        tree_remember();   // (F11)
-        // The cursor stays on its folder; one hidden by the close goes to the closed folder.
-        tree_refresh(false, (int)a.index);
-        break;
-    }
+    case UA_TREE_LEFT: case UA_TREE_RIGHT: case UA_TREE_TOGGLE: tree_act(a); break;
     case UA_OPEN: a.all ? open_marked() : open_entry(a.index); break;
     case UA_PARENT: go_parent(); break;
     case UA_TERMINAL: {   // all: in the folder entry index (its right-click menu, F8)
@@ -1402,28 +1458,9 @@ static void act(UiAction a)
         break;
     }
     case UA_RENAME: rename_commit(); break;
-    case UA_TAB_NEW: tab_open(app.cwd, sel_name(), true); break;
-    case UA_TAB_CLOSE: tab_close((int)a.index); break;
-    case UA_TAB_SHOW: tab_show((int)a.index); break;
-    case UA_TAB_STEP: {
-        UiTabs t = tabbar;
-        ui_tabs_step(&t, (int)a.index);
-        tab_show(t.cur);
-        break;
-    }
-    case UA_TAB_JUMP: {
-        UiTabs t = tabbar;
-        ui_tabs_jump(&t, (int)a.index);
-        tab_show(t.cur);
-        break;
-    }
-    case UA_TAB_MOVE: ui_tabs_move(&tabbar, (int)a.index); break;
+    case UA_TAB_NEW: case UA_TAB_CLOSE: case UA_TAB_SHOW: case UA_TAB_STEP: case UA_TAB_JUMP: case UA_TAB_MOVE: case UA_TAB_REOPEN: case UA_TAB_OTHERS:
+    case UA_TAB_BG_ROW: case UA_TAB_BG_PLACE: case UA_TAB_BG_CRUMB: tab_act(a); break;
     case UA_RESTORE_WINDOWS: restore_others(a.all); break;   // (F11 step 3)
-    case UA_TAB_REOPEN:   // (F11) open again, shown
-        if (closed_tabs.n == 0) set_status(false, "No closed tab to open again");
-        else if (tabbar.n == UI_TABS_MAX) set_status(true, "%d tabs is the most ofx keeps open", UI_TABS_MAX);   // (kept for when one closes)
-        else closed_tabs.n--, tab_open(closed_tabs.dir[closed_tabs.n], STR_EMPTY, true);
-        break;
     case UA_BRANCH:   // (F12 step 5c) the one checked out: nothing
         // The list is for the folder the menu opened in: one another folder took over meanwhile
         // (the one shown removed, the view gone up into an outer repository) isn't switched by it
@@ -1431,31 +1468,6 @@ static void act(UiAction a)
         if (strcmp(git.br_want, app.cwd) != 0) set_status(true, "The branch list is for another folder: open it again");
         else if (a.index >= 0 && a.index < git.br.n && a.index != git.br.cur && git_ask_switch(git.br.name[a.index]))
             set_status(false, "Switching to %s\xE2\x80\xA6", git.br.name[a.index]);
-        break;
-    case UA_TAB_OTHERS:   // (F8) from the last, so each place stays right as the ones after it go
-        for (int i = tabbar.n - 1; i >= 0; i--)
-            if (i != tabbar.cur) tab_close(i);
-        break;
-    case UA_TAB_BG_ROW: {
-        char path[PATH_MAX];
-        const NetServer *ns = a.index < app.list.n ? app.list.e[a.index].net : NULL;
-        if (ns && ns->kind == NET_SMB && !ns->share) snprintf(path, sizeof path, "%s%s", NETWORK_URI, ns->addr), tab_open_bg(path);   // (an SMB server's shares, F16 step 7e)
-        else if (ns) set_status(true, "%s: Enter connects to it, then it opens here", ns->name);   // (a share, an SFTP server: no folder before the connect)
-        else if (a.index < app.list.n && app.ui.view != UI_VIEW_TRASH && entry_path(a.index, path, sizeof path)) tab_open_bg(path);
-        break;
-    }
-    case UA_TAB_BG_PLACE: {
-        char buf[PATH_MAX];
-        const char *p = side_path(a.index, buf, sizeof buf);
-        if (p) tab_open_bg(p);
-        break;
-    }
-    case UA_TAB_BG_CRUMB:
-        if (a.index >= 0 && a.index < app.crumbs.n) {
-            char path[PATH_MAX];
-            snprintf(path, sizeof path, "%.*s", STR_ARG(ui_crumb_path(&app.crumbs, (int)a.index)));
-            tab_open_bg(path);
-        }
         break;
     case UA_LOCATION: ui_location_open(&app.ui, str_from_c(here_dir())); break;
     case UA_GO: location_go(); break;
