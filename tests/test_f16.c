@@ -2003,6 +2003,8 @@ static void test_trash_far(void)
     put(arena_sprintf(&ta, "%s/info/.dot.trashinfo", dir), "[Trash Info]\nPath=.dot\nDeletionDate=2026-11-20T10:00:00\n");
     put(arena_sprintf(&ta, "%s/files/lone", dir), "");   // (no .trashinfo: not shown, but Empty Trash takes it)
     put(arena_sprintf(&ta, "%s/info/gone.trashinfo", dir), "[Trash Info]\nPath=gone\n");   // (no item)
+    put(arena_sprintf(&ta, "%s/files/odd", dir), "");   // (a .trashinfo that doesn't read: not shown; Empty Trash takes both)
+    put(arena_sprintf(&ta, "%s/info/odd.trashinfo", dir), "not a trashinfo\n");
     char *buf = NULL;
     size_t len = 0;
     FILE *o = open_memstream(&buf, &len);
@@ -2016,7 +2018,7 @@ static void test_trash_far(void)
     isize nd, files;
     bool more;
     CHECK(trash_far_parse(&ta, b, false, &l, d, COUNT(d), &nd, &files, &more));
-    CHECK(l.n == 1 && l.hidden == 1 && files == 3 && !more && nd == 6);
+    CHECK(l.n == 1 && l.hidden == 1 && files == 4 && !more && nd == 8);
     if (l.n == 1) {
         CHECK(str_eq(l.e[0].name, S("a.txt")) && l.e[0].size == 4 && l.e[0].kind == K_FILE && l.e[0].trash);
         CHECK(l.e[0].trash && strcmp(l.e[0].trash->from, arena_sprintf(&ta, "%s/sub/a.txt", mount)) == 0 && strcmp(l.e[0].trash->top, mount) == 0);
@@ -2024,18 +2026,70 @@ static void test_trash_far(void)
     }
     int after = 0, gone = 0;
     for (isize i = 0; i < nd; i++) after += d[i].after_ok, gone += str_ends_with(str_from_c(d[i].path), S("/info/gone.trashinfo"));
-    CHECK(after == 2 && gone == 1);
+    CHECK(after == 3 && gone == 1);
+    // Only what no T line carries goes as a D (plan.md "After the line icons" item 6: each item's
+    // paths went twice): every path once in the answer, the shown items' and the rest.
+    static const char *const ONCE[] = { "/files/a.txt", "/info/a.txt.trashinfo", "/files/.dot", "/info/.dot.trashinfo", "/files/lone", "/info/gone.trashinfo", "/files/odd", "/info/odd.trashinfo" };
+    for (size_t k = 0; k < COUNT(ONCE); k++) {
+        int seen = 0;
+        size_t w = strlen(ONCE[k]);
+        for (size_t i = 0; i + w <= len; i++) seen += memcmp(buf + i, ONCE[k], w) == 0;
+        CHECK(seen == 1);
+    }
     CHECK(trash_far_parse(&ta, b, true, &l, NULL, 0, &nd, &files, &more) && l.n == 2 && l.hidden == 1 && nd == 0);
-    // One place too few for what Empty Trash deletes: nothing.
-    CHECK(!trash_far_parse(&ta, b, false, &l, d, 5, &nd, &files, &more) && nd == 0 && files == 0);
+    // Too few places for what Empty Trash deletes: what fits, "more", never an item without its
+    // .trashinfo after it. At 3 the first pair, the second waiting; at 6 the pairs, then lone and odd
+    // in readdir's order: odd taken last waits with its .trashinfo (5), or both fit before lone (6).
+    CHECK(trash_far_parse(&ta, b, false, &l, d, 3, &nd, &files, &more) && more && nd == 2 && !d[0].after_ok && d[1].after_ok && files == 4);
+    CHECK(trash_far_parse(&ta, b, false, &l, d, 6, &nd, &files, &more) && more && (nd == 5 || nd == 6));
+    for (isize i = 0; i < nd; i++) {
+        CHECK(!d[i].after_ok || (i > 0 && !d[i - 1].after_ok));
+        if (str_ends_with(str_from_c(d[i].path), S("/files/odd"))) CHECK(i + 1 < nd && d[i + 1].after_ok);
+    }
+    CHECK(trash_far_parse(&ta, b, false, &l, d, 8, &nd, &files, &more) && !more && nd == 8);
+    // The same rule on an answer written here: an item's D taken last waits with its .trashinfo's.
+    CHECK(trash_far_parse(&ta, S("D 0 1\nxD 1 1\nyN 0\nL\n"), false, &l, d, 1, &nd, &files, &more) && nd == 0 && more);
+    CHECK(trash_far_parse(&ta, S("D 0 1\nxD 1 1\nyN 0\nL\n"), false, &l, d, 2, &nd, &files, &more) && nd == 2 && !more && d[1].after_ok);
+    CHECK(trash_far_parse(&ta, S("D 0 1\nwD 0 1\nxD 1 1\nyD 1 1\nzN 0\nL\n"), false, &l, d, 2, &nd, &files, &more) && nd == 1 && more && strcmp(d[0].path, "w") == 0);
+    // A T's pair taken last is whole: a D after it, past max, gives back nothing of it.
+    CHECK(trash_far_parse(&ta, S("D 0 1\nwD 1 1\nxE 0 0 0 0 0 0 1 0\naT 1 1 1 1 1\nfiftD 1 1\nyN 0\nL\n"), false, &l, d, 4, &nd, &files, &more) && nd == 4 && more && d[3].after_ok);
+    // The arena out of room for a path (a long trash fills Empty Trash's memory before its max):
+    // the same rule, what fits and "more", a pair both or neither; never the whole drive refused.
+    {
+        static char room[100];
+        Arena sa;
+        const char *p24 = "abcdefghijklmnopqrstuvwx";   // (24 bytes: 25 in the arena)
+        char w[1024];
+        int wl = 0;
+        for (int k = 0; k < 3; k++) wl += snprintf(w + wl, sizeof w - (size_t)wl, "E 0 0 0 0 0 0 1 0\nnT 24 24 1 1 1\n%s%sft", p24, p24);
+        wl += snprintf(w + wl, sizeof w - (size_t)wl, "N 3\nL\n");
+        arena_init(&sa, "trash far room", room, sizeof room);
+        CHECK(trash_far_parse(&sa, (Str){ w, wl }, false, NULL, d, COUNT(d), &nd, &files, &more) && more && nd == 4 && d[1].after_ok && d[3].after_ok && files == 3);
+        // Room for its file, not its .trashinfo: neither taken, the file's bytes given back.
+        arena_init(&sa, "trash far room", room, 40);
+        CHECK(trash_far_parse(&sa, (Str){ w, wl }, false, NULL, d, COUNT(d), &nd, &files, &more) && more && nd == 0 && sa.used == 0);
+        // No room for its file but for a shorter .trashinfo: still neither.
+        arena_init(&sa, "trash far room", room, 10);
+        CHECK(trash_far_parse(&sa, S("E 0 0 0 0 0 0 1 0\nnT 24 1 1 1 1\nabcdefghijklmnopqrstuvwxiftN 1\nL\n"), false, NULL, d, COUNT(d), &nd, &files, &more) && more && nd == 0);
+        wl = 0;
+        for (int k = 0; k < 2; k++) wl += snprintf(w + wl, sizeof w - (size_t)wl, "D 0 24\n%sD 1 24\n%s", p24, p24);
+        wl += snprintf(w + wl, sizeof w - (size_t)wl, "N 0\nL\n");
+        arena_init(&sa, "trash far room", room, 75);
+        CHECK(trash_far_parse(&sa, (Str){ w, wl }, false, NULL, d, COUNT(d), &nd, &files, &more) && more && nd == 2 && !d[0].after_ok && d[1].after_ok);
+        arena_init(&sa, "trash far room", room, 100);
+        CHECK(trash_far_parse(&sa, (Str){ w, wl }, false, NULL, d, COUNT(d), &nd, &files, &more) && !more && nd == 4);
+    }
     // An E with no T after it, before another: malformed; with its T: one item.
-    CHECK(!trash_far_parse(&ta, S("E 0 0 0 0 0 0 1 0\naE 0 0 0 0 0 0 1 0\nbT 1 1 1 1\nxyz/N 1\nL\n"), false, &l, NULL, 0, &nd, &files, &more));
-    CHECK(trash_far_parse(&ta, S("E 0 0 0 0 0 0 1 0\naT 1 1 1 1\nxyz/N 1\nL\n"), false, &l, NULL, 0, &nd, &files, &more) && l.n == 1 && files == 1);
+    CHECK(!trash_far_parse(&ta, S("E 0 0 0 0 0 0 1 0\naE 0 0 0 0 0 0 1 0\nbT 1 1 1 1 0\nxyz/N 1\nL\n"), false, &l, NULL, 0, &nd, &files, &more));
+    CHECK(trash_far_parse(&ta, S("E 0 0 0 0 0 0 1 0\naT 1 1 1 1 0\nxyz/N 1\nL\n"), false, &l, NULL, 0, &nd, &files, &more) && l.n == 1 && files == 1);
+    // A T's doomed is 0 or 1; its four numbers alone (the old wire): malformed.
+    CHECK(!trash_far_parse(&ta, S("E 0 0 0 0 0 0 1 0\naT 1 1 1 1 2\nxyz/N 1\nL\n"), false, &l, NULL, 0, &nd, &files, &more));
+    CHECK(!trash_far_parse(&ta, S("E 0 0 0 0 0 0 1 0\naT 1 1 1 1\nxyz/N 1\nL\n"), false, &l, NULL, 0, &nd, &files, &more));
     // A T with no top (a far drive's item always has one: Restore checks it came from there): nothing.
-    CHECK(!trash_far_parse(&ta, S("E 0 0 0 0 0 0 1 0\naT 1 1 1 0\nxyzN 1\nL\n"), false, &l, NULL, 0, &nd, &files, &more));
+    CHECK(!trash_far_parse(&ta, S("E 0 0 0 0 0 0 1 0\naT 1 1 1 0 0\nxyzN 1\nL\n"), false, &l, NULL, 0, &nd, &files, &more));
     // Cut anywhere before its end, or a T without its E: nothing.
     for (size_t cut = 0; cut + 1 < len; cut += 7) CHECK(!trash_far_parse(&ta, (Str){ buf, (isize)cut }, false, &l, d, COUNT(d), &nd, &files, &more));
-    CHECK(!trash_far_parse(&ta, S("T 1 1 1 1\nabcdN 0\nL\n"), false, &l, NULL, 0, &nd, &files, &more));
+    CHECK(!trash_far_parse(&ta, S("T 1 1 1 1 0\nabcdN 0\nL\n"), false, &l, NULL, 0, &nd, &files, &more));
     CHECK(trash_far_parse(&ta, S("M 9\nL\n"), false, &l, NULL, 0, &nd, &files, &more) && l.n == 0 && files == 9 && more);
     free(buf);
     // A .trashinfo whose Path= ends in a name past NAME_MAX (anything can write one on a stick): that

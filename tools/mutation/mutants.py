@@ -3163,10 +3163,30 @@ MUTANTS += [
 # plan.md step 10 D: a far drive's trash (fs/trash.c's trash_far_serve, trash_far_parse) and restore (fs/fardo.c)
 MUTANTS += [
     ('fs/trash.c', '        if (m.name.p[0] == \'.\') {\n            hidden++;', '        if (0) {\n            hidden++;'),
-    ('fs/trash.c', '                if (*nd == max) goto bad;', '                if (*nd > max) goto bad;'),
+    ('fs/trash.c', ' && *nd < max ? trash_far_cstr(', ' && *nd <= max ? trash_far_cstr('),   # (retargeted twice: what fits taken, item 6; the arena's room too)
     ('fs/trash.c', '        if (have || far_next(b, &at, &m) != 1 || m.type != \'E\') goto bad;', '        if (far_next(b, &at, &m) != 1 || m.type != \'E\') goto bad;'),
-    ('fs/trash.c', '                *files = v[0], *more = t == \'M\';', '                *files = v[0], *more = false;'),
-    ('fs/trash.c', '                    doomed[(*nd)++] = (TrashDoomed){ p, v[0] == 1 };', '                    doomed[(*nd)++] = (TrashDoomed){ p, false };'),
+    ('fs/trash.c', "                *files = v[0], *more = t == 'M' || full;", '                *files = v[0], *more = false;'),
+    ('fs/trash.c', "                *files = v[0], *more = t == 'M' || full;", "                *files = v[0], *more = t == 'M';"),
+    ('fs/trash.c', '                if (p) doomed[(*nd)++] = (TrashDoomed){ p, v[0] == 1 }, took = true;', '                if (p) doomed[(*nd)++] = (TrashDoomed){ p, false }, took = true;'),
+    # item 6 of plan.md's "After the line icons": a T says its item is doomed; D only for the rest
+    ('fs/trash.c', '        if (!sent[i]) fprintf(o, "D %d', '        if (1) fprintf(o, "D %d'),
+    ('fs/trash.c', '        if (hit) mine[*hit] = sent[i] = sent[i + 1] = true, i++;', '        if (hit) sent[i] = sent[i + 1] = true, i++;'),
+    ('fs/trash.c', '        if (hit) mine[*hit] = sent[i] = sent[i + 1] = true, i++;', '        if (hit) mine[*hit] = sent[i] = true, i++;'),
+    ('fs/trash.c', '        if (hit) mine[*hit] = sent[i] = sent[i + 1] = true, i++;', ''),
+    # Not a mutant: `doomed[i + 1].after_ok ?` before the bsearch: false only when an item's
+    # .trashinfo went between trash_list and trash_empty_items (a race no test makes).
+    ('fs/trash.c', ' || v[4] > 1 ||', ' ||'),
+    ('fs/trash.c', '            if (doomed && v[4] && !full && max - *nd < 2) full = true;', ''),
+    ('fs/trash.c', '            if (doomed && v[4] && !full && max - *nd < 2) full = true;', '            if (doomed && v[4] && !full && max - *nd < 1) full = true;'),
+    ('fs/trash.c', '                    if (v[0] == 1 && took) (*nd)--;', ''),
+    # item 6 review: the arena out of room is "more" like max, never the whole drive refused
+    ('fs/trash.c', '                if (doomed && !full && !p) {', '                if (doomed && !p) {'),
+    ('fs/trash.c', '                if (doomed && !full && !p) {', '                if (0) {'),
+    ('fs/trash.c', '                if (!i) arena_restore(a, pair), full = true;', '                if (!i) full = true;'),
+    ('fs/trash.c', '                if (!i) arena_restore(a, pair), full = true;', '                if (!i) arena_restore(a, pair);'),
+    ('fs/trash.c', '*i = f ? trash_far_cstr(a, (Str){ b.p + at + v[0], v[1] }) : NULL;', '*i = trash_far_cstr(a, (Str){ b.p + at + v[0], v[1] });'),
+    ('fs/trash.c', '            took = false;   // (a D after this pair', '            // (a D after this pair'),
+    ('fs/trash.c', 'doomed[(*nd)++] = (TrashDoomed){ f, false }, doomed[(*nd)++] = (TrashDoomed){ i, true };', 'doomed[(*nd)++] = (TrashDoomed){ f, false }, doomed[(*nd)++] = (TrashDoomed){ i, false };'),
     ('fs/trash.c', '        for (struct dirent *e; dir && (e = readdir(dir));) n += strcmp(e->d_name, ".") != 0 && strcmp(e->d_name, "..") != 0;', ''),   # (retargeted: trash_files_count)
     ('fs/trash.c', '        for (struct dirent *e; dir && (e = readdir(dir));) n += strcmp(e->d_name, ".") != 0 && strcmp(e->d_name, "..") != 0;', '        for (struct dirent *e; dir && (e = readdir(dir));) n++;'),
     ('fs/trash.c', '    if (!trash_list(a, &d, true, (Sort){ 0 }, &l, &err))', '    if (!trash_list(a, &d, false, (Sort){ 0 }, &l, &err))'),

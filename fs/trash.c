@@ -457,10 +457,14 @@ static bool trash_empty_items(Arena *a, const TrashDirs *d, TrashDoomed *out, is
 // A far drive's trash (Michael's code card is far since step 10 D, its trash where he trashes most)
 // is read by `ofx-list --trash <mount point>`, never by ofx: each item as a folder listing's E line
 // (far_put_entry), its name the one it is shown by, then
-//   T <flen> <ilen> <frlen> <tlen>\n<file><info><from><top>      where it is (TrashItem)
-// then what Empty Trash deletes there (trash_empty_items), each
+//   T <flen> <ilen> <frlen> <tlen> <doomed>\n<file><info><from><top>      where it is (TrashItem)
+// <doomed> 1 when Empty Trash deletes it there: its file, then its .trashinfo after it. Then the rest
+// of what Empty Trash deletes (trash_empty_items: the items without a .trashinfo or with one that
+// doesn't read, the .trashinfo files without an item, a cache), each
 //   D <after_ok> <len>\n<path>
 // then `N <items in its files/>` (or `M <items>`: more than Empty Trash takes at once) and `L`.
+// (Every item's paths were sent twice, as T and D, before item 6 of plan.md's "After the line
+// icons": ~40% of the answer.)
 
 // The items in d's files/ folders, each a trash's (what Empty Trash shows it deletes: orphans too).
 static isize trash_files_count(const TrashDirs *d)
@@ -476,10 +480,22 @@ static isize trash_files_count(const TrashDirs *d)
     return n;
 }
 
-// Empty Trash's paths a run there, the rest the next run's: fewer than ofx's own EMPTY_MAX (8 x
-// CLIP_PATHS_MAX), so the answer stays in the window's 16 MiB (step 10's code-health review: the
-// comment said they were equal).
-enum { TRASH_FAR_DOOMED = 8 * 512 };
+// Empty Trash's paths a run there, the rest the next run's: as many as ofx's own EMPTY_MAX (8 x
+// CLIP_PATHS_MAX, gui/actions.c asserts it). Only those no T line carries go on the wire.
+enum { TRASH_FAR_DOOMED = 8 * 4096 };
+
+// The listing being served, for trash_far_cmp: qsort and bsearch take no context.
+static const Listing *trash_far_l;
+
+// Item indices of trash_far_l by their file's path; a key -1 - i is trash_far_key[i]'s path.
+static const TrashDoomed *trash_far_key;
+static int trash_far_cmp(const void *x, const void *y)
+{
+    isize a = *(const isize *)x, b = *(const isize *)y;
+    const char *pa = a < 0 ? trash_far_key[-1 - a].path : trash_far_l->e[a].trash->file;
+    const char *pb = b < 0 ? trash_far_key[-1 - b].path : trash_far_l->e[b].trash->file;
+    return strcmp(pa, pb);
+}
 
 static int trash_far_serve(FILE *o, Arena *a, const char *mount)
 {
@@ -490,6 +506,24 @@ static int trash_far_serve(FILE *o, Arena *a, const char *mount)
     Listing l;
     Err err;
     if (!trash_list(a, &d, true, (Sort){ 0 }, &l, &err)) return fprintf(o, "X 12: %s\n", err.msg), 1;
+    isize n;
+    bool all = trash_empty_items(a, &d, doomed, TRASH_FAR_DOOMED, &n);
+    // An item whose file and then its .trashinfo are in what Empty Trash deletes: its T says so
+    // (mine) and no D carries them (sent). Found by file, the items' indices sorted by it.
+    isize *by = arena_try_new(a, isize, l.n + 1);
+    bool *mine = arena_try_new(a, bool, l.n + 1), *sent = arena_try_new(a, bool, n + 1);
+    if (!by || !mine || !sent) return fprintf(o, "X 12: the trash: too many items for memory\n"), 1;
+    for (isize i = 0; i < l.n; i++) by[i] = i, mine[i] = false;
+    for (isize i = 0; i < n; i++) sent[i] = false;
+    trash_far_l = &l, trash_far_key = doomed;
+    qsort(by, (size_t)l.n, sizeof *by, trash_far_cmp);
+    for (isize i = 0; i + 1 < n; i++) {
+        // (an item's .trashinfo comes right after it, after_ok: trash_empty_items; not when it
+        // went between trash_list and that scan, then each goes as its own D)
+        isize key = -1 - i;
+        const isize *hit = doomed[i + 1].after_ok ? bsearch(&key, by, (size_t)l.n, sizeof *by, trash_far_cmp) : NULL;
+        if (hit) mine[*hit] = sent[i] = sent[i + 1] = true, i++;
+    }
     for (isize i = 0; i < l.n; i++) {
         const TrashItem *t = l.e[i].trash;
         // Its name from its .trashinfo's Path=, which anything may have written: one that comes out
@@ -498,12 +532,11 @@ static int trash_far_serve(FILE *o, Arena *a, const char *mount)
         Entry e = l.e[i];
         if (e.name.len < 1 || e.name.len > NAME_MAX) e.name = path_base(str_from_c(t->file));
         far_put_entry(o, &e);
-        fprintf(o, "T %zu %zu %zu %zu\n", strlen(t->file), strlen(t->info), strlen(t->from), strlen(t->top));
+        fprintf(o, "T %zu %zu %zu %zu %d\n", strlen(t->file), strlen(t->info), strlen(t->from), strlen(t->top), mine[i]);
         fputs(t->file, o), fputs(t->info, o), fputs(t->from, o), fputs(t->top, o);
     }
-    isize n;
-    bool all = trash_empty_items(a, &d, doomed, TRASH_FAR_DOOMED, &n);
-    for (isize i = 0; i < n; i++) fprintf(o, "D %d %zu\n%s", doomed[i].after_ok, strlen(doomed[i].path), doomed[i].path);
+    for (isize i = 0; i < n; i++)
+        if (!sent[i]) fprintf(o, "D %d %zu\n%s", doomed[i].after_ok, strlen(doomed[i].path), doomed[i].path);
     isize files = trash_files_count(&d);
     fprintf(o, "%c %td\nL\n", all ? 'N' : 'M', files);
     return fflush(o) == 0 ? 0 : 1;
@@ -519,9 +552,10 @@ static char *trash_far_cstr(Arena *a, Str s)
 
 // What a far trash's child said (trash_far_serve), read from b. Items into items (from a, each with
 // its TrashItem; dot-named ones counted in hidden and left out unless show_hidden), what Empty Trash
-// deletes into doomed (at most max; NULL: not wanted) and *nd, the items in its files/ into *files,
-// *more when Empty Trash can't take them all. False when b isn't all there or is malformed, or a or
-// max is full (then nothing is kept).
+// deletes into doomed (at most max, never an item without its .trashinfo after it; NULL: not wanted)
+// and *nd, the items in its files/ into *files, *more when Empty Trash can't take them all (the child
+// said so, or max was too few: Empty Trash again for the rest). False when b isn't all there or is
+// malformed, or a is full (then nothing is kept).
 static bool trash_far_parse(Arena *a, Str b, bool show_hidden, Listing *items, TrashDoomed *doomed, isize max, isize *nd, isize *files, bool *more)
 {
     ArenaMark mark = arena_mark(a);
@@ -530,6 +564,7 @@ static bool trash_far_parse(Arena *a, Str b, bool show_hidden, Listing *items, T
     Entry *e = items ? arena_try_new(a, Entry, cap) : NULL;
     if (items && !e) return false;
     bool have = false, shown = false;   // (an E waits for its T; the last E is shown)
+    bool full = false, took = false;    // (doomed: max reached, nothing more taken; a D taken: the last before it)
     for (;;) {
         if (at >= b.len) goto bad;
         char t = b.p[at];
@@ -538,29 +573,41 @@ static bool trash_far_parse(Arena *a, Str b, bool show_hidden, Listing *items, T
             while (nl < b.len && b.p[nl] != '\n') nl++;
             if (nl == b.len) goto bad;
             Str line = { b.p + at, nl - at };
-            i64 v[4];
-            int nv = t == 'T' ? 4 : t == 'D' ? 2 : 1;
+            i64 v[5];
+            int nv = t == 'T' ? 5 : t == 'D' ? 2 : 1;
             if (!far_nums(line, v, nv, 0, INT64_MAX)) goto bad;
             at = nl + 1;
             if (t == 'N' || t == 'M') {
-                *files = v[0], *more = t == 'M';
+                *files = v[0], *more = t == 'M' || full;
                 if (at < b.len && b.p[at] == 'L' && at + 1 < b.len && b.p[at + 1] == '\n') break;
                 goto bad;
             }
             if (t == 'D') {
                 if (v[0] > 1 || v[1] < 1 || v[1] >= PATH_MAX || b.len - at < v[1]) goto bad;
-                if (doomed) {
-                    if (*nd == max) goto bad;
-                    char *p = trash_far_cstr(a, (Str){ b.p + at, v[1] });
-                    if (!p) goto bad;
-                    doomed[(*nd)++] = (TrashDoomed){ p, v[0] == 1 };
+                // (max reached, or the arena out of room for the path: what fits is taken, the rest
+                // waits for Empty Trash again; failing the whole drive would never empty it)
+                char *p = doomed && !full && *nd < max ? trash_far_cstr(a, (Str){ b.p + at, v[1] }) : NULL;
+                if (doomed && !full && !p) {
+                    full = true;
+                    if (v[0] == 1 && took) (*nd)--;   // (its item taken last: it waits with it)
                 }
+                if (p) doomed[(*nd)++] = (TrashDoomed){ p, v[0] == 1 }, took = true;
                 at += v[1];
                 continue;
             }
             isize sum = v[0] + v[1] + v[2] + v[3];
-            if (!have || v[0] < 1 || v[1] < 1 || v[2] < 1 || v[3] < 1 || v[0] >= PATH_MAX || v[1] >= PATH_MAX || v[2] >= PATH_MAX || v[3] >= PATH_MAX || b.len - at < sum) goto bad;
+            if (!have || v[0] < 1 || v[1] < 1 || v[2] < 1 || v[3] < 1 || v[0] >= PATH_MAX || v[1] >= PATH_MAX || v[2] >= PATH_MAX || v[3] >= PATH_MAX || v[4] > 1 ||
+                b.len - at < sum)
+                goto bad;
             have = false;
+            took = false;   // (a D after this pair has no item of its own taken)
+            if (doomed && v[4] && !full && max - *nd < 2) full = true;
+            if (doomed && v[4] && !full) {   // (its file, then its .trashinfo: Empty Trash's pair, both or neither)
+                ArenaMark pair = arena_mark(a);
+                char *f = trash_far_cstr(a, (Str){ b.p + at, v[0] }), *i = f ? trash_far_cstr(a, (Str){ b.p + at + v[0], v[1] }) : NULL;
+                if (!i) arena_restore(a, pair), full = true;
+                else doomed[(*nd)++] = (TrashDoomed){ f, false }, doomed[(*nd)++] = (TrashDoomed){ i, true };
+            }
             if (shown && items) {
                 TrashItem *ti = arena_try_new(a, TrashItem, 1);
                 if (!ti) goto bad;

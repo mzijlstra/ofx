@@ -317,6 +317,7 @@ static void delete_targets(void)
 static void trash_empty(void)
 {
     enum { EMPTY_MAX = 8 * CLIP_PATHS_MAX };
+    _Static_assert((int)EMPTY_MAX == (int)TRASH_FAR_DOOMED, "a far drive's child takes as many as ofx");
     static TrashDoomed doomed_all[EMPTY_MAX];
     static u8 empty_mem[MiB(4)];
     static Arena emptya;
