@@ -144,10 +144,11 @@ static bool ui_handle_panels(Ui *u, UiNames names, const UiInput *in, UiOnTop on
         isize row = in->bmp_drow >= 0 ? in->bmp_drow : in->bmp_row;
         if (row >= 0 && u->bmp_list.top + row < u->bmp_list.n) {
             u->bmp_list.sel = u->bmp_list.top + row, u->bmp_naming = false;
-            if (in->bmp_drow >= 0) return *out = (ui_panel_close(u, UI_PANEL_BM), (UiAction){ UA_BM_GO, u->bmp_list.sel, false }), true;
+            if (in->bmp_drow >= 0) return *out = ui_bmp_go(u), true;
         }
         if (in->bmp_btn >= 1 && in->bmp_btn <= UI_BMP_BTNS && !u->bmp_naming) return *out = ui_bmp_do(u, in->bmp_btn), true;
         if (in->modal == UI_MODAL_NO) return ui_panel_close(u, UI_PANEL_BM), *out = UI_NONE, true;
+        if (in->panel_wheel) ui_scroll(&u->bmp_list, in->panel_wheel);   // (the wheel: plan.md "After the line icons" step 4)
     } else if (on == UI_ON_KEYS) {
         // Keyboard Shortcuts: Close closes; the wheel scrolls it.
         if (in->modal == UI_MODAL_NO) return ui_keys_close(u), *out = UI_NONE, true;
@@ -321,7 +322,7 @@ static bool ui_handle_pointer(Ui *u, UiNames names, const UiInput *in, UiOnTop o
         // anchor's range replaces them, or with Ctrl joins them. A click without Shift moves the
         // anchor.
         bool shift = in->click_mods & UI_MOD_SHIFT, ctrl = in->click_mods & UI_MOD_CTRL;
-        if (shift && u->shift_add) ui_mark_range(u, l->sel, row);
+        if (shift && u->fact.shift_add) ui_mark_range(u, l->sel, row);
         else if (shift) ui_range(u, l->sel, row, ctrl);
         else {
             if (ctrl) ui_mark(u, row, !ui_marked(u, row));
@@ -529,7 +530,7 @@ static bool ui_panel_key(Ui *u, UiOnTop on, UiEvent e, const UiInput *in, UiActi
     case UI_ON_KEYS: ui_keys_event(u, e, in->paste); return true;
     case UI_ON_LOGIN: *out = ui_login_event(u, e, in->paste); return true;
     case UI_ON_ABOUT: case UI_ON_BAR:   // Esc and Enter close them
-        if (e.key == UK_ESC || e.key == UK_ENTER) u->panel = UI_PANEL_NONE;
+        if (e.key == UK_ESC || e.key == UK_ENTER) ui_panel_close(u, on == UI_ON_ABOUT ? UI_PANEL_ABOUT : UI_PANEL_BAR);
         return true;
     default: return false;
     }

@@ -849,7 +849,7 @@ static void test_shift_select(void)
     Ui u = { 0 };
     ui_resize(&u.list, 10);
     ui_set(&u.list, 20, 2);
-    u.mark = mark, u.shift_add = true;
+    u.mark = mark, u.fact.shift_add = true;
     // Shift+Down twice: the start and the two passed over; Shift+Up back marks nothing more and
     // unmarks nothing (as a Shift+click, the selection only grows).
     UiInput in = keys(2, UK_SEL_DOWN, UK_SEL_DOWN);

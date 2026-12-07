@@ -186,8 +186,12 @@ typedef struct {
 // What only gui/ knows and ui/ reads, in one place (plan.md "After the line icons" step 3: half of
 // it came in UiInput, half was written into Ui, and a fresh UiInput said "no path buttons, no
 // jobs"). gui/ writes them: the folder's as it loads (can_write), the rest each frame (input_feed
-// before ui_handle, menu_facts as it draws). ui/ never writes them.
+// before ui_handle, menu_facts as it draws; ofx.conf's as it is read). ui/ never writes them.
 typedef struct {
+    // From ofx.conf as it is read (gui/prefs.c): Normal Size's icon size (0: UI_ZOOM_DEFAULT,
+    // F6.3), and Shift's selections adding what the cursor passes over (shift-select add, F12).
+    int    zoom_home;
+    bool   shift_add;
     bool   can_write;   // the folder shown takes new files (the File menu's Create entries, F7.1)
     // For the Edit, View and Go entries ui/ greys or marks (F7.4): an undo to make, history back
     // and forward, a folder above, files to paste, hidden files shown; a tab closed in this session
@@ -811,8 +815,7 @@ typedef struct {
     UiList list, side;
     SideMode side_mode;      // places, tree or hidden (F6)
     bool   grid;             // the files as icons in a grid, not the list (F6.2)
-    int    zoom;             // the icon view's icon size in px, one of UI_ZOOM_PX; 0: zoom_home (F6.3)
-    int    zoom_home;        // Normal Size's: ofx.conf's zoom (gui sets it); 0: UI_ZOOM_DEFAULT
+    int    zoom;             // the icon view's icon size in px, one of UI_ZOOM_PX; 0: fact.zoom_home (F6.3)
     UiFocus focus;           // who has the keys
     const u8 *side_head;     // a byte per sidebar row, 1 for a heading (F6), never the cursor's; NULL: none
     bool   finding;          // the find bar is open (Michael, 2026-10-26: until Esc or its ×)
@@ -832,11 +835,10 @@ typedef struct {
     isize  marked;           // how many are set
     // Shift's selections (F12, ofx.conf's shift-select): range, from the anchor (where the last
     // plain move or click left the cursor; -1: where the next Shift starts) to the cursor, in place
-    // of the marks, as Nemo and GTK do; shift_add, everything the cursor passes over joins them.
-    // range_end: the cursor where the last range left it; moved since by anything else (a find,
-    // the pointer, gui/), the anchor is where the next Shift starts.
+    // of the marks, as Nemo and GTK do; with fact.shift_add, everything the cursor passes over
+    // joins them. range_end: the cursor where the last range left it; moved since by anything else
+    // (a find, the pointer, gui/), the anchor is where the next Shift starts.
     isize  anchor, range_end;
-    bool   shift_add;
     // The edit line: a rename (a new folder is made at once and renamed with it), or the top bar's
     // location line (F4), which holds a path. Open while focus is UI_FOCUS_EDIT.
     bool   edit_path;        // the location line
@@ -969,6 +971,35 @@ typedef enum {
     UI_ON_LOGIN,    // Connect to Server's question: user, domain, password (F16 step 4)
     UI_ON_KINDS     // (their count: tests/test_f14.c checks each has an owner for its keys)
 } UiOnTop;
+
+// What each thing on top is, one row each (plan.md "After the line icons" step 4: the questions
+// were listed in three places, the names in a fourth, the lists the wheel scrolls in a fifth).
+typedef struct {
+    const char *name;   // in a script's state line (modal=)
+    bool question;      // a yes-or-no question (ui_answer): y or Enter, n or Esc, or its buttons
+    bool danger;        // drawn in the theme's red: its yes deletes, cancels or quits
+    bool wheel;         // its list scrolls with the wheel (UiInput.panel_wheel)
+} UiOnTopKind;
+
+static const UiOnTopKind UI_ON_KIND[UI_ON_KINDS] = {
+    [UI_ON_NONE] = { "-" },
+    [UI_ON_FULL] = { "full" },
+    [UI_ON_QUIT] = { "quit", .question = true, .danger = true },
+    [UI_ON_CANCEL] = { "cancel", .question = true, .danger = true },
+    [UI_ON_DELETE] = { "delete", .question = true, .danger = true },
+    [UI_ON_EMPTY] = { "empty", .question = true, .danger = true },
+    [UI_ON_CLEAR] = { "clear-previews", .question = true, .danger = true },
+    [UI_ON_RESTORE] = { "restore", .question = true },
+    [UI_ON_CLASH] = { "clash" },
+    [UI_ON_PROPS] = { "props" },
+    [UI_ON_OW] = { "open-with", .wheel = true },
+    [UI_ON_BM] = { "bookmarks", .wheel = true },
+    [UI_ON_KEYS] = { "shortcuts", .wheel = true },
+    [UI_ON_ABOUT] = { "about" },
+    [UI_ON_BAR] = { "menubar" },
+    [UI_ON_BRANCHES] = { "branches", .wheel = true },
+    [UI_ON_LOGIN] = { "login" },
+};
 
 // Whether an action works in view v. The trash view holds files that are nowhere yet: what would
 // open, copy, link or make from them, or go from there, waits until they are restored. A search's

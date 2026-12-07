@@ -25,7 +25,7 @@ static void test_shift_range(void)
     ui_resize(&u.list, 10);
     ui_mark_set(&u, mark);
     ui_set(&u.list, 20, 2);
-    CHECK(u.anchor == -1 && !u.shift_add);
+    CHECK(u.anchor == -1 && !u.fact.shift_add);
     // No anchor yet: the first Shift starts at the cursor. Back again, the range shrinks.
     UiInput in = keys(2, UK_SEL_DOWN, UK_SEL_DOWN);
     ui_handle(&u, names, &in);

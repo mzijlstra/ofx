@@ -69,7 +69,7 @@ static void conf_apply(void)
         if (fold_view_of(app.ui.view)) remember_apply(app.cwd);
     }
     thumbs.off = !c.previews, thumbs.far_off = !c.previews_far, thumbs.src_max = c.preview_max, thumbs.exec_on = c.thumbnailers;
-    app.ui.shift_add = c.shift_add, app.ui.zoom_home = c.zoom;   // (Normal Size: the default the folders are measured against)
+    app.ui.fact.shift_add = c.shift_add, app.ui.fact.zoom_home = c.zoom;   // (Normal Size: the default the folders are measured against)
     if (previews) thumbs_reset();   // (asked again, under the new limit, or not at all)
     conf_status(&c, &keys, was_once);
 }

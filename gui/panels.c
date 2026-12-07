@@ -89,7 +89,7 @@ static void props_digits(char *buf, size_t cap, i64 n)
 static void layout_modal_panel(UiOnTop k)
 {
     Theme *t = &app.theme;
-    CLAY(CLAY_ID("modal"), panel_box(480, 10, k == UI_ON_DELETE || k == UI_ON_CANCEL || k == UI_ON_QUIT || k == UI_ON_EMPTY || k == UI_ON_CLEAR ? t->red : t->accent)) {
+    CLAY(CLAY_ID("modal"), panel_box(480, 10, UI_ON_KIND[k].danger ? t->red : t->accent)) {
         if (k == UI_ON_FULL || k == UI_ON_QUIT || k == UI_ON_CANCEL) {
             const char *line, *hint;
             if (k == UI_ON_FULL) {

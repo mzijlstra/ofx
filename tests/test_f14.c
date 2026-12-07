@@ -108,3 +108,24 @@ static void test_on_top_owner(void)
         if (!owned) failures++, fprintf(stderr, "UiOnTop %d: no owner for its keys\n", k);
     }
 }
+
+// UI_ON_KIND (plan.md "After the line icons" step 4): a name for each, every one its own; a question
+// is one ui_answer answers (its yes an action, or Bring back's); only a question is red; the wheel
+// goes to a panel's list only (Open With's, the branches', Keyboard Shortcuts', Edit Bookmarks').
+static void test_on_top_kinds(void)
+{
+    for (int k = UI_ON_NONE; k < UI_ON_KINDS; k++) {
+        UiOnTopKind d = UI_ON_KIND[k];
+        CHECK(d.name && d.name[0]);
+        for (int j = 0; j < k; j++) CHECK(!d.name || !UI_ON_KIND[j].name || strcmp(d.name, UI_ON_KIND[j].name) != 0);
+        Ui u = menu_ui(3);
+        u.cancel_id = 7;
+        UiAction yes = ui_answer(&u, (UiOnTop)k, true);
+        CHECK(d.question == (yes.kind != UA_NONE));
+        CHECK(!d.danger || d.question);
+    }
+    CHECK(UI_ON_KIND[UI_ON_OW].wheel && UI_ON_KIND[UI_ON_BRANCHES].wheel && UI_ON_KIND[UI_ON_KEYS].wheel && UI_ON_KIND[UI_ON_BM].wheel);
+    CHECK(!UI_ON_KIND[UI_ON_NONE].wheel && !UI_ON_KIND[UI_ON_PROPS].wheel && !UI_ON_KIND[UI_ON_LOGIN].wheel && !UI_ON_KIND[UI_ON_DELETE].wheel);
+    CHECK(UI_ON_KIND[UI_ON_DELETE].danger && UI_ON_KIND[UI_ON_QUIT].danger && !UI_ON_KIND[UI_ON_RESTORE].danger && UI_ON_KIND[UI_ON_RESTORE].question);
+    CHECK(strcmp(UI_ON_KIND[UI_ON_NONE].name, "-") == 0 && strcmp(UI_ON_KIND[UI_ON_BM].name, "bookmarks") == 0);
+}

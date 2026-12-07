@@ -2021,6 +2021,7 @@ int main(void)
     if (fast) GUARDED(test_fd_timed);
     if (fast) GUARDED(test_pointer_tidy);
     if (fast) GUARDED(test_on_top_owner);
+    if (fast) GUARDED(test_on_top_kinds);
     if (slow) GUARDED(test_git_common_bare);
     if (slow) GUARDED(test_box_why);
     if (slow) GUARDED(test_box_outlive);

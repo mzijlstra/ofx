@@ -197,6 +197,7 @@ wait-for 3000 trash=1 n=3
 point-ui trash-empty
 click-here
 expect modal=empty
+expect panelred=1
 shot f6-empty.png
 key esc
 expect modal=- n=3

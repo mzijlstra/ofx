@@ -294,6 +294,14 @@ static UiAction ui_bmp_open(Ui *u, int at)
     return (UiAction){ UA_BM_EDIT, 0, false };
 }
 
+// The line under the cursor gone to (Enter, a double click): the panel closes first (it was
+// written at each, plan.md "After the line icons" step 4).
+static UiAction ui_bmp_go(Ui *u)
+{
+    ui_panel_close(u, UI_PANEL_BM);
+    return (UiAction){ UA_BM_GO, u->bmp_list.sel, false };
+}
+
 // What one of the panel's buttons (or its key) asks for the line under the cursor (UI_BMP_*):
 // Remove (Delete), Rename (F2), Move Up (Alt+Up), Move Down (Alt+Down); nothing past the ends.
 static UiAction ui_bmp_do(Ui *u, int what)
@@ -334,8 +342,7 @@ static UiAction ui_bmp_event(Ui *u, UiEvent e, Str paste)
     case UK_ALT_DOWN: return ui_bmp_do(u, UI_BMP_DOWN);
     case UK_ENTER: case UK_SHIFT_ENTER:
         if (l->n == 0) break;
-        ui_panel_close(u, UI_PANEL_BM);
-        return (UiAction){ UA_BM_GO, l->sel, false };
+        return ui_bmp_go(u);
     case UK_ESC: ui_panel_close(u, UI_PANEL_BM); break;
     default: break;
     }

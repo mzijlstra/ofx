@@ -185,7 +185,7 @@ static int ui_zoom_level(int px)
 // Normal Size's: ofx.conf's zoom, as the folders' own sizes are measured against it (gui/remember.c).
 static int ui_zoom_home(const Ui *u)
 {
-    return UI_ZOOM_PX[ui_zoom_level(u->zoom_home)];
+    return UI_ZOOM_PX[ui_zoom_level(u->fact.zoom_home)];
 }
 
 // The icon view's icon size now.

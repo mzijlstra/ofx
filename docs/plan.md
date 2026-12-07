@@ -960,11 +960,15 @@ order is the recommendation, Michael's to change.
    on a fresh UiInput zeroing a fact say it now, one types a frame through ui_handle under
    Connect's question (a mutant survived without it); every ui/ unit mutant (1,057) run, the old
    copies' retargeted to the list.
-4. **The panels' table, at the next panel** (as the F15 and step 10 reviews left it), taking in:
-   Edit Bookmarks' "close and go there" written twice, About and the bar note closing past
-   `ui_panel_close`, the questions listed three times. One fix not to wait for it: Edit Bookmarks'
-   list doesn't scroll with the wheel (input.c sends `panel_wheel` only to the pickers and
-   Keyboard Shortcuts): a small fix with a script line, whenever Michael wants it.
+4. **Done (2026-12-07, branch panels-table): the panels, the lighter table** (as the F15 and step
+   10 reviews left it). The full per-panel table (each panel's keys, pointer, layout and hint as
+   one row) waits for the next panel, as planned; what repeated now is one table of facts per thing
+   on top, `UI_ON_KIND` (ui/ui.c): its state-line name, a yes/no question, drawn red, its list
+   scrolled by the wheel. The questions' three lists (ui_is_question, the red panel, the names) and
+   the wheel's panels read it. Edit Bookmarks' "close and go there" is `ui_bmp_go`, About and the
+   bar note close through `ui_panel_close`, and Edit Bookmarks' list scrolls with the wheel (f75,
+   `bmptop=`). `zoom_home` and `shift_add` (ofx.conf's) moved into UiFacts (reviewer-2's note on
+   step 3).
 5. **The main loop's per-row work and the longest functions** (gui reviewer's minor items). A
    row's glyph is worked out each frame (`glyph_of_mime`: the table, then up the subclasses); cache
    it beside `app.mime[i]` if a measurement says it matters (the Doherty numbers of a 5,000-file

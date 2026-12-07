@@ -261,8 +261,8 @@ MUTANTS += [
     ('ui/edit.c', "    if (from > to) {\n        isize t = from;", "    if (0) {\n        isize t = from;"),
     ('ui/handle.c', "ui_mark(u, l->sel, !ui_marked(u, l->sel)), ui_move(l, 1);", "ui_mark(u, l->sel, !ui_marked(u, l->sel));"),
     ('ui/handle.c', '        if (u->marked) ui_mark_clear(u);\n        else ui_unfocus(u, UI_FOCUS_SIDE);', '        ui_unfocus(u, UI_FOCUS_SIDE);'),
-    ('ui/handle.c', '        if (shift && u->shift_add) ui_mark_range(u, l->sel, row);', '        if (shift && u->shift_add) ui_mark(u, row, true);'),
-    ('ui/handle.c', '        if (shift && u->shift_add) ui_mark_range(u, l->sel, row);', '        if (shift) ui_mark_range(u, l->sel, row);'),
+    ('ui/handle.c', '        if (shift && u->fact.shift_add) ui_mark_range(u, l->sel, row);', '        if (shift && u->fact.shift_add) ui_mark(u, row, true);'),
+    ('ui/handle.c', '        if (shift && u->fact.shift_add) ui_mark_range(u, l->sel, row);', '        if (shift) ui_mark_range(u, l->sel, row);'),
     ('ui/handle.c', '        else if (shift) ui_range(u, l->sel, row, ctrl);', '        else if (shift) ui_range(u, l->sel, row, false);'),
     ('ui/handle.c', '        else if (shift) ui_range(u, l->sel, row, ctrl);', '        else if (shift) ui_range(u, l->sel, row, true);'),
     ('ui/handle.c', '            u->anchor = -1;   // (the next Shift starts at row)\n', ''),
@@ -342,7 +342,7 @@ MUTANTS += [
 ]
 # ---- F5.1: the modal panels
 MUTANTS += [
-    ('ui/prompts.c', ' || on == UI_ON_DELETE || on == UI_ON_EMPTY', ' || on == UI_ON_EMPTY'),   # (F16 step 7d: the case list there is ui_is_question now)
+    ('ui/ui.c', '[UI_ON_DELETE] = { "delete", .question = true, .danger = true },', '[UI_ON_DELETE] = { "delete", .danger = true },'),   # (F16 step 7d: the case list there is ui_is_question now; retargeted to UI_ON_KIND, step 4)
     ('ui/prompts.c', 'u->confirming = false; return (UiAction){ yes ? UA_DELETE : UA_NONE, 0, false };', 'u->confirming = false; return (UiAction){ UA_DELETE, 0, false };'),
     ('ui/handle.c', '    if (on == UI_ON_CLASH && in->modal == UI_MODAL_ALL) u->ask_all = !u->ask_all;\n', ''),
     ('ui/handle.c', '        return *out = (UiAction){ UA_ANSWER, a, a != UI_ANS_CANCEL && u->ask_all }, true;', '        return *out = (UiAction){ UA_ANSWER, a, false }, true;'),
@@ -1184,7 +1184,7 @@ MUTANTS += [
     ('ui/edit.c', '    if (from < 0) {\n        if (u->list.sel != was)', '    if (from <= 0) {\n        if (u->list.sel != was)'),
     ('ui/edit.c', '        if (u->list.sel != was) u->anchor = -1;\n', ''),
     ('ui/edit.c', '        if (u->list.sel != was) u->anchor = -1;', '        u->anchor = -1;'),
-    ('ui/edit.c', '    } else if (u->shift_add) {\n        ui_mark_range(u, from, u->list.sel);', '    } else if (false) {\n        ui_mark_range(u, from, u->list.sel);'),
+    ('ui/edit.c', '    } else if (u->fact.shift_add) {\n        ui_mark_range(u, from, u->list.sel);', '    } else if (false) {\n        ui_mark_range(u, from, u->list.sel);'),
     ('ui/edit.c', '        ui_range(u, from, u->list.sel, false);', '        ui_mark_range(u, from, u->list.sel);'),
     ('ui/edit.c', '    u->mark = mark, u->marked = 0, u->anchor = -1;', '    u->mark = mark, u->marked = 0;'),
     ('ui/edit.c', '    if (u->anchor < 0 || u->anchor >= u->list.n || at != u->range_end) u->anchor = at;', '    if (u->anchor >= u->list.n || at != u->range_end) u->anchor = at;'),
@@ -1314,13 +1314,13 @@ MUTANTS += [
     ('ui/panels.c', '    case UK_PARENT: return ui_bmp_do(u, UI_BMP_UP);', ''),
     ('ui/panels.c', '    case UK_ALT_DOWN: return ui_bmp_do(u, UI_BMP_DOWN);', ''),
     ('ui/panels.c', '    case UK_DELETE: return ui_bmp_do(u, UI_BMP_REMOVE);', ''),
-    ('ui/panels.c', "        if (l->n == 0) break;\n        ui_panel_close(u, UI_PANEL_BM);\n        return (UiAction){ UA_BM_GO, l->sel, false };", "        ui_panel_close(u, UI_PANEL_BM);\n        return (UiAction){ UA_BM_GO, l->sel, false };"),
+    ('ui/panels.c', "        if (l->n == 0) break;\n        return ui_bmp_go(u);", "        return ui_bmp_go(u);"),   # (retargeted, step 4: ui_bmp_go)
     ('ui/panels.c', '    case UK_ESC: ui_panel_close(u, UI_PANEL_BM); break;\n    default: break;\n    }\n    return UI_NONE;\n}', '    default: break;\n    }\n    return UI_NONE;\n}'),
     ('ui/menus.c', '    case UM_BM_MORE: return ui_bmp_open(u, u->fact.bm_more_at);', '    case UM_BM_MORE: return ui_bmp_open(u, 0);'),
     ('ui/handle.c', '    case UK_EDIT_BOOKMARKS: return *out = ui_bmp_open(u, 0), true;', ''),
-    ('ui/handle.c', '            if (in->bmp_drow >= 0) return *out = (ui_panel_close(u, UI_PANEL_BM), (UiAction){ UA_BM_GO, u->bmp_list.sel, false }), true;', ''),
+    ('ui/handle.c', '            if (in->bmp_drow >= 0) return *out = ui_bmp_go(u), true;', ''),   # (retargeted, step 4: ui_bmp_go)
     ('ui/handle.c', '        if (in->bmp_btn >= 1 && in->bmp_btn <= UI_BMP_BTNS && !u->bmp_naming)', '        if (in->bmp_btn >= 1 && in->bmp_btn <= UI_BMP_BTNS)'),
-    ('ui/handle.c', '        if (in->modal == UI_MODAL_NO) return ui_panel_close(u, UI_PANEL_BM), *out = UI_NONE, true;\n    } else if (on == UI_ON_KEYS', '    } else if (on == UI_ON_KEYS'),   # (retargeted, step E)
+    ('ui/handle.c', '        if (in->modal == UI_MODAL_NO) return ui_panel_close(u, UI_PANEL_BM), *out = UI_NONE, true;\n        if (in->panel_wheel) ui_scroll(&u->bmp_list', '        if (in->panel_wheel) ui_scroll(&u->bmp_list'),   # (retargeted, step E; step 4)
 ]
 # ---- F7.5: Keyboard Shortcuts
 MUTANTS += [
@@ -1356,8 +1356,8 @@ MUTANTS += [
     ('ui/menus.c', '    case UM_ABOUT: return u->panel = UI_PANEL_ABOUT, UI_NONE;', ''),
     ('ui/menus.c', "case UM_SHORTCUTS: case UM_ABOUT: case UM_PREFERENCES: return true;", "case UM_SHORTCUTS: case UM_PREFERENCES: return true;"),
     ('ui/handle.c', '        if (in->modal == UI_MODAL_NO) return ui_panel_close(u, UI_PANEL_ABOUT), *out = UI_NONE, true;', ''),
-    ('ui/handle.c', '        if (e.key == UK_ESC || e.key == UK_ENTER) u->panel = UI_PANEL_NONE;', '        if (e.key == UK_ENTER) u->panel = UI_PANEL_NONE;'),
-    ('ui/handle.c', '        if (e.key == UK_ESC || e.key == UK_ENTER) u->panel = UI_PANEL_NONE;', '        if (e.key == UK_ESC) u->panel = UI_PANEL_NONE;'),
+    ('ui/handle.c', '        if (e.key == UK_ESC || e.key == UK_ENTER) ui_panel_close(u, on == UI_ON_ABOUT ? UI_PANEL_ABOUT : UI_PANEL_BAR);', '        if (e.key == UK_ENTER) ui_panel_close(u, on == UI_ON_ABOUT ? UI_PANEL_ABOUT : UI_PANEL_BAR);'),
+    ('ui/handle.c', '        if (e.key == UK_ESC || e.key == UK_ENTER) ui_panel_close(u, on == UI_ON_ABOUT ? UI_PANEL_ABOUT : UI_PANEL_BAR);', '        if (e.key == UK_ESC) ui_panel_close(u, on == UI_ON_ABOUT ? UI_PANEL_ABOUT : UI_PANEL_BAR);'),
 ]
 # ---- F8 step 1: the files' right-click menus
 MUTANTS += [
@@ -1492,7 +1492,7 @@ MUTANTS += [
     ('ui/menus.c', 'u->panel = u->bar_hidden ? UI_PANEL_BAR : UI_PANEL_NONE,', 'u->panel = UI_PANEL_BAR,'),
     ('ui/menus.c', 'return u->bar_hidden = !u->bar_hidden, u->panel =', 'return u->panel ='),
     ('ui/handle.c', '        if (in->modal == UI_MODAL_OK) return ui_panel_close(u, UI_PANEL_BAR), *out = UI_NONE, true;', ''),
-    ('ui/handle.c', '        if (e.key == UK_ESC || e.key == UK_ENTER) u->panel = UI_PANEL_NONE;', '        if (e.key == UK_ESC || e.key == UK_ENTER) ui_panel_close(u, UI_PANEL_ABOUT);'),
+    ('ui/handle.c', '        if (e.key == UK_ESC || e.key == UK_ENTER) ui_panel_close(u, on == UI_ON_ABOUT ? UI_PANEL_ABOUT : UI_PANEL_BAR);', '        if (e.key == UK_ESC || e.key == UK_ENTER) ui_panel_close(u, UI_PANEL_ABOUT);'),   # (step 4: through ui_panel_close)
     (ST, "        if (str_eq(key, S(\"menubar\"))) s.no_bar = str_eq(val, S(\"off\"));", ""),
 ]
 # ---- View → Show Colors; the status line's note when the permissions give way (2026-10-27)
@@ -2131,7 +2131,7 @@ MUTANTS += [
     (CF, '{ "restore-tabs", CK_BOOL, offsetof(Conf, restore_tabs), "off",', '{ "restore-tabs", CK_BOOL, offsetof(Conf, sort_rev), "off",'),
     ('ui/ui.c', '    if (u->restore_n > 0) return UI_ON_RESTORE;\n', ''),
     ('ui/prompts.c', 'u->restore_n = 0; return (UiAction){ UA_RESTORE_WINDOWS, 0, yes };', 'u->restore_n = 0; return (UiAction){ UA_RESTORE_WINDOWS, 0, true };'),
-    ('ui/prompts.c', ' || on == UI_ON_RESTORE || on == UI_ON_CLEAR;', ' || on == UI_ON_CLEAR;'),   # (retargeted, step 7e)
+    ('ui/ui.c', '[UI_ON_RESTORE] = { "restore", .question = true },', '[UI_ON_RESTORE] = { "restore" },'),   # (retargeted, step 7e; UI_ON_KIND, step 4)
 ]
 MUTANTS += [
     # F11 milestone review, step 1 (2026-11-02)
@@ -2246,7 +2246,7 @@ MUTANTS += [
     ('ui/prompts.c', '    case UI_ON_CLEAR: u->clear_asking = false; return (UiAction){ yes ? UA_CLEAR_PREVIEWS : UA_NONE, 0, false };', '    case UI_ON_CLEAR: u->clear_asking = false; return (UiAction){ UA_CLEAR_PREVIEWS, 0, false };'),
     ('ui/prompts.c', '    case UI_ON_CLEAR: u->clear_asking = false; return (UiAction){ yes ? UA_CLEAR_PREVIEWS : UA_NONE, 0, false };', '    case UI_ON_CLEAR: return (UiAction){ yes ? UA_CLEAR_PREVIEWS : UA_NONE, 0, false };'),
     ('ui/ui.c', '    if (u->clear_asking) return UI_ON_CLEAR;\n', ''),
-    ('ui/prompts.c', ' || on == UI_ON_RESTORE || on == UI_ON_CLEAR;', ' || on == UI_ON_RESTORE;'),   # (retargeted, step 7e)
+    ('ui/ui.c', '[UI_ON_CLEAR] = { "clear-previews", .question = true, .danger = true },', '[UI_ON_CLEAR] = { "clear-previews", .danger = true },'),   # (retargeted, step 7e; UI_ON_KIND, step 4)
     ('ui/ui.c', '    UM_VIEW_LIST, UM_VIEW_ICONS, UM_SEP, UM_CLEAR_PREVIEWS,\n};', '    UM_VIEW_LIST, UM_VIEW_ICONS,\n};'),
     (TH, '        if (got == TG_FAILED && !png.len && access(dir, F_OK) != 0) got = TG_NONE;', '        if (got == TG_FAILED && !png.len) got = TG_NONE;'),
     (TH, '        if (got == TG_FAILED && !png.len && access(dir, F_OK) != 0) got = TG_NONE;', '        if (false) got = TG_NONE;'),
@@ -2355,7 +2355,7 @@ MUTANTS += [
     ('ui/ui.c', '    case UK_SEL_HOME: return UK_HOME;\n', ''),
     ('ui/ui.c', '    case UK_SEL_END: return UK_END;\n', ''),
     ('ui/ui.c', '    return it >= first && it < first + n ? (int)(it - first) : -1;', '    return it >= first && it <= first + n ? (int)(it - first) : -1;'),
-    ('ui/handle.c', '        if (e.key == UK_ESC || e.key == UK_ENTER) u->panel = UI_PANEL_NONE;\n        return true;', '        return true;'),
+    ('ui/handle.c', '        if (e.key == UK_ESC || e.key == UK_ENTER) ui_panel_close(u, on == UI_ON_ABOUT ? UI_PANEL_ABOUT : UI_PANEL_BAR);\n        return true;', '        return true;'),
     ('ui/ui.c', 'case UA_MAKE_LINK: case UA_TRASH: case UA_CUT: return v != UI_VIEW_SEARCH;', 'case UA_MAKE_LINK: case UA_CUT: return v != UI_VIEW_SEARCH;'),
     ('ui/ui.c', 'case UA_MAKE_LINK: case UA_TRASH: case UA_CUT: return v != UI_VIEW_SEARCH;', 'case UA_MAKE_LINK: case UA_TRASH: return v != UI_VIEW_SEARCH;'),
     ('ui/ui.c', '    case UA_DELETE: return v == UI_VIEW_FOLDER;', '    case UA_DELETE: return v != UI_VIEW_SEARCH;'),
@@ -3353,4 +3353,24 @@ MUTANTS += [
     (U, '    return UI_PRESSES(UI_PRESS_SET, UI_PRESS_SKIP) false;', '    return false;'),
     ('ui/cursor.c', '    return in->nev > 0 || UI_PRESSES(UI_PRESS_SET, UI_PRESS_SET) false;', '    return UI_PRESSES(UI_PRESS_SET, UI_PRESS_SET) false;'),
     ('ui/cursor.c', '    return in->nev > 0 || UI_PRESSES(UI_PRESS_SET, UI_PRESS_SET) false;', '    return in->nev > 0 || UI_PRESSES(UI_PRESS_SET, UI_PRESS_SKIP) false;'),
+]
+
+# ---- The panels (plan.md "After the line icons" step 4): UI_ON_KIND, ui_bmp_go, Edit Bookmarks' wheel
+MUTANTS += [
+    (U, '[UI_ON_QUIT] = { "quit", .question = true, .danger = true },', '[UI_ON_QUIT] = { "quit", .question = true },'),
+    (U, '[UI_ON_CANCEL] = { "cancel", .question = true, .danger = true },', '[UI_ON_CANCEL] = { "cancel", .danger = true },'),
+    # (UI_ON_EMPTY's red: gui_mutants.py, only the window draws it)
+    (U, '[UI_ON_RESTORE] = { "restore", .question = true },', '[UI_ON_RESTORE] = { "restore", .question = true, .danger = true },'),
+    (U, '[UI_ON_PROPS] = { "props" },', '[UI_ON_PROPS] = { "props", .question = true },'),
+    (U, '[UI_ON_OW] = { "open-with", .wheel = true },', '[UI_ON_OW] = { "open-with" },'),
+    (U, '[UI_ON_BM] = { "bookmarks", .wheel = true },', '[UI_ON_BM] = { "bookmarks" },'),
+    (U, '[UI_ON_KEYS] = { "shortcuts", .wheel = true },', '[UI_ON_KEYS] = { "shortcuts" },'),
+    (U, '[UI_ON_BRANCHES] = { "branches", .wheel = true },', '[UI_ON_BRANCHES] = { "branches" },'),
+    (U, '[UI_ON_LOGIN] = { "login" },', '[UI_ON_LOGIN] = { "login", .wheel = true },'),
+    (U, '[UI_ON_BM] = { "bookmarks", .wheel = true },', '[UI_ON_BM] = { "bm", .wheel = true },'),
+    ('ui/prompts.c', '    return UI_ON_KIND[on].question;', '    return UI_ON_KIND[on].danger;'),
+    ('ui/panels.c', '    ui_panel_close(u, UI_PANEL_BM);\n    return (UiAction){ UA_BM_GO, u->bmp_list.sel, false };', '    return (UiAction){ UA_BM_GO, u->bmp_list.sel, false };'),
+    ('ui/panels.c', '    return (UiAction){ UA_BM_GO, u->bmp_list.sel, false };', '    return (UiAction){ UA_BM_GO, 0, false };'),
+    ('ui/handle.c', '        if (in->panel_wheel) ui_scroll(&u->bmp_list, in->panel_wheel);', ''),
+    ('ui/handle.c', '        if (in->panel_wheel) ui_scroll(&u->bmp_list, in->panel_wheel);', '        if (in->panel_wheel) ui_scroll(&u->keys_list, in->panel_wheel);'),
 ]

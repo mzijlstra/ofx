@@ -2,6 +2,7 @@
 # (f11f's) here, and the question for the other; y starts it on its id.
 settle
 expect tabs=2 tabdirs=tree|sub1 modal=restore
+expect panelred=0
 shot restore-windows.png
 type y
 expect modal=-

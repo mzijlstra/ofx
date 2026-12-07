@@ -118,6 +118,13 @@ sh for i in $(seq 300); do printf 'file:///many/%d\n' "$i"; done >> "$OFX_ROOT/c
 wait-for 2000 bmn=8 canbm=0
 key ctrl-b
 wait-for 2000 bmp=1 bmpn=256
+# The wheel scrolls its list, as Keyboard Shortcuts' (plan.md "After the line icons" step 4), the
+# cursor where it was
+expect bmptop=0 bmpsel=0
+wheel -3
+expect bmptop=3 bmpsel=0
+wheel 1
+expect bmptop=2
 key delete
 expect status=The bookmarks file has more than 256 lines: ofx leaves it as it is
 sh [ "$(wc -l < "$OFX_ROOT/config/gtk-3.0/bookmarks")" = 310 ]

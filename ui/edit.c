@@ -70,7 +70,7 @@ static isize ui_extend(Ui *u, isize from, isize was)
 {
     if (from < 0) {
         if (u->list.sel != was) u->anchor = -1;
-    } else if (u->shift_add) {
+    } else if (u->fact.shift_add) {
         ui_mark_range(u, from, u->list.sel);   // (ui_mark keeps to the list)
     } else {
         ui_range(u, from, u->list.sel, false);

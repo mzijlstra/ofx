@@ -931,7 +931,7 @@ static void test_ui_f3(void)
 
     // Clicks: Ctrl toggles, Shift marks the range from the cursor (shift-select = add; range's in
     // test_shift_range).
-    u.shift_add = true;
+    u.fact.shift_add = true;
     in = keys(1, UK_HOME);
     ui_handle(&u, names, &in);
     in = ui_input_none(), in.click = 2, in.click_mods = UI_MOD_CTRL;
@@ -950,7 +950,7 @@ static void test_ui_f3(void)
     ui_handle(&u, names, &in);
     CHECK(u.marked == 4 && u.list.sel == 0);
     ui_mark_clear(&u);
-    u.shift_add = false;
+    u.fact.shift_add = false;
 
     // The actions.
     in = keys(1, UK_DELETE);

@@ -409,7 +409,7 @@ static float wheel_left;   // a touchpad's part of a notch, carried to the next 
 static bool wheel_at(UiInput *in, float x, int notches, bool ctrl)
 {
     UiOnTop on = modal_kind();   // (what is on top, not the panel under a question: the F15 code-health review)
-    if (ui_picker_on(on) != UI_PANEL_NONE || on == UI_ON_KEYS) return in->panel_wheel = notches, false;   // the panel's list (a picker's; Keyboard Shortcuts', F7.5)
+    if (UI_ON_KIND[on].wheel) return in->panel_wheel = notches, false;   // the panel's list (a picker's; Keyboard Shortcuts', Edit Bookmarks', F7.5)
     if (on != UI_ON_NONE) return false;   // (a question or another panel: nothing under it scrolls, the group D review)
     if (x >= side_w() && ctrl) in->zoom_wheel = notches;
     else if (x >= side_w()) in->wheel = notches;

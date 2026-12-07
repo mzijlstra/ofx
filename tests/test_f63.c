@@ -65,7 +65,7 @@ static void test_zoom_keys(void)
     u.confirming = false;
     // Normal Size is ofx.conf's zoom (zoom_home), as the folders' own sizes are measured against it:
     // Ctrl+0 goes there, does nothing there, and the menu entry and an unset size follow it.
-    u.zoom_home = 32;
+    u.fact.zoom_home = 32;
     CHECK(ui_menu_enabled(&u, UM_ZOOM_RESET));
     a = zoom_by(&u, keys(1, UK_ZOOM_RESET));
     CHECK(a.kind == UA_ZOOM && a.index == 32 && u.zoom == 32);
@@ -76,7 +76,7 @@ static void test_zoom_keys(void)
     CHECK(ui_zoom_px(&u) == 32 && ui_zoom_home(&u) == 32);
     a = zoom_by(&u, keys(1, UK_ZOOM_IN));
     CHECK(a.kind == UA_ZOOM && u.zoom == 48);
-    u.zoom_home = 0;
+    u.fact.zoom_home = 0;
     CHECK(ui_zoom_home(&u) == 48);
 }
 

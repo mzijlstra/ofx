@@ -48,11 +48,11 @@ static bool ui_yes_no(UiEvent e, bool *answered)
     return yes;
 }
 
-// The yes/no questions: delete for good, cancel a job, quit with jobs, Empty Trash, Bring back
-// (F11), Clear Previews (F12).
+// The yes/no questions (UI_ON_KIND): delete for good, cancel a job, quit with jobs, Empty Trash,
+// Bring back (F11), Clear Previews (F12).
 static bool ui_is_question(UiOnTop on)
 {
-    return on == UI_ON_QUIT || on == UI_ON_CANCEL || on == UI_ON_DELETE || on == UI_ON_EMPTY || on == UI_ON_RESTORE || on == UI_ON_CLEAR;
+    return UI_ON_KIND[on].question;
 }
 
 // Question on answered, by a button or a key: it goes, and what it asks for comes back (yes; Bring

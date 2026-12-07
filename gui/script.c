@@ -310,12 +310,6 @@ static void script_state(char *out, size_t cap)
     }
     for (int r = 0; r < app.ui.list.rows; r++) gitcells += Clay_GetElementData(CLAY_IDI("git-mark", r)).found;
     static const char *const GIT_WORDS[GS_N] = { "-", "ignored", "untracked", "staged", "renamed", "modified", "conflict" };   // (the cursor's, F12)
-    static const char *const MODALS[] = {
-        [UI_ON_NONE] = "-", [UI_ON_DELETE] = "delete", [UI_ON_CLASH] = "clash", [UI_ON_CANCEL] = "cancel", [UI_ON_QUIT] = "quit",
-        [UI_ON_FULL] = "full", [UI_ON_EMPTY] = "empty", [UI_ON_CLEAR] = "clear-previews", [UI_ON_PROPS] = "props", [UI_ON_OW] = "open-with",
-        [UI_ON_BM] = "bookmarks", [UI_ON_KEYS] = "shortcuts", [UI_ON_ABOUT] = "about", [UI_ON_BAR] = "menubar", [UI_ON_RESTORE] = "restore", [UI_ON_BRANCHES] = "branches", [UI_ON_LOGIN] = "login",
-    };
-    _Static_assert(COUNT(MODALS) == UI_ON_KINDS, "a name for each panel");
     // The path buttons' labels, '|' between; the cursor's folder count (- unknown, ? unreadable).
     char crumbs[2048] = "", cnt[32] = "-";
     for (int i = 0; i < app.crumbs.n; i++) {
@@ -676,7 +670,7 @@ static void script_state(char *out, size_t cap)
     sw(out, cap, &len, "clip=%td ", own.n);
     sw(out, cap, &len, "cut=%d ", own.cut);
     sw(out, cap, &len, "sysclip=%d ", clip.ok);
-    sw(out, cap, &len, "modal=%s ", MODALS[modal_kind()]);
+    sw(out, cap, &len, "modal=%s ", UI_ON_KIND[modal_kind()].name);
     sw(out, cap, &len, "askall=%d ", app.ui.ask_all);
     sw(out, cap, &len, "tabs=%d ", tabbar.n);
     sw(out, cap, &len, "tab=%d ", tabbar.cur);
@@ -758,6 +752,7 @@ static void script_state(char *out, size_t cap)
     sw(out, cap, &len, "bmp=%d ", app.ui.panel == UI_PANEL_BM);
     sw(out, cap, &len, "bmpn=%td ", app.ui.bmp_list.n);
     sw(out, cap, &len, "bmpsel=%td ", app.ui.bmp_list.sel);
+    sw(out, cap, &len, "bmptop=%td ", app.ui.bmp_list.top);
     sw(out, cap, &len, "bmpnaming=%d ", app.ui.bmp_naming);
     sw(out, cap, &len, "bmptext=%s ", bmptext);
     sw(out, cap, &len, "keys=%d ", app.ui.panel == UI_PANEL_KEYS);
@@ -921,7 +916,7 @@ static void script_state(char *out, size_t cap)
     sw(out, cap, &len, "closingall=%d ", closing_all);
     sw(out, cap, &len, "closedtabs=%d ", closed_tabs.n);
     sw(out, cap, &len, "emptyn=%td ", app.empty_n);
-    sw(out, cap, &len, "shiftsel=%s ", app.ui.shift_add ? "add" : "range");
+    sw(out, cap, &len, "shiftsel=%s ", app.ui.fact.shift_add ? "add" : "range");
     sw(out, cap, &len, "clearn=%lld ", clear.counted ? (long long)clear.sum.files : -1LL);
     sw(out, cap, &len, "clearing=%d ", clear.running);
     sw(out, cap, &len, "gitshown=%d ", git_shown() != NULL);

@@ -257,6 +257,11 @@ static void test_bookmarks_panel(void)
     u.menu_at = menu_place(m, UM_BM_MORE);
     a = menu_keys(&u, 1, UK_ENTER);
     CHECK(a.kind == UA_BM_EDIT && u.panel == UI_PANEL_BM && u.bmp_list.sel == 10 && !u.menu_on);
+    // The wheel scrolls its list (plan.md "After the line icons" step 4), the cursor where it was.
+    isize top = u.bmp_list.top;
+    in = ui_input_none(), in.panel_wheel = 2;
+    ui_handle(&u, names, &in);
+    CHECK(u.bmp_list.top == top - 2 && u.bmp_list.sel == 10 && u.panel == UI_PANEL_BM);
     menu_keys(&u, 1, UK_ESC);
     menu_keys(&u, 1, -'b');
     u.menu_at = menu_place(m, UM_EDIT_BOOKMARKS);

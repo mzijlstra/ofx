@@ -311,10 +311,10 @@ ui/ that nothing calls makes the test build warn.
   runs it); `fs/state.c` the state file (its lock, `state_rewrite`), `fs/folders.c` its
   per-folder lines, `fs/session.c` its window lines.
 - `ui/ui.c`: the types (Ui; UiInput, what the user did, its presses listed once in UI_PRESSES;
-  UiFacts, what gui/ knows, in `Ui.fact`; UiAction, UiFocus, UiOnTop) and tables, then `keys.c` (the
-  keys: each key's own meaning, the commands, the bindings, the event a key sends; F15), `cursor.c`,
-  `match.c`, `find.c`, `edit.c`, `prompts.c`, `menus.c`, `panels.c`, `handle.c` (ui_handle),
-  `helpers.c`. An event carries the key itself, which text fields, panels, menus and questions
+  UiFacts, what gui/ knows, in `Ui.fact`; UiAction, UiFocus, UiOnTop and its facts UI_ON_KIND)
+  and tables, then `keys.c` (the keys: each key's own meaning, the commands, the bindings, the
+  event a key sends; F15), `cursor.c`, `match.c`, `find.c`, `edit.c`, `prompts.c`, `menus.c`,
+  `panels.c`, `handle.c` (ui_handle), `helpers.c`. An event carries the key itself, which text fields, panels, menus and questions
   read, and its command (`UiEvent.cmd`), which the files and the sidebar read.
 - `gui/main.c`: memory, the app state, signals, main(); then `folder.c`, `actions.c`, `icons.c`,
   `files.c` (the list and sidebar drawn), `topbar.c`, `panels.c`, `footer.c`, `frame.c`, `input.c`

@@ -323,7 +323,11 @@ MUTANTS = [
     # Not run: bmp_change's bm_read refusal (with the file unreadable the panel lists no line to act
     # on) and the empty-format refusals (an over-a-MiB file); test_f75.c covers bm_read and bm_format.
     # ---- F7.5: Keyboard Shortcuts
-    ('gui/input.c', '    if (ui_picker_on(on) != UI_PANEL_NONE || on == UI_ON_KEYS) return', '    if (ui_picker_on(on) != UI_PANEL_NONE) return', 'f75'),   # (retargeted, step E)
+    ('gui/input.c', '    if (UI_ON_KIND[on].wheel) return', '    if (ui_picker_on(on) != UI_PANEL_NONE || on == UI_ON_KEYS) return', 'f75'),   # (retargeted, step E; step 4: the table, and this is the old rule, without Edit Bookmarks)
+    ('gui/input.c', '    if (UI_ON_KIND[on].wheel) return', '    if (ui_picker_on(on) != UI_PANEL_NONE) return', 'f75'),   # (step 4: Keyboard Shortcuts' wheel)
+    ('gui/panels.c', 'panel_box(480, 10, UI_ON_KIND[k].danger ? t->red : t->accent)', 'panel_box(480, 10, UI_ON_KIND[k].question ? t->red : t->accent)', 'f11'),   # (step 4: Bring back isn't red)
+    ('ui/ui.c', '[UI_ON_EMPTY] = { "empty", .question = true, .danger = true },', '[UI_ON_EMPTY] = { "empty", .question = true },', 'f6'),   # (step 4: Empty Trash is red)
+    ('gui/script.c', '    sw(out, cap, &len, "bmptop=%td ", app.ui.bmp_list.top);', '    sw(out, cap, &len, "bmptop=0 ");', 'f75'),   # (step 4)
     ('gui/files.c', '    ui_resize(&app.ui.keys_list, keys_rows(GetScreenHeight()));   // Keyboard Shortcuts\'', '', 'f75'),
     # Left out: the panel's drawing (pixels); shortcuts.png shows it.
     # ---- Help → About (2026-10-27); its drawing left out (pixels), about.png shows it
@@ -491,7 +495,7 @@ MUTANTS = [
     ('gui/prefs.c', ' || c.thumbnailers != app.conf.thumbnailers);', ');', 'f12'),
     ('gui/prefs.c', 'thumbs.exec_on = c.thumbnailers;', 'thumbs.exec_on = true;', 'f12'),
     # ---- shift-select (F12): ofx.conf's line reaches the window; a scripted press holds both keys
-    ('gui/prefs.c', '    app.ui.shift_add = c.shift_add, app.ui.zoom_home = c.zoom;', '    app.ui.zoom_home = c.zoom;', 'f62'),
+    ('gui/prefs.c', '    app.ui.fact.shift_add = c.shift_add, app.ui.fact.zoom_home = c.zoom;', '    app.ui.fact.zoom_home = c.zoom;', 'f62'),
     ('gui/script.c', '(strstr(a, "ctrl") ? UI_MOD_CTRL : 0) | (strstr(a, "shift") ? UI_MOD_SHIFT : 0)', 'strstr(a, "ctrl") ? UI_MOD_CTRL : strstr(a, "shift") ? UI_MOD_SHIFT : 0', 'f62'),
     # ---- the quit tells every worker first (F12): the clipboard's join waits for its telling, a copy for its cancel
     (G, '    jobs_quit(), clip_quit(), count_quit(),', '    jobs_quit(), count_quit(),', 'clip'),
