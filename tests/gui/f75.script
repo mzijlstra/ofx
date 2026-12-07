@@ -125,6 +125,13 @@ wheel -3
 expect bmptop=3 bmpsel=0
 wheel 1
 expect bmptop=2
+# Not while a line is renamed: its field would scroll away with the keys in it
+key f2
+expect bmpnaming=1
+wheel -5
+expect bmptop=2 bmpnaming=1
+key esc
+expect bmpnaming=0
 key delete
 expect status=The bookmarks file has more than 256 lines: ofx leaves it as it is
 sh [ "$(wc -l < "$OFX_ROOT/config/gtk-3.0/bookmarks")" = 310 ]

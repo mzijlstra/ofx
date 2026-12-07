@@ -148,7 +148,9 @@ static bool ui_handle_panels(Ui *u, UiNames names, const UiInput *in, UiOnTop on
         }
         if (in->bmp_btn >= 1 && in->bmp_btn <= UI_BMP_BTNS && !u->bmp_naming) return *out = ui_bmp_do(u, in->bmp_btn), true;
         if (in->modal == UI_MODAL_NO) return ui_panel_close(u, UI_PANEL_BM), *out = UI_NONE, true;
-        if (in->panel_wheel) ui_scroll(&u->bmp_list, in->panel_wheel);   // (the wheel: plan.md "After the line icons" step 4)
+        // The wheel scrolls the list, not while a line is renamed: its field is drawn in its row,
+        // which would scroll away with the keys still in it (the step 4 review).
+        if (in->panel_wheel && !u->bmp_naming) ui_scroll(&u->bmp_list, in->panel_wheel);
     } else if (on == UI_ON_KEYS) {
         // Keyboard Shortcuts: Close closes; the wheel scrolls it.
         if (in->modal == UI_MODAL_NO) return ui_keys_close(u), *out = UI_NONE, true;

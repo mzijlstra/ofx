@@ -1320,7 +1320,7 @@ MUTANTS += [
     ('ui/handle.c', '    case UK_EDIT_BOOKMARKS: return *out = ui_bmp_open(u, 0), true;', ''),
     ('ui/handle.c', '            if (in->bmp_drow >= 0) return *out = ui_bmp_go(u), true;', ''),   # (retargeted, step 4: ui_bmp_go)
     ('ui/handle.c', '        if (in->bmp_btn >= 1 && in->bmp_btn <= UI_BMP_BTNS && !u->bmp_naming)', '        if (in->bmp_btn >= 1 && in->bmp_btn <= UI_BMP_BTNS)'),
-    ('ui/handle.c', '        if (in->modal == UI_MODAL_NO) return ui_panel_close(u, UI_PANEL_BM), *out = UI_NONE, true;\n        if (in->panel_wheel) ui_scroll(&u->bmp_list', '        if (in->panel_wheel) ui_scroll(&u->bmp_list'),   # (retargeted, step E; step 4)
+    ('ui/handle.c', '        if (in->modal == UI_MODAL_NO) return ui_panel_close(u, UI_PANEL_BM), *out = UI_NONE, true;\n        // The wheel scrolls the list, not', '        // The wheel scrolls the list, not'),   # (retargeted, step E; step 4)
 ]
 # ---- F7.5: Keyboard Shortcuts
 MUTANTS += [
@@ -3371,6 +3371,7 @@ MUTANTS += [
     ('ui/prompts.c', '    return UI_ON_KIND[on].question;', '    return UI_ON_KIND[on].danger;'),
     ('ui/panels.c', '    ui_panel_close(u, UI_PANEL_BM);\n    return (UiAction){ UA_BM_GO, u->bmp_list.sel, false };', '    return (UiAction){ UA_BM_GO, u->bmp_list.sel, false };'),
     ('ui/panels.c', '    return (UiAction){ UA_BM_GO, u->bmp_list.sel, false };', '    return (UiAction){ UA_BM_GO, 0, false };'),
-    ('ui/handle.c', '        if (in->panel_wheel) ui_scroll(&u->bmp_list, in->panel_wheel);', ''),
-    ('ui/handle.c', '        if (in->panel_wheel) ui_scroll(&u->bmp_list, in->panel_wheel);', '        if (in->panel_wheel) ui_scroll(&u->keys_list, in->panel_wheel);'),
+    ('ui/handle.c', '        if (in->panel_wheel && !u->bmp_naming) ui_scroll(&u->bmp_list, in->panel_wheel);', ''),
+    ('ui/handle.c', '        if (in->panel_wheel && !u->bmp_naming) ui_scroll(&u->bmp_list, in->panel_wheel);', '        if (in->panel_wheel && !u->bmp_naming) ui_scroll(&u->keys_list, in->panel_wheel);'),
+    ('ui/handle.c', '        if (in->panel_wheel && !u->bmp_naming) ui_scroll', '        if (in->panel_wheel) ui_scroll'),   # (the step 4 review's LOW)
 ]

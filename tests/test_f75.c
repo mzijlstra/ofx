@@ -262,6 +262,10 @@ static void test_bookmarks_panel(void)
     in = ui_input_none(), in.panel_wheel = 2;
     ui_handle(&u, names, &in);
     CHECK(u.bmp_list.top == top - 2 && u.bmp_list.sel == 10 && u.panel == UI_PANEL_BM);
+    u.bmp_naming = true;   // (renaming: the field is in its row, so the list stays)
+    ui_handle(&u, names, &in);
+    CHECK(u.bmp_list.top == top - 2 && u.bmp_naming);
+    u.bmp_naming = false;
     menu_keys(&u, 1, UK_ESC);
     menu_keys(&u, 1, -'b');
     u.menu_at = menu_place(m, UM_EDIT_BOOKMARKS);
