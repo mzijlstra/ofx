@@ -401,6 +401,7 @@ static struct {
     isize     far_fallback;       // the row asked when its listing comes
     u32       far_cgen;           // the counts' generation (a new listing, a new order)
     char      far_select[NAME_MAX + 1];   // the name asked when its listing comes
+    UndoKind  far_new;            // far_select was just made there (New Folder or File): its name edited when it comes
     char      far_note[PATH_MAX + 64];   // the list's word while there is none: why it can't be read
 } app = { .tip = { -1, 0, false, false },
         .hov = HIT_NONE };

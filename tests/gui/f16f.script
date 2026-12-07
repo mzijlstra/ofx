@@ -4,11 +4,14 @@
 # the mount list): a.txt (0644) and sub/.
 settle
 wait-for 3000 faron=1 farloading=0 n=2 sel=sub fardos=0
-# New Folder: made there ("New folder", the first row); its name isn't edited before its row comes
-# (F2 renames it).
+# New Folder: made there ("New folder", the first row); its name is edited once its row comes, all
+# of it selected, as on a local drive (Michael, 2026-12-07).
 key ctrl-shift-n
-wait-for 3000 farloading=0 n=3 idx=0 fardos=1 fardoing=0 editing=0
-expect New folder: F2 renames it
+wait-for 3000 farloading=0 n=3 idx=0 fardos=1 fardoing=0 editing=1 edit=New_folder esel=0-10 undo=mkdir
+expect status=Made New folder
+# Enter keeps the name: nothing more to do there.
+key enter
+wait-for 3000 editing=0 idx=0 fardos=1 fardoing=0 undo=mkdir
 sh test -d "$OFX_DIR/New folder"
 # Rename, then Ctrl+Z: both by ofx-list, the cursor on the name each time.
 key f2
@@ -302,4 +305,15 @@ wait-for 3000 farloading=0 sel=ln
 key ctrl-i
 wait-for 3000 props=1 propname=ln propmode=0640 fardoing=0
 key esc
+# New Folder named as it opens (Michael, 2026-12-07): the name typed over "New folder", made and
+# renamed there by ofx-list; Ctrl+Z then removes it, whatever it is called by then.
+key ctrl-shift-n
+wait-for 3000 farloading=0 fardoing=0 editing=1 edit=New_folder esel=0-10 undo=mkdir
+type named
+key enter
+wait-for 3000 farloading=0 fardoing=0 editing=0 sel=named statusbad=0
+sh test -d "$OFX_DIR/named" && ! test -e "$OFX_DIR/New folder"
+key ctrl-z
+wait-for 3000 farloading=0 fardoing=0 statusbad=0 status=Undid the new folder
+sh ! test -e "$OFX_DIR/named"
 quit

@@ -1093,7 +1093,11 @@ MUTANTS = [
     # (dropped, step 10 A: step 10 A: Make Link and trash share fb_item_end (its stop: #850))
     ('gui/actions.c', '    if (far_dir(in)) {   // (started, not waited for: its end in rename_far_then', '    if (0) {   // (started, not waited for: its end in rename_far_then', 'f16'),   # (retargeted, step 10 A)
     ('gui/actions.c', '    if (far_dir(app.cwd)) {   // (started, not waited for: plan.md step 10)\n        static NewAsk a;', '    if (0) {   // (started, not waited for: plan.md step 10)\n        static NewAsk a;', 'f16'),   # (retargeted, step 10's code-health review)
-    ('gui/actions.c', '    if (strcmp(app.cwd, nmk->in) == 0 && app.ui.view == UI_VIEW_FOLDER) ui_mark_clear(&app.ui), go_to(', '    if (0) ui_mark_clear(&app.ui), go_to(', 'f16'),   # (retargeted)
+    ('gui/actions.c', '    if (strcmp(app.cwd, nmk->in) != 0 || app.ui.view != UI_VIEW_FOLDER) return;', '    if (1) return;', 'f16'),   # (retargeted: the go_to and the name edited, 2026-12-07)
+    ('gui/folder.c', '                new_edit(app.far_select, made), set_status(false, "Made %s", app.far_select);\n', '', 'f16'),   # (a far New Folder named once its row comes, 2026-12-07)
+    # Not a mutant: far_poll's set_status (the F2 hint dropped once the edit is open) left out survives:
+    # the hint only adds words, `sel=New folder` already gives a bare "folder", and a script can't
+    # check a word is absent. Cosmetic; read only (2026-12-07).
     ('gui/actions.c', '        if ((undo.it[i].to && far_dir(undo.it[i].to)) || (undo.it[i].from && far_dir(undo.it[i].from))) return true;', '', 'f16'),
     ('gui/actions.c', '    if (undo_far()) {   // (started, not waited for: plan.md step 10)', '    if (0) {   // (started, not waited for: plan.md step 10)', 'f16'),   # (retargeted, step 10 A)
     ('gui/actions.c', '    if (ok && str_eq(r->f[0], S("job"))) {', '    if (0) {', 'f16'),   # (retargeted, step 10 A)

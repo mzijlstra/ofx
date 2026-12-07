@@ -811,8 +811,19 @@ static void new_far_then(bool ok, const FarReply *r, const Err *err, const void 
     char made[NAME_MAX + 1], p[PATH_MAX];
     snprintf(made, sizeof made, "%.*s", STR_ARG(r->f[0]));
     if (nmk->gen == undo_gen && path_put(p, sizeof p, nmk->in, str_from_c(made))) undo_start(nmk->kind), undo_add(&undo, NULL, p, NULL);   // (a newer action's undo wins)
-    set_status(false, "Made %s: F2 renames it", made);
-    if (strcmp(app.cwd, nmk->in) == 0 && app.ui.view == UI_VIEW_FOLDER) ui_mark_clear(&app.ui), go_to(app.cwd, str_from_c(made), app.ui.list.sel);
+    set_status(false, "Made %s: F2 renames it", made);   // (far_poll drops the hint when it opens the edit itself)
+    if (strcmp(app.cwd, nmk->in) != 0 || app.ui.view != UI_VIEW_FOLDER) return;
+    ui_mark_clear(&app.ui), go_to(app.cwd, str_from_c(made), app.ui.list.sel);
+    app.far_new = nmk->kind;   // (its name edited once its row comes: far_poll)
+}
+
+// The row just made, under the cursor: its name in the edit line, all of it selected (Enter keeps
+// it, Esc too).
+static void new_edit(const char *made, UndoKind kind)
+{
+    ui_edit_open_all(&app.ui, str_from_c(made));
+    snprintf(app.edit_from, sizeof app.edit_from, "%s", made), snprintf(app.edit_dir, sizeof app.edit_dir, "%s", app.cwd);
+    app.edit_new = kind;
 }
 
 static void new_made(bool file)
@@ -835,9 +846,7 @@ static void new_made(bool file)
     if (path_put(p, sizeof p, app.cwd, str_from_c(made))) undo_start(kind), undo_add(&undo, NULL, p, NULL);
     ui_mark_clear(&app.ui);
     go_to(app.cwd, str_from_c(made), app.ui.list.sel);
-    ui_edit_open_all(&app.ui, str_from_c(made));
-    snprintf(app.edit_from, sizeof app.edit_from, "%s", made), snprintf(app.edit_dir, sizeof app.edit_dir, "%s", app.cwd);
-    app.edit_new = kind;
+    new_edit(made, kind);
 }
 
 static void close_others(bool quit);
