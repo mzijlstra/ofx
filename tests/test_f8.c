@@ -156,7 +156,7 @@ static void test_ctx_folder_entries(void)
     static u8 mark[5];
     UiNames names = { name_at, NULL, dir_at };
     Ui u = menu_ui(5);
-    u.mark = mark, u.can_paste = true;
+    u.mark = mark, u.fact.can_paste = true;
     // A file: none of them, no Follow Link unless gui/ says it is a link.
     UiInput in = ui_input_none();
     in.ctx_row = 1;
@@ -164,13 +164,13 @@ static void test_ctx_folder_entries(void)
     UiMenuItem one[] = { UM_OPEN_WINDOW, UM_PASTE_INTO, UM_TERMINAL_IN, UM_BOOKMARK_IT, UM_FOLLOW };
     for (int k = 0; k < COUNT(one); k++) CHECK(!ui_menu_shown(&u, one[k]));
     CHECK(ui_menu_shown(&u, UM_MAKE_LINK) && ui_menu_enabled(&u, UM_MAKE_LINK));
-    u.sel_link = true;
+    u.fact.sel_link = true;
     CHECK(ui_menu_shown(&u, UM_FOLLOW) && ui_menu_enabled(&u, UM_FOLLOW));
     in = ui_input_none(), in.menu_item = menu_place(UI_CTX_ENTRY, UM_FOLLOW);
     UiAction a = ui_handle(&u, names, &in);
     CHECK(a.kind == UA_FOLLOW && a.index == 1);
     // A folder: each on that folder (all set, index the entry); Add Bookmark hidden when it is one.
-    u.sel_link = false;
+    u.fact.sel_link = false;
     struct { UiMenuItem it; UiActionKind kind; } on[] = {
         { UM_OPEN_WINDOW, UA_NEW_WINDOW }, { UM_PASTE_INTO, UA_PASTE }, { UM_TERMINAL_IN, UA_TERMINAL }, { UM_BOOKMARK_IT, UA_ADD_BOOKMARK },
     };
@@ -186,16 +186,16 @@ static void test_ctx_folder_entries(void)
     }
     in = ui_input_none(), in.ctx_row = 2;
     ui_handle(&u, names, &in);
-    u.sel_bm = true;
+    u.fact.sel_bm = true;
     CHECK(!ui_menu_shown(&u, UM_BOOKMARK_IT));
-    u.sel_bm = false, u.can_paste = false, u.ctx_w = true;
+    u.fact.sel_bm = false, u.fact.can_paste = false, u.ctx_w = true;
     CHECK(ui_menu_shown(&u, UM_PASTE_INTO) && !ui_menu_enabled(&u, UM_PASTE_INTO));
-    u.can_paste = true, u.ctx_w = false;   // a folder that doesn't take new files (F8 review)
+    u.fact.can_paste = true, u.ctx_w = false;   // a folder that doesn't take new files (F8 review)
     CHECK(!ui_menu_enabled(&u, UM_PASTE_INTO));
-    u.can_paste = false;
+    u.fact.can_paste = false;
     // Several marked: none of the one-folder entries, nor Follow Link.
     ui_mark(&u, 1, true), ui_mark(&u, 2, true);
-    u.sel_link = true;
+    u.fact.sel_link = true;
     in = ui_input_none(), in.ctx_row = 2;
     ui_handle(&u, names, &in);
     for (int k = 0; k < COUNT(one); k++) CHECK(!ui_menu_shown(&u, one[k]));
@@ -283,7 +283,7 @@ static void test_ctx_folder_menu(void)
     CHECK(!ui_menu_shown(&u, UM_BM_RENAME_IT) && !ui_menu_shown(&u, UM_EJECT_IT) && !ui_menu_shown(&u, UM_EMPTY_IT) && ui_menu_shown(&u, UM_PROPS_IT));
     CHECK(!ui_menu_shown(&u, UM_OPEN) && !ui_menu_shown(&u, UM_CUT) && !ui_menu_shown(&u, UM_FOLLOW));   // (the entry menu's)
     CHECK(!ui_menu_enabled(&u, UM_PASTE_INTO));
-    u.can_paste = true;
+    u.fact.can_paste = true;
     CHECK(!ui_menu_enabled(&u, UM_PASTE_INTO) && !u.ctx_w);   // (not writable, until gui/ says)
     u.ctx_w = true;
     CHECK(ui_menu_enabled(&u, UM_PASTE_INTO) && ui_menu_enabled(&u, UM_OPEN_WINDOW));
@@ -335,7 +335,7 @@ static void test_ctx_folder_menu(void)
     in = ui_input_none(), in.ctx_side = 3;
     ui_handle(&u, names, &in);
     CHECK(u.ctx_bmk == -1 && u.ctx_kind == UI_CTX_DIR && !u.ctx_bmed && !u.ctx_w);   // (reset as it opens, for gui/ to say)
-    u.ctx_kind = UI_CTX_PLACE, u.ctx_bmk = 1, u.ctx_bms = 3, u.bm_total = 3;
+    u.ctx_kind = UI_CTX_PLACE, u.ctx_bmk = 1, u.ctx_bms = 3, u.fact.bm_total = 3;
     UiMenuItem bm[] = { UM_BM_RENAME_IT, UM_BM_UP_IT, UM_BM_DOWN_IT, UM_BM_REMOVE_IT, UM_BM_EDIT_IT };
     for (int k = 0; k < COUNT(bm); k++) CHECK(ui_menu_shown(&u, bm[k]) && ui_menu_enabled(&u, bm[k]));
     struct { UiMenuItem it; UiActionKind kind; } line[] = { { UM_BM_UP_IT, UA_BM_UP }, { UM_BM_DOWN_IT, UA_BM_DOWN }, { UM_BM_REMOVE_IT, UA_BM_REMOVE } };
@@ -378,11 +378,11 @@ static void test_ctx_folder_menu(void)
     CHECK(ui_handle(&u, names, &in).kind == UA_EMPTY_TRASH && !u.empty_asking);
     u.empty_asking = false, u.ctx_kind = UI_CTX_DIR, u.ctx_full = false;
     // A path button: its menu, the sidebar's cursor left alone; one that isn't there: nothing.
-    in = ui_input_none(), in.ctx_crumb = 1, in.crumb_n = 3;
+    in = ui_input_none(), in.ctx_crumb = 1, u.fact.crumb_n = 3;
     ui_handle(&u, names, &in);
     CHECK(u.menu_on && u.menu == UI_CTX_FOLDER && u.ctx_crumb == 1 && u.ctx_side == -1 && u.side.sel == 3);
     menu_keys(&u, 1, UK_ESC);
-    in = ui_input_none(), in.ctx_crumb = 3, in.crumb_n = 3;
+    in = ui_input_none(), in.ctx_crumb = 3, u.fact.crumb_n = 3;
     ui_handle(&u, names, &in);
     CHECK(!u.menu_on);
     // By the keys: the sidebar's cursor's (not on a heading), the path button's; the keys stay there.
@@ -396,13 +396,13 @@ static void test_ctx_folder_menu(void)
     menu_keys(&u, 1, UK_CONTEXT);
     CHECK(!u.menu_on);
     ui_unfocus(&u, UI_FOCUS_SIDE), u.focus = UI_FOCUS_CRUMBS, u.crumb_at = 2;
-    in = ui_input_none(), in.crumb_n = 3, in.crumb_last = 2, in.ev[in.nev++] = ev_key(UK_CONTEXT);
+    in = ui_input_none(), u.fact.crumb_n = 3, u.fact.crumb_last = 2, in.ev[in.nev++] = ev_key(UK_CONTEXT);
     ui_handle(&u, names, &in);
     CHECK(u.menu_on && u.menu == UI_CTX_FOLDER && u.ctx_crumb == 2 && u.ctx_side == -1 && (u.focus == UI_FOCUS_CRUMBS));
     menu_keys(&u, 1, UK_ESC);
     // The job rows keep the key.
     ui_unfocus(&u, UI_FOCUS_CRUMBS), u.focus = UI_FOCUS_JOBS;
-    in = ui_input_none(), in.job_n = 1, in.ev[in.nev++] = ev_key(UK_CONTEXT);
+    in = ui_input_none(), u.fact.job_n = 1, in.ev[in.nev++] = ev_key(UK_CONTEXT);
     ui_handle(&u, names, &in);
     CHECK(!u.menu_on);   // (a key not theirs gives the files the keys back, as before F8)
 }
@@ -413,7 +413,7 @@ static void test_ctx_tab_menu(void)
 {
     UiNames names = { name_at, NULL, dir_at };
     Ui u = menu_ui(3);
-    u.tab_at = 0, u.tab_n = 3;
+    u.fact.tab_at = 0, u.fact.tab_n = 3;
     UiInput in = ui_input_none();
     in.ctx_tab = 3;   // not there
     ui_handle(&u, names, &in);
@@ -422,12 +422,12 @@ static void test_ctx_tab_menu(void)
     CHECK(ui_input_acts(&in));
     UiAction a = ui_handle(&u, names, &in);
     CHECK(a.kind == UA_TAB_SHOW && a.index == 2 && u.menu_on && u.menu == UI_CTX_TAB);
-    u.tab_at = 2;   // (gui/ showed it)
+    u.fact.tab_at = 2;   // (gui/ showed it)
     CHECK(ui_menu_enabled(&u, UM_TAB_LEFT) && !ui_menu_enabled(&u, UM_TAB_RIGHT) && ui_menu_enabled(&u, UM_TAB_OTHERS) && ui_menu_enabled(&u, UM_CLOSE));
     in = ui_input_none(), in.menu_item = menu_place(UI_CTX_TAB, UM_TAB_LEFT);
     a = ui_handle(&u, names, &in);
     CHECK(a.kind == UA_TAB_MOVE && a.index == -1 && !u.menu_on);
-    u.tab_at = 0, u.menu_on = true;
+    u.fact.tab_at = 0, u.menu_on = true;
     CHECK(!ui_menu_enabled(&u, UM_TAB_LEFT) && ui_menu_enabled(&u, UM_TAB_RIGHT));
     in = ui_input_none(), in.menu_item = menu_place(UI_CTX_TAB, UM_TAB_RIGHT);
     a = ui_handle(&u, names, &in);
@@ -443,10 +443,10 @@ static void test_ctx_tab_menu(void)
     in = ui_input_none(), in.menu_item = menu_place(UI_CTX_TAB, UM_NEW_TAB);
     CHECK(ui_handle(&u, names, &in).kind == UA_TAB_NEW);
     // One tab: no other to close.
-    u.tab_n = 1;
+    u.fact.tab_n = 1;
     CHECK(!ui_menu_enabled(&u, UM_TAB_OTHERS) && !ui_menu_enabled(&u, UM_TAB_RIGHT));
     // An edit line open closes as the menu opens (as the bar's menus do).
-    u.tab_n = 2;
+    u.fact.tab_n = 2;
     menu_keys(&u, 1, UK_F2);
     CHECK((u.focus == UI_FOCUS_EDIT));
     in = ui_input_none(), in.ctx_tab = 1;

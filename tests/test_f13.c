@@ -12,7 +12,7 @@ static void test_copy_path(void)
     };
     for (int c = 0; c < COUNT(C); c++) {
         Ui u = menu_ui(C[c].n);
-        u.view = C[c].v, u.can_write = C[c].w;
+        u.view = C[c].v, u.fact.can_write = C[c].w;
         CHECK(menu_keys(&u, 1, UK_COPY_PATH).kind == C[c].want);
         CHECK(ui_menu_enabled(&u, UM_COPY_PATH) == (C[c].want == UA_COPY_PATH));
     }

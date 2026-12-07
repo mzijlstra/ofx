@@ -888,7 +888,7 @@ static void test_ui_f3(void)
     static Ui u;
     static u8 marks[20];
     memset(&u, 0, sizeof u);
-    u.can_write = true;   // (a folder that can be written, as gui/ says of most)
+    u.fact.can_write = true;   // (a folder that can be written, as gui/ says of most)
     memset(marks, 0, sizeof marks);
     ui_resize(&u.list, 5);
     ui_set(&u.list, 20, 0);
@@ -1055,7 +1055,7 @@ static void test_ui_f3(void)
     // Esc clears a selection; a job is cancelled from its row since F5.3, never by Esc.
     ui_mark(&u, 4, true);
     in = keys(1, UK_ESC);
-    in.job_n = 1, in.job_id[0] = 7, in.jobs_all = 1;
+    u.fact.job_n = 1, u.fact.job_id[0] = 7, u.fact.jobs_all = 1;
     CHECK(ui_handle(&u, names, &in).kind == UA_NONE && u.marked == 0);
 
     // The edit line: F2 opens it on the name, all of it selected (no extension); End to its end.

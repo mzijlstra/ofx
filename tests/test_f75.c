@@ -131,20 +131,20 @@ static void test_bookmarks_menu(void)
 {
     UiNames names = { name_at, NULL, NULL };
     Ui u = menu_ui(3);
-    u.bm_here = -1;
+    u.fact.bm_here = -1;
     int m = ui_menu_of('b');
     CHECK(m == 4 && strcmp(UI_MENU[m].title, "Bookmarks") == 0 && UI_MENU[m].items[0] == UM_ADD_BOOKMARK);
     // None: the slots not shown, nor the line before them; Add greyed until gui/ allows it.
     for (int k = 0; k < UI_MENU_BOOKMARKS; k++) CHECK(!ui_menu_shown(&u, (UiMenuItem)(UM_BM_0 + k)));
     CHECK(!ui_menu_sep_shown(&u, m, 2) && !ui_menu_enabled(&u, UM_ADD_BOOKMARK) && !ui_menu_shown(&u, UM_BM_MORE));
-    u.can_bookmark = true;
+    u.fact.can_bookmark = true;
     CHECK(ui_menu_enabled(&u, UM_ADD_BOOKMARK));
     u.view = UI_VIEW_TRASH;
     CHECK(!ui_menu_enabled(&u, UM_ADD_BOOKMARK) && menu_keys(&u, 1, UK_ADD_BOOKMARK).kind == UA_NOT_IN_TRASH);
     u.view = UI_VIEW_FOLDER;
     CHECK(menu_keys(&u, 1, UK_ADD_BOOKMARK).kind == UA_ADD_BOOKMARK);
     // Three: three slots and the line; the second is the folder shown.
-    u.bm_n = 3, u.bm_here = 1;
+    u.fact.bm_n = 3, u.fact.bm_here = 1;
     CHECK(ui_menu_shown(&u, UM_BM_2) && !ui_menu_shown(&u, UM_BM_3) && ui_menu_sep_shown(&u, m, 2));
     CHECK(ui_menu_mark(&u, UM_BM_1) == 1 && ui_menu_mark(&u, UM_BM_0) == 0 && ui_menu_mark(&u, UM_ADD_BOOKMARK) == -1);
     // Picked by Enter or the pointer: that bookmark; Down steps over the line and stops at the last.
@@ -168,7 +168,7 @@ static void test_bookmarks_menu(void)
     in = ui_input_none(), in.menu_item = menu_place(m, UM_BM_5);   // not there: nothing
     CHECK(ui_handle(&u, names, &in).kind == UA_NONE);
     // Eight shown at most.
-    u.bm_n = UI_MENU_BOOKMARKS;
+    u.fact.bm_n = UI_MENU_BOOKMARKS;
     CHECK(ui_menu_shown(&u, UM_BM_7));
 }
 
@@ -177,7 +177,7 @@ static void test_bookmarks_panel(void)
 {
     UiNames names = { name_at, NULL, NULL };
     Ui u = menu_ui(3);
-    u.bm_total = 5, u.bmp_list.rows = 4;
+    u.fact.bm_total = 5, u.bmp_list.rows = 4;
     UiAction a = menu_keys(&u, 1, UK_EDIT_BOOKMARKS);
     CHECK(a.kind == UA_BM_EDIT && u.panel == UI_PANEL_BM && u.bmp_list.n == 5 && u.bmp_list.sel == 0);
     // It takes every key: t starts no terminal, F10 no menu.
@@ -245,12 +245,12 @@ static void test_bookmarks_panel(void)
     ui_handle(&u, names, &in);
     CHECK(u.panel != UI_PANEL_BM);
     // None in the file: Enter, Delete and the buttons do nothing.
-    u.bm_total = 0;
+    u.fact.bm_total = 0;
     menu_keys(&u, 1, UK_EDIT_BOOKMARKS);
     CHECK(u.panel == UI_PANEL_BM && menu_keys(&u, 3, UK_ENTER, UK_DELETE, UK_F2).kind == UA_NONE && u.panel == UI_PANEL_BM && !u.bmp_naming);
     menu_keys(&u, 1, UK_ESC);
     // The menu: Edit Bookmarks…, and with more than 8 "N more" opening it on the first not listed.
-    u.bm_total = 12, u.bm_n = UI_MENU_BOOKMARKS, u.bm_more = 3, u.bm_more_at = 10;
+    u.fact.bm_total = 12, u.fact.bm_n = UI_MENU_BOOKMARKS, u.fact.bm_more = 3, u.fact.bm_more_at = 10;
     int m = ui_menu_of('b');
     CHECK(ui_menu_shown(&u, UM_BM_MORE) && ui_menu_enabled(&u, UM_BM_MORE) && ui_menu_enabled(&u, UM_EDIT_BOOKMARKS));
     menu_keys(&u, 1, -'b');

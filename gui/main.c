@@ -955,10 +955,11 @@ static void input_feed(UiInput *in, bool *seen)
 {
     drag_keys(in);   // (Esc during a drag of files: the drag's)
     cursor_shape();
-    in->crumb_n = app.crumbs.n, in->crumb_last = app.crumb_hi - 1;
+    UiFacts *f = &app.ui.fact;   // (ui/'s facts of this frame: the path buttons, the jobs, the pickers' names)
+    f->crumb_n = app.crumbs.n, f->crumb_last = app.crumb_hi - 1;
     _Static_assert((int)UI_JOB_ROWS >= (int)JOBQ_WORKERS, "a job row each for the jobs running");
-    in->job_n = jobs.nrun, in->jobs_all = jobs.nrun + jobs.nwait;
-    for (int k = 0; k < jobs.nrun; k++) in->job_id[k] = job_recs[jobs.run[k]].id;
+    f->job_n = jobs.nrun, f->jobs_all = jobs.nrun + jobs.nwait;
+    for (int k = 0; k < jobs.nrun; k++) f->job_id[k] = job_recs[jobs.run[k]].id;
     if (close_asked && in->nev < UI_EVENTS_MAX) in->ev[in->nev++] = (UiEvent){ UK_QUIT, 0, UK_NONE }, close_asked = false, *seen = true;
     // A Ctrl+V in a text field reads the clipboard first, and only then.
     bool pasting = false;
@@ -967,8 +968,10 @@ static void input_feed(UiInput *in, bool *seen)
     // A message stays until the next key or click; an error at least a second.
     if (ui_input_acts(in) && ui_status_clears(app.status_bad, app.status_at, now_ms())) app.status[0] = 0;
     if (ui_input_acts(in) && ui_tip_act(&app.tip)) *seen = true;   // a click or key: the tooltip goes
-    if (app.ui.panel == UI_PANEL_OW) in->app_name = ow.names, in->app_n = ow.shown < UI_APPS_MAX ? ow.shown : UI_APPS_MAX;
-    if (app.ui.panel == UI_PANEL_BRANCHES || (app.ui.menu_on && app.ui.menu == UI_CTX_BRANCH)) in->br_name = brp_names(), in->br_names = git.br.n;   // (the menu's too: its All branches opens the panel this frame)
+    bool ow_up = app.ui.panel == UI_PANEL_OW;
+    f->app_name = ow_up ? ow.names : NULL, f->app_n = !ow_up ? 0 : ow.shown < UI_APPS_MAX ? ow.shown : UI_APPS_MAX;
+    bool br_up = app.ui.panel == UI_PANEL_BRANCHES || (app.ui.menu_on && app.ui.menu == UI_CTX_BRANCH);   // (the menu's too: its All branches opens the panel this frame)
+    f->br_name = br_up ? brp_names() : NULL, f->br_names = br_up ? git.br.n : 0;
 }
 
 int main(int argc, char **argv)

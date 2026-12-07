@@ -205,6 +205,27 @@ static void test_view_switch(void)
     in = ui_input_none();
     in.bar = UB_VIEW_LIST;
     CHECK(ui_input_acts(&in));
+    // Every press of UI_PRESSES, alone (none's -1 as 0, the rest as 1): input that acts; a click
+    // (its C) only the window's own areas'. Nothing pressed: neither (plan.md "After the line icons"
+    // step 3: one list, three readers).
+    in = ui_input_none();
+    CHECK(!ui_input_acts(&in) && !ui_input_clicks(&in));
+#define PRESS_CHECK(f, none, clicks) \
+    in = ui_input_none(), in.f = (none) ? 0 : 1; \
+    CHECK(ui_input_acts(&in) && ui_input_clicks(&in) == (clicks));
+#define PRESS_C(f, none) PRESS_CHECK(f, none, true)
+#define PRESS_P(f, none) PRESS_CHECK(f, none, false)
+    UI_PRESSES(PRESS_C, PRESS_P)
+#undef PRESS_C
+#undef PRESS_P
+#undef PRESS_CHECK
+    in = ui_input_none(), in.find_step = -1;   // (the previous match's chevron: a press below none)
+    CHECK(ui_input_acts(&in));
+    // A key alone acts and clicks nothing; the list's wheel does neither.
+    in = keys(1, UK_DOWN);
+    CHECK(ui_input_acts(&in) && !ui_input_clicks(&in));
+    in = ui_input_none(), in.wheel = 1;
+    CHECK(!ui_input_acts(&in) && !ui_input_clicks(&in));
 }
 
 static void test_wrap(void)

@@ -377,25 +377,23 @@ MUTANTS += [
     ('ui/edit.c', '        if (!l.secret && ui_line_copy(u, l)) ui_line_cut(l, lo, hi);', '        if (!l.secret) ui_line_copy(u, l);'),   # (retargeted, step 8 A)
     ('ui/edit.c', '    case UK_PASTE: ui_line_paste(l, paste); return true;\n', ''),
     # the path buttons
-    ('ui/prompts.c', '    if (in->crumb_n <= 0) return;\n    u->focus = UI_FOCUS_CRUMBS', '    u->focus = UI_FOCUS_CRUMBS'),
-    ('ui/prompts.c', "    u->crumb_at = in->crumb_last < 0 ? 0 : in->crumb_last >= in->crumb_n ? in->crumb_n - 1 : in->crumb_last;", "    u->crumb_at = in->crumb_last >= in->crumb_n ? in->crumb_n - 1 : in->crumb_last;"),
-    ('ui/prompts.c', "    u->crumb_at = in->crumb_last < 0 ? 0 : in->crumb_last >= in->crumb_n ? in->crumb_n - 1 : in->crumb_last;", "    u->crumb_at = in->crumb_last < 0 ? 0 : in->crumb_last;"),
+    ('ui/prompts.c', '    if (u->fact.crumb_n <= 0) return;\n    u->focus = UI_FOCUS_CRUMBS', '    u->focus = UI_FOCUS_CRUMBS'),
+    ('ui/prompts.c', "    u->crumb_at = u->fact.crumb_last < 0 ? 0 : u->fact.crumb_last >= u->fact.crumb_n ? u->fact.crumb_n - 1 : u->fact.crumb_last;", "    u->crumb_at = u->fact.crumb_last >= u->fact.crumb_n ? u->fact.crumb_n - 1 : u->fact.crumb_last;"),
+    ('ui/prompts.c', "    u->crumb_at = u->fact.crumb_last < 0 ? 0 : u->fact.crumb_last >= u->fact.crumb_n ? u->fact.crumb_n - 1 : u->fact.crumb_last;", "    u->crumb_at = u->fact.crumb_last < 0 ? 0 : u->fact.crumb_last;"),
     ('ui/prompts.c', "if (u->crumb_at > 0) u->crumb_at--;", "u->crumb_at--;"),
-    ('ui/prompts.c', 'if (u->crumb_at < in->crumb_n - 1 + u->branch_on) u->crumb_at++;', 'u->crumb_at++;'),
+    ('ui/prompts.c', 'if (u->crumb_at < u->fact.crumb_n - 1 + u->fact.branch_on) u->crumb_at++;', 'u->crumb_at++;'),
     ('ui/prompts.c', '        u->focus = UI_FOCUS_LIST, *a = (UiAction){ UA_CRUMB, u->crumb_at, false };', '        *a = (UiAction){ UA_CRUMB, u->crumb_at, false };'),
     ('ui/prompts.c', '*a = (UiAction){ UA_TAB_BG_CRUMB, u->crumb_at, false }; return true;', '*a = (UiAction){ UA_CRUMB, u->crumb_at, false }; return true;'),
     ('ui/prompts.c', '    if (e.cmd == UK_CRUMBS) return true;\n', ''),
-    ('ui/prompts.c', '    case UK_SHIFT_ENTER: if (u->crumb_at < in->crumb_n) *a = (UiAction){ UA_TAB_BG_CRUMB, u->crumb_at, false }; return true;\n    case UK_ESC: case UK_TAB: u->focus = UI_FOCUS_LIST; return true;\n', '    case UK_SHIFT_ENTER: if (u->crumb_at < in->crumb_n) *a = (UiAction){ UA_TAB_BG_CRUMB, u->crumb_at, false }; return true;\n'),
-    ('ui/prompts.c', '    case UK_SHIFT_ENTER: if (u->crumb_at < in->crumb_n) *a = (UiAction){ UA_TAB_BG_CRUMB, u->crumb_at, false }; return true;\n    case UK_ESC: case UK_TAB: u->focus = UI_FOCUS_LIST; return true;\n    default: u->focus = UI_FOCUS_LIST; return false;', '    case UK_SHIFT_ENTER: if (u->crumb_at < in->crumb_n) *a = (UiAction){ UA_TAB_BG_CRUMB, u->crumb_at, false }; return true;\n    case UK_ESC: case UK_TAB: u->focus = UI_FOCUS_LIST; return true;\n    default: return false;'),
-    ('ui/prompts.c', '    case UK_SHIFT_ENTER: if (u->crumb_at < in->crumb_n) *a = (UiAction){ UA_TAB_BG_CRUMB, u->crumb_at, false }; return true;\n    case UK_ESC: case UK_TAB: u->focus = UI_FOCUS_LIST; return true;\n    default: u->focus = UI_FOCUS_LIST; return false;', '    case UK_SHIFT_ENTER: if (u->crumb_at < in->crumb_n) *a = (UiAction){ UA_TAB_BG_CRUMB, u->crumb_at, false }; return true;\n    case UK_ESC: case UK_TAB: u->focus = UI_FOCUS_LIST; return true;\n    default: u->focus = UI_FOCUS_LIST; return true;'),
-    ('ui/handle.c', '    if (clicked || in->crumb_n <= 0) ui_unfocus(u, UI_FOCUS_CRUMBS);', '    if (in->crumb_n <= 0) ui_unfocus(u, UI_FOCUS_CRUMBS);'),
-    ('ui/handle.c', '    if (clicked || in->crumb_n <= 0) ui_unfocus(u, UI_FOCUS_CRUMBS);', '    if (clicked) ui_unfocus(u, UI_FOCUS_CRUMBS);'),
-    ('ui/handle.c', "in->tab_click >= 0 || in->tab_close >= 0 || in->mid_row >= 0 || in->mid_side >= 0 || in->mid_crumb >= 0;", "in->tab_click >= 0 || in->tab_close >= 0 || in->mid_row >= 0 || in->mid_side >= 0;"),
-    ('ui/handle.c', "    bool clicked = in->click >= 0 || in->dclick >= 0 ||", "    bool clicked = in->dclick >= 0 ||"),
-    ('ui/handle.c', '    if (u->focus == UI_FOCUS_CRUMBS && u->crumb_at > in->crumb_n - 1 + u->branch_on) u->crumb_at = in->crumb_n - 1 + u->branch_on;   // (crumb_n: the branch button, F12 step 5c)\n', ''),
+    ('ui/prompts.c', '    case UK_SHIFT_ENTER: if (u->crumb_at < u->fact.crumb_n) *a = (UiAction){ UA_TAB_BG_CRUMB, u->crumb_at, false }; return true;\n    case UK_ESC: case UK_TAB: u->focus = UI_FOCUS_LIST; return true;\n', '    case UK_SHIFT_ENTER: if (u->crumb_at < u->fact.crumb_n) *a = (UiAction){ UA_TAB_BG_CRUMB, u->crumb_at, false }; return true;\n'),
+    ('ui/prompts.c', '    case UK_SHIFT_ENTER: if (u->crumb_at < u->fact.crumb_n) *a = (UiAction){ UA_TAB_BG_CRUMB, u->crumb_at, false }; return true;\n    case UK_ESC: case UK_TAB: u->focus = UI_FOCUS_LIST; return true;\n    default: u->focus = UI_FOCUS_LIST; return false;', '    case UK_SHIFT_ENTER: if (u->crumb_at < u->fact.crumb_n) *a = (UiAction){ UA_TAB_BG_CRUMB, u->crumb_at, false }; return true;\n    case UK_ESC: case UK_TAB: u->focus = UI_FOCUS_LIST; return true;\n    default: return false;'),
+    ('ui/prompts.c', '    case UK_SHIFT_ENTER: if (u->crumb_at < u->fact.crumb_n) *a = (UiAction){ UA_TAB_BG_CRUMB, u->crumb_at, false }; return true;\n    case UK_ESC: case UK_TAB: u->focus = UI_FOCUS_LIST; return true;\n    default: u->focus = UI_FOCUS_LIST; return false;', '    case UK_SHIFT_ENTER: if (u->crumb_at < u->fact.crumb_n) *a = (UiAction){ UA_TAB_BG_CRUMB, u->crumb_at, false }; return true;\n    case UK_ESC: case UK_TAB: u->focus = UI_FOCUS_LIST; return true;\n    default: u->focus = UI_FOCUS_LIST; return true;'),
+    ('ui/handle.c', '    if (clicked || u->fact.crumb_n <= 0) ui_unfocus(u, UI_FOCUS_CRUMBS);', '    if (u->fact.crumb_n <= 0) ui_unfocus(u, UI_FOCUS_CRUMBS);'),
+    ('ui/handle.c', '    if (clicked || u->fact.crumb_n <= 0) ui_unfocus(u, UI_FOCUS_CRUMBS);', '    if (clicked) ui_unfocus(u, UI_FOCUS_CRUMBS);'),
+    ('ui/handle.c', '    if (u->focus == UI_FOCUS_CRUMBS && u->crumb_at > u->fact.crumb_n - 1 + u->fact.branch_on) u->crumb_at = u->fact.crumb_n - 1 + u->fact.branch_on;   // (crumb_n: the branch button, F12 step 5c)\n', ''),
     ('ui/handle.c', '        if (u->focus == UI_FOCUS_EDIT && u->edit_path && e.cmd == UK_CRUMBS) {', '        if (u->focus == UI_FOCUS_EDIT && e.cmd == UK_CRUMBS) {'),
     ('ui/handle.c', '        if (on == UI_ON_CLASH) {\n            UiAction a = ui_ask_event(u, e);', '        if (0) {\n            UiAction a = ui_ask_event(u, e);'),
-    ('ui/handle.c', '        else ui_crumbs_focus(u, in);\n        break;', '        else {}\n        break;'),
+    ('ui/handle.c', '        else ui_crumbs_focus(u);\n        break;', '        else {}\n        break;'),
     ('ui/helpers.c', "    if (at < lo) c->lo = at;\n", ""),
     ('ui/helpers.c', "    while (at >= hi && lo < at) hi = ui_crumbs_fit(w, c->n, room - 2 * arrow, ++lo), c->lo = lo;", "    while (at >= hi && lo < at) hi = ui_crumbs_fit(w, c->n, room, ++lo), c->lo = lo;"),
     ('ui/helpers.c', "    while (at >= hi && lo < at) hi = ui_crumbs_fit(w, c->n, room - 2 * arrow, ++lo), c->lo = lo;", "    while (at > hi && lo < at) hi = ui_crumbs_fit(w, c->n, room - 2 * arrow, ++lo), c->lo = lo;"),
@@ -424,19 +422,19 @@ MUTANTS += [
     (Q, "    else if (u == 0 || v >= 100) snprintf", "    else if (u == 0) snprintf"),
     # ui: the rows' keys
     ('ui/prompts.c', "    case UK_UP: if (u->job_at > 0) u->job_at--; return true;", "    case UK_UP: u->job_at--; return true;"),
-    ('ui/prompts.c', "    case UK_DOWN: if (u->job_at < in->job_n - 1) u->job_at++; return true;", "    case UK_DOWN: u->job_at++; return true;"),
-    ('ui/prompts.c', "    case UK_ENTER: u->cancel_asking = true, u->cancel_id = in->job_id[u->job_at]; return true;", "    case UK_ENTER: u->cancel_asking = true, u->cancel_id = in->job_id[0]; return true;"),
+    ('ui/prompts.c', "    case UK_DOWN: if (u->job_at < u->fact.job_n - 1) u->job_at++; return true;", "    case UK_DOWN: u->job_at++; return true;"),
+    ('ui/prompts.c', "    case UK_ENTER: u->cancel_asking = true, u->cancel_id = u->fact.job_id[u->job_at]; return true;", "    case UK_ENTER: u->cancel_asking = true, u->cancel_id = u->fact.job_id[0]; return true;"),
     ('ui/prompts.c', '    if (e.cmd == UK_JOBS) return u->focus = UI_FOCUS_LIST, true;', '    if (e.cmd == UK_JOBS) return true;'),
-    ('ui/prompts.c', '    case UK_ENTER: u->cancel_asking = true, u->cancel_id = in->job_id[u->job_at]; return true;\n    case UK_ESC: case UK_TAB: u->focus = UI_FOCUS_LIST; return true;\n', '    case UK_ENTER: u->cancel_asking = true, u->cancel_id = in->job_id[u->job_at]; return true;\n'),
-    ('ui/prompts.c', '    case UK_ENTER: u->cancel_asking = true, u->cancel_id = in->job_id[u->job_at]; return true;\n    case UK_ESC: case UK_TAB: u->focus = UI_FOCUS_LIST; return true;\n    default: u->focus = UI_FOCUS_LIST; return false;', '    case UK_ENTER: u->cancel_asking = true, u->cancel_id = in->job_id[u->job_at]; return true;\n    case UK_ESC: case UK_TAB: u->focus = UI_FOCUS_LIST; return true;\n    default: return false;'),
-    ('ui/handle.c', '        else if (in->job_n > 0) u->focus = UI_FOCUS_JOBS, u->job_at = 0;', '        else u->focus = UI_FOCUS_JOBS, u->job_at = 0;'),
-    ('ui/handle.c', '        else if (in->job_n > 0) u->focus = UI_FOCUS_JOBS, u->job_at = 0;', '        else if (in->job_n > 0) u->focus = UI_FOCUS_JOBS;'),
-    ('ui/handle.c', "    if (u->job_at >= in->job_n) u->job_at = in->job_n - 1;\n", ""),
-    ('ui/handle.c', '    if (in->job_n <= 0) ui_unfocus(u, UI_FOCUS_JOBS);\n', ''),
+    ('ui/prompts.c', '    case UK_ENTER: u->cancel_asking = true, u->cancel_id = u->fact.job_id[u->job_at]; return true;\n    case UK_ESC: case UK_TAB: u->focus = UI_FOCUS_LIST; return true;\n', '    case UK_ENTER: u->cancel_asking = true, u->cancel_id = u->fact.job_id[u->job_at]; return true;\n'),
+    ('ui/prompts.c', '    case UK_ENTER: u->cancel_asking = true, u->cancel_id = u->fact.job_id[u->job_at]; return true;\n    case UK_ESC: case UK_TAB: u->focus = UI_FOCUS_LIST; return true;\n    default: u->focus = UI_FOCUS_LIST; return false;', '    case UK_ENTER: u->cancel_asking = true, u->cancel_id = u->fact.job_id[u->job_at]; return true;\n    case UK_ESC: case UK_TAB: u->focus = UI_FOCUS_LIST; return true;\n    default: return false;'),
+    ('ui/handle.c', '        else if (u->fact.job_n > 0) u->focus = UI_FOCUS_JOBS, u->job_at = 0;', '        else u->focus = UI_FOCUS_JOBS, u->job_at = 0;'),
+    ('ui/handle.c', '        else if (u->fact.job_n > 0) u->focus = UI_FOCUS_JOBS, u->job_at = 0;', '        else if (u->fact.job_n > 0) u->focus = UI_FOCUS_JOBS;'),
+    ('ui/handle.c', "    if (u->job_at >= u->fact.job_n) u->job_at = u->fact.job_n - 1;\n", ""),
+    ('ui/handle.c', '    if (u->fact.job_n <= 0) ui_unfocus(u, UI_FOCUS_JOBS);\n', ''),
     ('ui/handle.c', '    if (clicked) ui_unfocus(u, UI_FOCUS_JOBS);\n', ''),
-    ('ui/handle.c', "    if (!prompt && in->job_x >= 0 && in->job_x < in->job_n) {", "    if (in->job_x >= 0 && in->job_x < in->job_n) {"),
-    ('ui/handle.c', "    if (!prompt && in->job_x >= 0 && in->job_x < in->job_n) {", "    if (!prompt && in->job_x >= 0) {"),
-    ('ui/handle.c', "        u->cancel_asking = true, u->cancel_id = in->job_id[in->job_x];\n        return", "        u->cancel_asking = true, u->cancel_id = in->job_id[0];\n        return"),
+    ('ui/handle.c', "    if (!prompt && in->job_x >= 0 && in->job_x < u->fact.job_n) {", "    if (in->job_x >= 0 && in->job_x < u->fact.job_n) {"),
+    ('ui/handle.c', "    if (!prompt && in->job_x >= 0 && in->job_x < u->fact.job_n) {", "    if (!prompt && in->job_x >= 0) {"),
+    ('ui/handle.c', "        u->cancel_asking = true, u->cancel_id = u->fact.job_id[in->job_x];\n        return", "        u->cancel_asking = true, u->cancel_id = u->fact.job_id[0];\n        return"),
     # the panels
     ('ui/handle.c', 'if (in->modal == UI_MODAL_OK || in->nev > 0) return u->full_told', 'if (in->modal == UI_MODAL_OK) return u->full_told'),
     ('ui/handle.c', 'if (in->modal == UI_MODAL_OK || in->nev > 0) return u->full_told', 'if (in->nev > 0) return u->full_told'),
@@ -457,7 +455,7 @@ MUTANTS += [
     ('ui/ui.c', '[UI_PANEL_BAR] = UI_ON_BAR', '[UI_PANEL_BAR] = UI_ON_NONE'),
     ('ui/edit.c', '    else if (on != UI_ON_NONE) return false;   // (a question, or a panel without a field)\n', ''),
     ('ui/handle.c', '        on = ui_on_top(u), prompt = on != UI_ON_NONE;   // (an earlier key may have opened or closed one)\n', ''),
-    ('ui/handle.c', "            if (in->jobs_all <= 0) return (UiAction){ UA_QUIT, 0, false };", "            if (in->job_n <= 0) return (UiAction){ UA_QUIT, 0, false };"),
+    ('ui/handle.c', "            if (u->fact.jobs_all <= 0) return (UiAction){ UA_QUIT, 0, false };", "            if (u->fact.job_n <= 0) return (UiAction){ UA_QUIT, 0, false };"),
     ('ui/handle.c', "            u->quit_asking = true, u->cancel_asking = false;", "            u->quit_asking = true;"),
     ('ui/handle.c', '            if (!answered) continue;\n            UiAction a = ui_answer(u, on, yes);', '            UiAction a = ui_answer(u, on, yes);'),
     ('ui/prompts.c', '    case UI_ON_QUIT: u->quit_asking = false; return', '    case UI_ON_QUIT: return'),
@@ -500,13 +498,10 @@ MUTANTS += [
     ('ui/cursor.c', "    if (s->top == s->sel && ui_side_head(u, s->sel - 1)) s->top--;\n", ""),
     ('ui/handle.c', '    if (!prompt && in->side_click >= 0 && ui_side_head(u, u->side.top + in->side_click)) return *out = UI_NONE, true;\n', ''),
     ('ui/handle.c', " && !ui_side_head(u, u->side.top + in->mid_side)) return", ") return"),
-    ('ui/handle.c', ' ? u->side_here : 0, ui_side_settle(u, 1);', ' ? u->side_here : 0;'),
+    ('ui/handle.c', ' ? u->fact.side_here : 0, ui_side_settle(u, 1);', ' ? u->fact.side_here : 0;'),
     ('ui/handle.c', '    case UK_F9: return *out = ui_side_mode(u, (SideMode)((u->side_mode + 1) % SIDE_MODES)), true;', '    case UK_F9: return *out = ui_side_mode(u, (SideMode)((u->side_mode + 1) % 2)), true;'),
     ('ui/cursor.c', '    if (m == SIDE_HIDDEN) ui_unfocus(u, UI_FOCUS_SIDE);\n', ''),
     ('ui/handle.c', "    if (!prompt && in->side_mode >= 0 && in->side_mode < SIDE_MODES) return", "    if (!prompt && in->side_mode >= 0) return"),
-    ('ui/cursor.c', " || in->job_x >= 0 || in->side_mode >= 0 || in->side_twisty >= 0 || in->side_eject >= 0 ||", " || in->job_x >= 0 || in->side_twisty >= 0 || in->side_eject >= 0 ||"),
-    ('ui/cursor.c', " || in->mid_crumb >= 0 || in->modal > 0 ||", " || in->mid_crumb >= 0 ||"),
-    ('ui/cursor.c', "           in->backs > 0 || in->forwards > 0 || in->job_x", "           in->forwards > 0 || in->job_x"),
     ('ui/helpers.c', "        if (in->one_dir && in->one_count >= 0) snprintf", "        if (in->one_dir) snprintf"),
     ('ui/helpers.c', "\" (%td item%s)\", in->one_count, in->one_count == 1 ? \"\" : \"s\");", "\" (%td items)\", in->one_count);"),
     ('ui/helpers.c', "        else if (!in->one_dir && in->one_size >= 0) ui_size", "        else if (in->one_size >= 0) ui_size"),
@@ -591,7 +586,6 @@ MUTANTS += [
     (SP, "    return done && unmounted ? EJECT_DONE : unmounted ? EJECT_UNMOUNTED : EJECT_FAILED;", "    return done ? EJECT_DONE : unmounted ? EJECT_UNMOUNTED : EJECT_FAILED;"),
     (SP, "        else if (line.len && !why[0]) snprintf(why, cap, \"%.*s\", STR_ARG(line));", "        else if (line.len) snprintf(why, cap, \"%.*s\", STR_ARG(line));"),
     (SP, "        line = str_trim(line);\n        if (str_eq(line, S(\"OFX-UNMOUNTED\")))", "        if (str_eq(line, S(\"OFX-UNMOUNTED\")))"),
-    ('ui/cursor.c', " || in->side_twisty >= 0 || in->side_eject >= 0 ||", " || in->side_twisty >= 0 ||"),
     ('ui/handle.c', "    if (!prompt && in->side_eject >= 0 && u->side_mode == SIDE_PLACES && u->side.top", "    if (!prompt && in->side_eject >= 0 && u->side.top"),
 ]
 MUTANTS += [
@@ -678,11 +672,6 @@ MUTANTS += [
     ('ui/handle.c', '    case UK_ZOOM_IN: return *out = ui_zoom_by(u, 1), true;', ''),
     ('ui/handle.c', '    case UK_ZOOM_OUT: return *out = ui_zoom_by(u, -1), true;', '    case UK_ZOOM_OUT: return *out = ui_zoom_by(u, 1), true;'),
     ('ui/handle.c', '    case UK_ZOOM_RESET: return *out = ui_zoom(u, ui_zoom_level(ui_zoom_home(u))), true;', '    case UK_ZOOM_RESET: return *out = ui_zoom(u, 0), true;'),
-    ('ui/cursor.c', "           in->zoom_wheel != 0 || in->zoom_to >= 0 ||", "           in->zoom_to >= 0 ||"),
-    ('ui/cursor.c', "           in->zoom_wheel != 0 || in->zoom_to >= 0 ||", "           in->zoom_wheel != 0 ||"),
-    (U, "                      .zoom_to = -1, .menu_title", "                      .zoom_to = 0, .menu_title"),
-    (U, ".menu_title = -1, .menu_item = -1, .ctx_row = -1, .ctx_side = -1, .ctx_crumb = -1, .ctx_tab = -1, .prop_box", ".menu_title = 0, .menu_item = -1, .ctx_row = -1, .ctx_side = -1, .ctx_crumb = -1, .ctx_tab = -1, .prop_box"),
-    (U, ".menu_title = -1, .menu_item = -1, .ctx_row = -1, .ctx_side = -1, .ctx_crumb = -1, .ctx_tab = -1, .prop_box", ".menu_title = -1, .menu_item = 0, .ctx_row = -1, .ctx_side = -1, .ctx_crumb = -1, .ctx_tab = -1, .prop_box"),
     ('ui/cursor.c', "    isize c = ui_cols(l), on = l->sel / c - l->top / c;", "    isize c = ui_cols(l), on = 0;"),
     ('ui/cursor.c', "    l->top = (l->sel / c - on) * c;   // out", "    l->top = l->top;   // out"),
     (I, "    return hi * d->scale < size * scale;", "    return hi * d->scale <= size * scale;"),
@@ -847,7 +836,7 @@ MUTANTS += [
     ('ui/menus.c', "        if (u->menu_field != UI_FOCUS_LIST) u->focus = u->menu_field;", "        u->focus = u->menu_field;"),
     ('ui/menus.c', 'static UiAction ui_menu_pick(Ui *u, UiMenuItem it)\n{\n    u->menu_on = false;', 'static UiAction ui_menu_pick(Ui *u, UiMenuItem it)\n{'),
     ('ui/menus.c', '    case UM_OPEN: return (UiAction){ UA_OPEN, u->list.sel, u->marked > 0 };', '    case UM_OPEN: return (UiAction){ UA_OPEN, 0, u->marked > 0 };'),
-    ('ui/handle.c', '    return (UiAction){ UA_CLOSE_ALL, 0, in->jobs_all <= 0 };', '    return (UiAction){ UA_CLOSE_ALL, 0, false };'),
+    ('ui/handle.c', '    return (UiAction){ UA_CLOSE_ALL, 0, u->fact.jobs_all <= 0 };', '    return (UiAction){ UA_CLOSE_ALL, 0, false };'),
     ('ui/ui.c', '[UM_CLOSE] = { "Close", "close", .cmd = UK_TAB_CLOSE, .runs = true }', '[UM_CLOSE] = { "Close", "close", .cmd = UK_TAB_CLOSE }'),
     ('ui/menus.c', '        int at = ui_menu_next(u, u->menu_at < 0 && e.key == UK_UP ? 0 : u->menu_at, e.key == UK_DOWN ? 1 : -1);', '        int at = ui_menu_next(u, u->menu_at, e.key == UK_DOWN ? 1 : -1);'),
     ('ui/menus.c', '    case UK_HOME: u->menu_at = ui_menu_next(u, -1, 1); return true;', '    case UK_HOME: return true;'),
@@ -866,12 +855,11 @@ MUTANTS += [
     ('ui/handle.c', '        if (!ui_menu_enabled(u, it)) return *out = UI_NONE, true;\n        UiAction a = ui_menu_pick(u, it);', '        UiAction a = ui_menu_pick(u, it);'),
     ('ui/handle.c', '    if (u->menu_on && in->menu_away) return u->menu_on = false, *out = UI_NONE, true;', '    if (u->menu_on && in->menu_away) u->menu_on = false;'),
     ('ui/handle.c', "    if (!prompt && in->menu_title >= 0 && in->menu_title < UI_MENUS) {", "    if (in->menu_title >= 0 && in->menu_title < UI_MENUS) {"),
-    ('ui/handle.c', '    if (in->jobs_all > 0) u->quit_asking = true, u->cancel_asking = false;\n    return (UiAction){ UA_CLOSE_ALL', '    return (UiAction){ UA_CLOSE_ALL'),
-    ('ui/handle.c', '                if (e.cmd == UK_QUIT_ALL && !u->quit_asking) return ui_quit_all(u, in);   // (read above, before the menus)\n', ''),
-    ('ui/handle.c', '        if (e.cmd == UK_QUIT_ALL && !u->quit_asking) return ui_quit_all(u, in);\n', '        if (e.cmd == UK_QUIT_ALL) return ui_quit_all(u, in);\n'),
+    ('ui/handle.c', '    if (u->fact.jobs_all > 0) u->quit_asking = true, u->cancel_asking = false;\n    return (UiAction){ UA_CLOSE_ALL', '    return (UiAction){ UA_CLOSE_ALL'),
+    ('ui/handle.c', '                if (e.cmd == UK_QUIT_ALL && !u->quit_asking) return ui_quit_all(u);   // (read above, before the menus)\n', ''),
+    ('ui/handle.c', '        if (e.cmd == UK_QUIT_ALL && !u->quit_asking) return ui_quit_all(u);\n', '        if (e.cmd == UK_QUIT_ALL) return ui_quit_all(u);\n'),
     ('ui/handle.c', '        if (!prompt && !u->menu_on && (e.cmd == UK_F10 ||', '        if (!u->menu_on && (e.cmd == UK_F10 ||'),
     ('ui/handle.c', "        if (u->menu_on && !prompt) {\n            UiAction a;\n            if (ui_menu_event(u, e, &a)) {", "        if (u->menu_on && !prompt && false) {\n            UiAction a;\n            if (ui_menu_event(u, e, &a)) {"),
-    ('ui/cursor.c', "|| in->menu_title >= 0 || in->menu_item >= 0 || in->menu_away || in->ctx_row >= 0 || in->ctx_here || in->ctx_side >= 0 || in->ctx_crumb >= 0 || in->ctx_tab >= 0 || in->prop_box", " || in->menu_title >= 0 || in->menu_item >= 0 || in->ctx_row >= 0 || in->ctx_here || in->ctx_side >= 0 || in->ctx_crumb >= 0 || in->ctx_tab >= 0 || in->prop_box"),
     # Not a mutant: dropping O_EXCL in op_mkfile is inert without a race, as name_free picked a
     # name not there; kept so another program's file made in between is never truncated.
     ('fs/ops.c', '        bool ok = kind == MAKE_DIR ? mkdir', '        bool ok = kind != MAKE_DIR ? mkdir'),
@@ -903,7 +891,7 @@ MUTANTS += [
     (W, "        } else if (whole && syscall(SYS_pidfd_send_signal, pfd, sig, NULL, 0) == 0) {", "        } else if (syscall(SYS_pidfd_send_signal, pfd, sig, NULL, 0) == 0) {"),
     (W, "            told++;\n        }   // not whole", "        }   // not whole"),
     ('ui/handle.c', "    for (int k = 0; k < in->nev && !u->quit_asking; k++)\n        if (in->ev[k].key == UK_QUIT) {", "    for (int k = 0; k < 0; k++)\n        if (in->ev[k].key == UK_QUIT) {"),
-    ('ui/handle.c', "            if (in->jobs_all <= 0) return (UiAction){ UA_QUIT, 0, false };\n            u->quit_asking = true, u->cancel_asking = false;\n        }\n    // The panels", "            if (in->jobs_all < 0) return (UiAction){ UA_QUIT, 0, false };\n            u->quit_asking = true, u->cancel_asking = false;\n        }\n    // The panels"),
+    ('ui/handle.c', "            if (u->fact.jobs_all <= 0) return (UiAction){ UA_QUIT, 0, false };\n            u->quit_asking = true, u->cancel_asking = false;\n        }\n    // The panels", "            if (u->fact.jobs_all < 0) return (UiAction){ UA_QUIT, 0, false };\n            u->quit_asking = true, u->cancel_asking = false;\n        }\n    // The panels"),
     ('ui/handle.c', "            u->quit_asking = true, u->cancel_asking = false;\n        }\n    // The panels", "            u->quit_asking = true;\n        }\n    // The panels"),
     ('ui/edit.c', "    if (dot <= 1) return (int)name.len;", "    if (dot < 1) return (int)name.len;"),
     ('ui/edit.c', "    if (dot <= 1) return (int)name.len;", ""),
@@ -1010,10 +998,6 @@ MUTANTS += [
     ('ui/handle.c', '    if (on == UI_ON_PROPS && in->modal == UI_MODAL_OK) return ui_panel_close(u, UI_PANEL_PROPS), *out = UI_NONE, true;\n', ''),
     ('ui/handle.c', '    case UK_PROPERTIES: return *out = ui_props_open(u, UI_PROPS_MARKED), true;', ''),
     ('ui/ui.c', '[UM_PROPERTIES] = { "Properties\\xE2\\x80\\xA6", "properties", .cmd = UK_PROPERTIES, .runs = true }', '[UM_PROPERTIES] = { "Properties\\xE2\\x80\\xA6", "properties", .cmd = UK_PROPERTIES }'),
-    ('ui/cursor.c', "|| in->menu_away || in->ctx_row >= 0 || in->ctx_here || in->ctx_side >= 0 || in->ctx_crumb >= 0 || in->ctx_tab >= 0 || in->prop_box >= 0 ||\n", "|| in->menu_away || in->ctx_row >= 0 || in->ctx_here || in->ctx_side >= 0 || in->ctx_crumb >= 0 || in->ctx_tab >= 0 ||\n"),
-    ('ui/ui.c', '.menu_item = -1, .ctx_row = -1, .ctx_side = -1, .ctx_crumb = -1, .ctx_tab = -1, .prop_box = -1, .pick_row = -1, .pick_drow = -1, .bmp_row = -1, .bmp_drow = -1,', '.menu_item = -1, .ctx_row = -1, .ctx_side = -1, .ctx_crumb = -1, .ctx_tab = -1, .prop_box = 0, .pick_row = -1, .pick_drow = -1, .bmp_row = -1, .bmp_drow = -1,'),
-    ('ui/ui.c', '.menu_item = -1, .ctx_row = -1, .ctx_side = -1, .ctx_crumb = -1, .ctx_tab = -1, .prop_box = -1, .pick_row = -1, .pick_drow = -1, .bmp_row = -1, .bmp_drow = -1,', '.menu_item = -1, .ctx_row = -1, .ctx_side = -1, .ctx_crumb = -1, .ctx_tab = -1, .prop_box = -1, .pick_row = 0, .pick_drow = -1, .bmp_row = -1, .bmp_drow = -1,'),
-    ('ui/ui.c', '.menu_item = -1, .ctx_row = -1, .ctx_side = -1, .ctx_crumb = -1, .ctx_tab = -1, .prop_box = -1, .pick_row = -1, .pick_drow = -1, .bmp_row = -1, .bmp_drow = -1,', '.menu_item = -1, .ctx_row = -1, .ctx_side = -1, .ctx_crumb = -1, .ctx_tab = -1, .prop_box = -1, .pick_row = -1, .pick_drow = 0, .bmp_row = -1, .bmp_drow = -1,'),
     # ---- the files' cursor round the ends (Michael, 2026-10-25)
     ('ui/cursor.c', "        l->sel = by < 0 ? (l->sel == 0 ? l->n - 1 : l->sel - 1) : (l->sel == l->n - 1 ? 0 : l->sel + 1);", "        l->sel = by < 0 ? (l->sel == 0 ? 0 : l->sel - 1) : (l->sel == l->n - 1 ? 0 : l->sel + 1);"),
     ('ui/cursor.c', "        l->sel = by < 0 ? (l->sel == 0 ? l->n - 1 : l->sel - 1) : (l->sel == l->n - 1 ? 0 : l->sel + 1);", "        l->sel = by < 0 ? (l->sel == 0 ? l->n - 1 : l->sel - 1) : (l->sel == l->n - 1 ? l->sel : l->sel + 1);"),
@@ -1087,7 +1071,7 @@ MUTANTS += [
     ('ui/panels.c', '    if (!h && e.key == UK_DOWN && l->n > 0) p->in_list = true;', '    if (!h && e.key == UK_DOWN) p->in_list = true;'),
     ('ui/panels.c', '    if (h == UI_LINE_CHANGED) return UI_PICK_FILTER;\n    if (!h', '    if (false) return UI_PICK_FILTER;\n    if (!h'),
     ('ui/menus.c', '    case UM_OPEN_WITH: return ui_ow_open(u);\n', ''),
-    ('ui/handle.c', '    if (k.pick && k.pick->fresh && k.names) ui_picker_filter(u, u->panel, in);', ''),   # (retargeted, step E)
+    ('ui/handle.c', '    if (k.pick && k.pick->fresh && k.names) ui_picker_filter(u, u->panel);', ''),   # (retargeted, step E)
     ('ui/panels.c', '    if (in->pick_field) p->in_list = false;', ''),
     ('ui/panels.c', '        if (in->pick_drow >= 0) return UI_PICK_CHOOSE;', ''),
     ('ui/panels.c', '    if (in->modal == UI_MODAL_YES) return UI_PICK_CHOOSE;', ''),
@@ -1095,7 +1079,6 @@ MUTANTS += [
     ('ui/panels.c', '    if (in->panel_wheel) ui_scroll(&p->list, in->panel_wheel);', ''),
     ('ui/handle.c', '    if (on == UI_ON_OW) {\n        if (in->toggle == UI_TOGGLE_ALWAYS) {', '    if (u->panel == UI_PANEL_OW) {\n        if (in->toggle == UI_TOGGLE_ALWAYS) {'),
     ('ui/handle.c', '        if (files) return *out = (UiAction){ UA_OPEN, l->sel, u->marked > 0 }, true;', '        if (files) return *out = (UiAction){ UA_OPEN, l->sel, false }, true;'),
-    ('ui/cursor.c', "           in->pick_row >= 0 || in->pick_drow >= 0 || in->pick_field || in->toggle > 0 || in->find_x ||", "           in->pick_row >= 0 || in->pick_drow >= 0 || in->find_x ||"),
     (AP, "        if (e->d_name[0] == '.') continue;\n        char *path", "        char *path"),
     (AP, "            if (depth < APPS_DEPTH_MAX) apps_scan", "            if (true) apps_scan"),
     (AP, "        if (!S_ISREG(st.st_mode) || !str_ends_with(id, S(\".desktop\"))) continue;", "        if (!S_ISREG(st.st_mode)) continue;"),
@@ -1154,10 +1137,10 @@ MUTANTS += [
     ('ui/handle.c', "        if (u->find_select) ui_find_select(u, names);\n        else ui_find_leave(u);", "        if (u->find_select) ui_find_select(u, names);\n        else ui_find_close(u);"),
     ('ui/handle.c', '    case UK_UP: case UK_DOWN: case UK_SEL_UP: case UK_SEL_DOWN: ui_find_step(u, names, e.key == UK_UP || e.key == UK_SEL_UP ? -1 : 1); return true;', '    case UK_UP: case UK_DOWN: case UK_SEL_UP: case UK_SEL_DOWN: ui_find_step(u, names, e.key == UK_UP ? -1 : 1); return true;'),
     ('ui/find.c', "    if (i >= 0) u->list.sel = i, ui_show_sel(&u->list);\n}\n\n// How many", "}\n\n// How many"),
-    ('ui/handle.c', '        if (in->job_n > 0) u->focus = UI_FOCUS_JOBS, u->job_at = 0;\n        return true;', '        return true;'),
+    ('ui/handle.c', '        if (u->fact.job_n > 0) u->focus = UI_FOCUS_JOBS, u->job_at = 0;\n        return true;', '        return true;'),
     ('ui/handle.c', '    if (e.cmd == UK_JOBS) {\n        ui_find_leave(u);', '    if (e.cmd == UK_JOBS) {\n        ui_find_close(u);'),
     ('ui/handle.c', '        if (u->finding) u->focus = UI_FOCUS_FIND;', '        if (false) u->focus = UI_FOCUS_FIND;'),
-    ('ui/handle.c', '        if (u->focus == UI_FOCUS_FIND && u->finding && ui_find_event(u, names, e, in)) continue;', '        if (u->finding && ui_find_event(u, names, e, in)) continue;'),
+    ('ui/handle.c', '        if (ui_field_has_keys(u, UI_FIELD_FIND) && ui_find_event(u, names, e, in)) continue;', '        if (ui_field_shown(u, UI_FIELD_FIND) && ui_find_event(u, names, e, in)) continue;'),
     # (the magnifier's find bar toggle: the search's since F9, 2026-10-28)
     ('ui/handle.c', '        } else ui_find_close(u);', '        } else ui_find_leave(u);'),
     ('ui/handle.c', '        } else u->focus = UI_FIELD_FOCUS[in->field];', '        } else {}'),
@@ -1188,7 +1171,6 @@ MUTANTS += [
     ('ui/find.c', "        n++;\n        if (i == u->list.sel)", "        if (i == u->list.sel)"),
     ('ui/handle.c', "            if (ui_find_count(u, names, &at) >= 2) ui_find_step(", "            if (ui_find_count(u, names, &at) >= 1) ui_find_step("),
     ('ui/handle.c', "ui_find_step(u, names, in->find_step > 0 ? 1 : -1);", "ui_find_step(u, names, 1);"),
-    ('ui/cursor.c', 'in->find_x || in->find_step || in->field >= 0 ||', 'in->find_x || in->field >= 0 ||'),
     ('ui/handle.c', 'u->finding && (in->find_x || in->find_step)) {', 'u->finding && in->find_x) {'),
     # the review's LOWs: a Shift move doesn't wrap; an empty bar finds nothing
     ('ui/handle.c', "        if (shifted) ui_move(l, key == UK_LEFT ? -1 : 1);   // a Shift move doesn't wrap\n        else ", '        '),
@@ -1239,7 +1221,7 @@ MUTANTS += [
 # ---- F7.4: the Edit, View and Go menus
 MUTANTS += [
     ('ui/menus.c', '    bool files = u->list.n > 0, here = files && u->focus != UI_FOCUS_SIDE;', '    bool files = u->list.n > 0, here = files;'),
-    ('ui/menus.c', "    case UM_UNDO: return u->can_undo;", "    case UM_UNDO: return true;"),
+    ('ui/menus.c', "    case UM_UNDO: return u->fact.can_undo;", "    case UM_UNDO: return true;"),
     ('ui/menus.c', "    case UM_SELECT_ALL: case UM_SELECT_MATCH: case UM_INVERT: return files;", "    case UM_SELECT_ALL: case UM_SELECT_MATCH: case UM_INVERT: return true;"),
     ('ui/menus.c', '    case UM_TRASH: return here && ui_allows(u, UA_TRASH);', '    case UM_TRASH: return true;'),
     ('ui/menus.c', "    case UM_RESTORE: return here;", "    case UM_RESTORE: return true;"),
@@ -1247,11 +1229,11 @@ MUTANTS += [
     ('ui/menus.c', "    case UM_ZOOM_OUT: return u->grid && ui_zoom_level(ui_zoom_px(u)) > 0;", "    case UM_ZOOM_OUT: return u->grid;"),
     ('ui/menus.c', "    case UM_ZOOM_RESET: return u->grid && ui_zoom_px(u) != ui_zoom_home(u);", "    case UM_ZOOM_RESET: return u->grid;"),
     ('ui/menus.c', "    case UM_ZOOM_RESET: return u->grid && ui_zoom_px(u) != ui_zoom_home(u);", "    case UM_ZOOM_RESET: return ui_zoom_px(u) != ui_zoom_home(u);"),
-    ('ui/menus.c', "    case UM_PARENT: return u->can_up;", "    case UM_PARENT: return true;"),
-    ('ui/menus.c', "    case UM_BACK: return u->can_back;", "    case UM_BACK: return u->can_forward;"),
-    ('ui/menus.c', "    case UM_FORWARD: return u->can_forward;", "    case UM_FORWARD: return u->can_back;"),
+    ('ui/menus.c', "    case UM_PARENT: return u->fact.can_up;", "    case UM_PARENT: return true;"),
+    ('ui/menus.c', "    case UM_BACK: return u->fact.can_back;", "    case UM_BACK: return u->fact.can_forward;"),
+    ('ui/menus.c', "    case UM_FORWARD: return u->fact.can_forward;", "    case UM_FORWARD: return u->fact.can_back;"),
     ('ui/menus.c', "    case UM_SIDE_TREE: return u->side_mode == SIDE_TREE;", "    case UM_SIDE_TREE: return u->side_mode == SIDE_PLACES;"),
-    ('ui/menus.c', "    case UM_HIDDEN: return u->shows_hidden;", "    case UM_HIDDEN: return 0;"),
+    ('ui/menus.c', "    case UM_HIDDEN: return u->fact.shows_hidden;", "    case UM_HIDDEN: return 0;"),
     ('ui/menus.c', "    case UM_SORT_REVERSE: return u->sort.reverse;", "    case UM_SORT_REVERSE: return 0;"),
     ('ui/menus.c', "    case UM_VIEW_LIST: return !u->grid;", "    case UM_VIEW_LIST: return u->grid;"),
     ('ui/menus.c', '        u->menu_cmd = UI_MENU_ITEM[it].cmd;\n        return UI_NONE;', '        return UI_NONE;'),
@@ -1320,7 +1302,7 @@ MUTANTS += [
     (BMK, "    bm->b[i] = bm->b[j], bm->b[j] = t;", "    bm->b[i] = bm->b[j];"),
     (BMK, "        if (label.p[k] == '\\n' || label.p[k] == '\\r') label.len = k;", ""),
     (BMK, "    label = str_trim(label);\n    bm->b[i].label", "    bm->b[i].label"),
-    ('ui/panels.c', "    ui_set(&u->bmp_list, u->bm_total, at >= 0 && at < u->bm_total ? at : 0);", "    ui_set(&u->bmp_list, u->bm_total, 0);"),
+    ('ui/panels.c', "    ui_set(&u->bmp_list, u->fact.bm_total, at >= 0 && at < u->fact.bm_total ? at : 0);", "    ui_set(&u->bmp_list, u->fact.bm_total, 0);"),
     ('ui/panels.c', '    case UI_BMP_REMOVE: return (UiAction){ UA_BM_REMOVE, l->sel, false };', '    case UI_BMP_REMOVE: return (UiAction){ UA_NONE, 0, false };'),
     ('ui/panels.c', '    case UI_BMP_RENAME: u->bmp_naming = true; return', '    case UI_BMP_RENAME: return'),
     ('ui/panels.c', '    case UI_BMP_UP: return l->sel > 0 ?', '    case UI_BMP_UP: return l->sel >= 0 ?'),
@@ -1334,13 +1316,11 @@ MUTANTS += [
     ('ui/panels.c', '    case UK_DELETE: return ui_bmp_do(u, UI_BMP_REMOVE);', ''),
     ('ui/panels.c', "        if (l->n == 0) break;\n        ui_panel_close(u, UI_PANEL_BM);\n        return (UiAction){ UA_BM_GO, l->sel, false };", "        ui_panel_close(u, UI_PANEL_BM);\n        return (UiAction){ UA_BM_GO, l->sel, false };"),
     ('ui/panels.c', '    case UK_ESC: ui_panel_close(u, UI_PANEL_BM); break;\n    default: break;\n    }\n    return UI_NONE;\n}', '    default: break;\n    }\n    return UI_NONE;\n}'),
-    ('ui/menus.c', '    case UM_BM_MORE: return ui_bmp_open(u, u->bm_more_at);', '    case UM_BM_MORE: return ui_bmp_open(u, 0);'),
+    ('ui/menus.c', '    case UM_BM_MORE: return ui_bmp_open(u, u->fact.bm_more_at);', '    case UM_BM_MORE: return ui_bmp_open(u, 0);'),
     ('ui/handle.c', '    case UK_EDIT_BOOKMARKS: return *out = ui_bmp_open(u, 0), true;', ''),
     ('ui/handle.c', '            if (in->bmp_drow >= 0) return *out = (ui_panel_close(u, UI_PANEL_BM), (UiAction){ UA_BM_GO, u->bmp_list.sel, false }), true;', ''),
     ('ui/handle.c', '        if (in->bmp_btn >= 1 && in->bmp_btn <= UI_BMP_BTNS && !u->bmp_naming)', '        if (in->bmp_btn >= 1 && in->bmp_btn <= UI_BMP_BTNS)'),
     ('ui/handle.c', '        if (in->modal == UI_MODAL_NO) return ui_panel_close(u, UI_PANEL_BM), *out = UI_NONE, true;\n    } else if (on == UI_ON_KEYS', '    } else if (on == UI_ON_KEYS'),   # (retargeted, step E)
-    ('ui/cursor.c', 'in->bmp_row >= 0 || in->bmp_drow >= 0 || in->bmp_btn || in->login_field >= 0 || in->panel_wheel != 0;', 'in->bmp_row >= 0 || in->bmp_drow >= 0 || in->login_field >= 0 || in->panel_wheel != 0;'),
-    ('ui/cursor.c', ' || in->login_field >= 0 || in->panel_wheel != 0;', ' || in->panel_wheel != 0;'),   # (step 10's code-health review)
 ]
 # ---- F7.5: Keyboard Shortcuts
 MUTANTS += [
@@ -1378,11 +1358,9 @@ MUTANTS += [
     ('ui/handle.c', '        if (in->modal == UI_MODAL_NO) return ui_panel_close(u, UI_PANEL_ABOUT), *out = UI_NONE, true;', ''),
     ('ui/handle.c', '        if (e.key == UK_ESC || e.key == UK_ENTER) u->panel = UI_PANEL_NONE;', '        if (e.key == UK_ENTER) u->panel = UI_PANEL_NONE;'),
     ('ui/handle.c', '        if (e.key == UK_ESC || e.key == UK_ENTER) u->panel = UI_PANEL_NONE;', '        if (e.key == UK_ESC) u->panel = UI_PANEL_NONE;'),
-    ('ui/cursor.c', ' || in->bmp_btn || in->login_field >= 0 || in->panel_wheel != 0;', ' || in->bmp_btn || in->login_field >= 0;'),
 ]
 # ---- F8 step 1: the files' right-click menus
 MUTANTS += [
-    (U, ".menu_item = -1, .ctx_row = -1, .ctx_side = -1, .ctx_crumb = -1, .ctx_tab = -1, .prop_box = -1,", ".menu_item = -1, .ctx_row = 0, .ctx_side = -1, .ctx_crumb = -1, .ctx_tab = -1, .prop_box = -1,"),
     ('ui/menus.c', "    case UM_OPEN_TAB: case UM_EMPTY_TRASH: case UM_OPEN_WINDOW:", "    case UM_OPEN_TAB: case UM_EMPTY_TRASH: return true;\n    case UM_OPEN_WINDOW:"),
     ('ui/menus.c', '    case UM_HERE_PROPS: return u->view == UI_VIEW_FOLDER || u->view == UI_VIEW_TRASH;   // (a search, Browse Network: no folder)\n', ''),   # (retargeted, 7e code-health A)
     ('ui/menus.c', '    case UM_OPEN_TAB: return (UiAction){ UA_TAB_BG_ROW, u->list.sel, false };', ''),
@@ -1400,15 +1378,14 @@ MUTANTS += [
     ('ui/handle.c', "        u->list.sel = row;\n        ui_ctx_open", "        ui_ctx_open"),
     ('ui/handle.c', "    if (!prompt && in->ctx_row >= 0 && u->list.top + in->ctx_row < u->list.n) {", "    if (in->ctx_row >= 0 && u->list.top + in->ctx_row < u->list.n) {"),
     ('ui/handle.c', "    if (!prompt && in->ctx_here) {\n        ui_mark_clear(u);", "    if (!prompt && in->ctx_here) {"),
-    ('ui/cursor.c', " || in->ctx_row >= 0 || in->ctx_here || in->ctx_side >= 0 || in->ctx_crumb >= 0 || in->ctx_tab >= 0 || in->prop_box >= 0 ||", " || in->prop_box >= 0 ||"),
-    ('ui/handle.c', 'UK_CONTEXT && u->focus != UI_FOCUS_EDIT && !(u->focus == UI_FOCUS_FIND && u->finding)', 'UK_CONTEXT && !(u->focus == UI_FOCUS_FIND && u->finding)'),
-    ('ui/handle.c', 'UK_CONTEXT && u->focus != UI_FOCUS_EDIT && !(u->focus == UI_FOCUS_FIND && u->finding) && u->focus != UI_FOCUS_JOBS) {', 'UK_CONTEXT && u->focus != UI_FOCUS_EDIT && u->focus != UI_FOCUS_JOBS) {'),
+    ('ui/handle.c', 'UK_CONTEXT && u->focus != UI_FOCUS_EDIT && !ui_field_has_keys(u, UI_FIELD_FIND)', 'UK_CONTEXT && !ui_field_has_keys(u, UI_FIELD_FIND)'),
+    ('ui/handle.c', 'UK_CONTEXT && u->focus != UI_FOCUS_EDIT && !ui_field_has_keys(u, UI_FIELD_FIND) && u->focus != UI_FOCUS_JOBS) {', 'UK_CONTEXT && u->focus != UI_FOCUS_EDIT && u->focus != UI_FOCUS_JOBS) {'),
     ('ui/handle.c', '            else if (u->focus != UI_FOCUS_SIDE) ui_ctx_open(u, u->list.n > 0 ? UI_CTX_ENTRY : UI_CTX_HERE, names, true);', '            else if (u->focus != UI_FOCUS_SIDE) ui_ctx_open(u, UI_CTX_ENTRY, names, true);'),
     ('ui/handle.c', '            else if (u->focus != UI_FOCUS_SIDE) ui_ctx_open(u, u->list.n > 0 ? UI_CTX_ENTRY : UI_CTX_HERE, names, true);', '            else if (u->focus != UI_FOCUS_SIDE) ui_ctx_open(u, u->list.n > 0 ? UI_CTX_ENTRY : UI_CTX_HERE, names, false);'),
 ]
 # ---- F8 step 2: a folder's own entries, Follow Link, Make Link and its undo
 MUTANTS += [
-    ('ui/menus.c', "    case UM_PASTE_INTO: return files && u->can_paste && u->ctx_w;", "    case UM_PASTE_INTO: return files && u->ctx_w;"),
+    ('ui/menus.c', "    case UM_PASTE_INTO: return files && u->fact.can_paste && u->ctx_w;", "    case UM_PASTE_INTO: return files && u->ctx_w;"),
     ('ui/menus.c', '    case UM_OPEN_WINDOW: return (UiAction){ UA_NEW_WINDOW, u->list.sel, true };', '    case UM_OPEN_WINDOW: return (UiAction){ UA_NEW_WINDOW, u->list.sel, false };'),
     ('ui/menus.c', '    case UM_PASTE_INTO: return (UiAction){ UA_PASTE, u->list.sel, true };', '    case UM_PASTE_INTO: return (UiAction){ UA_PASTE, u->list.sel, false };'),
     ('ui/menus.c', '    case UM_TERMINAL_IN: return (UiAction){ UA_TERMINAL, u->list.sel, true };', '    case UM_TERMINAL_IN: return (UiAction){ UA_TERMINAL, 0, true };'),
@@ -1432,7 +1409,7 @@ MUTANTS += [
     ('ui/menus.c', '    case UM_EJECT_IT: return k == UI_CTX_DRIVE;', '    case UM_EJECT_IT: return true;'),   # (retargeted, step F)
     ('ui/menus.c', '    case UM_EMPTY_IT: return trash;', '    case UM_EMPTY_IT: return true;'),   # (retargeted, step F)
     ('ui/menus.c', "    case UM_SEP: case UM_OPEN_IT: case UM_OPEN_TAB: return true;", "    case UM_SEP: case UM_OPEN_TAB: return true;"),
-    ('ui/menus.c', "        if (it == UM_PASTE_INTO) return u->can_paste && u->ctx_w;", ""),
+    ('ui/menus.c', "        if (it == UM_PASTE_INTO) return u->fact.can_paste && u->ctx_w;", ""),
     ('ui/menus.c', "        if (it == UM_BM_UP_IT) return u->ctx_bmk > 0;", "        if (it == UM_BM_UP_IT) return u->ctx_bmk >= 0;"),
     ('ui/menus.c', "        if (it == UM_BM_DOWN_IT) return u->ctx_bmk < u->ctx_bms - 1;", "        if (it == UM_BM_DOWN_IT) return u->ctx_bmk < u->ctx_bms;"),
     ('ui/menus.c', "        if (it == UM_EMPTY_IT) return u->ctx_full;", ""),
@@ -1448,22 +1425,20 @@ MUTANTS += [
     ('ui/menus.c', "    u->ctx_bmk = -1, u->ctx_bms = 0;\n", ""),
     ('ui/handle.c', "    if (!prompt && in->ctx_side >= 0 && u->side.top + in->ctx_side < u->side.n && !ui_side_head(u, u->side.top + in->ctx_side)) {", "    if (!prompt && in->ctx_side >= 0 && u->side.top + in->ctx_side < u->side.n) {"),
     ('ui/handle.c', "        u->side.sel = u->side.top + in->ctx_side;\n        ui_folder_open", "        ui_folder_open"),
-    ('ui/handle.c', "    if (!prompt && in->ctx_crumb >= 0 && in->ctx_crumb < in->crumb_n) {", "    if (!prompt && in->ctx_crumb >= 0) {"),
+    ('ui/handle.c', "    if (!prompt && in->ctx_crumb >= 0 && in->ctx_crumb < u->fact.crumb_n) {", "    if (!prompt && in->ctx_crumb >= 0) {"),
     ('ui/handle.c', '            else if (u->focus == UI_FOCUS_CRUMBS) ui_folder_open(u, -1, u->crumb_at, true);', '            else if (false) ui_folder_open(u, -1, u->crumb_at, true);'),
     ('ui/handle.c', '            else if (u->focus == UI_FOCUS_SIDE && u->side.n > 0 && !ui_side_head(u, u->side.sel)) ui_folder_open(u, u->side.sel, -1, true);', '            else if (u->focus == UI_FOCUS_SIDE && u->side.n > 0) ui_folder_open(u, u->side.sel, -1, true);'),
     ('ui/handle.c', '            else if (u->focus != UI_FOCUS_SIDE) ui_ctx_open(u, u->list.n > 0 ? UI_CTX_ENTRY : UI_CTX_HERE, names, true);', '            else ui_ctx_open(u, u->list.n > 0 ? UI_CTX_ENTRY : UI_CTX_HERE, names, true);'),
-    ('ui/handle.c', ' && u->focus != UI_FOCUS_EDIT && !(u->focus == UI_FOCUS_FIND && u->finding) && u->focus != UI_FOCUS_JOBS) {\n            if (u->focus == UI_FOCUS_CRUMBS && u->crumb_at >= in->crumb_n)', ' && u->focus != UI_FOCUS_EDIT && !(u->focus == UI_FOCUS_FIND && u->finding)) {\n            if (u->focus == UI_FOCUS_CRUMBS && u->crumb_at >= in->crumb_n)'),
-    ('ui/cursor.c', " || in->ctx_side >= 0 || in->ctx_crumb >= 0 || in->ctx_tab >= 0 || in->prop_box >= 0 ||", " || in->prop_box >= 0 ||"),
+    ('ui/handle.c', ' && u->focus != UI_FOCUS_EDIT && !ui_field_has_keys(u, UI_FIELD_FIND) && u->focus != UI_FOCUS_JOBS) {\n            if (u->focus == UI_FOCUS_CRUMBS && u->crumb_at >= u->fact.crumb_n)', ' && u->focus != UI_FOCUS_EDIT && !ui_field_has_keys(u, UI_FIELD_FIND)) {\n            if (u->focus == UI_FOCUS_CRUMBS && u->crumb_at >= u->fact.crumb_n)'),
 ]
 # ---- F8 step 4: a tab's menu
 MUTANTS += [
-    ('ui/menus.c', "    case UM_TAB_LEFT: return u->tab_at > 0;", "    case UM_TAB_LEFT: return true;"),
-    ('ui/menus.c', "    case UM_TAB_RIGHT: return u->tab_at < u->tab_n - 1;", "    case UM_TAB_RIGHT: return u->tab_at < u->tab_n;"),
-    ('ui/menus.c', "    case UM_TAB_OTHERS: return u->tab_n > 1;", "    case UM_TAB_OTHERS: return true;"),
+    ('ui/menus.c', "    case UM_TAB_LEFT: return u->fact.tab_at > 0;", "    case UM_TAB_LEFT: return true;"),
+    ('ui/menus.c', "    case UM_TAB_RIGHT: return u->fact.tab_at < u->fact.tab_n - 1;", "    case UM_TAB_RIGHT: return u->fact.tab_at < u->fact.tab_n;"),
+    ('ui/menus.c', "    case UM_TAB_OTHERS: return u->fact.tab_n > 1;", "    case UM_TAB_OTHERS: return true;"),
     ('ui/menus.c', '    case UM_TAB_OTHERS: return (UiAction){ UA_TAB_OTHERS, 0, false };', ''),
-    ('ui/handle.c', "    if (!prompt && in->ctx_tab >= 0 && in->ctx_tab < u->tab_n) {", "    if (!prompt && in->ctx_tab >= 0) {"),
+    ('ui/handle.c', "    if (!prompt && in->ctx_tab >= 0 && in->ctx_tab < u->fact.tab_n) {", "    if (!prompt && in->ctx_tab >= 0) {"),
     ('ui/handle.c', '        return *out = (UiAction){ UA_TAB_SHOW, in->ctx_tab, false }, true;', '        return *out = (UiAction){ UA_NONE, in->ctx_tab, false }, true;'),
-    ('ui/cursor.c', " || in->ctx_tab >= 0 || in->prop_box >= 0 ||", " || in->prop_box >= 0 ||"),
 ]
 # ---- icons up the subclasses, a blank page last (Michael, 2026-10-27)
 MUTANTS += [
@@ -1474,8 +1449,8 @@ MUTANTS += [
 ]
 # ---- F8 review: Paste Into Folder greyed on a folder that takes no new files
 MUTANTS += [
-    ('ui/menus.c', "        if (it == UM_PASTE_INTO) return u->can_paste && u->ctx_w;", "        if (it == UM_PASTE_INTO) return u->can_paste;"),
-    ('ui/menus.c', "    case UM_PASTE_INTO: return files && u->can_paste && u->ctx_w;", "    case UM_PASTE_INTO: return files && u->can_paste;"),
+    ('ui/menus.c', "        if (it == UM_PASTE_INTO) return u->fact.can_paste && u->ctx_w;", "        if (it == UM_PASTE_INTO) return u->fact.can_paste;"),
+    ('ui/menus.c', "    case UM_PASTE_INTO: return files && u->fact.can_paste && u->ctx_w;", "    case UM_PASTE_INTO: return files && u->fact.can_paste;"),
     ('ui/menus.c', '    u->ctx_kind = UI_CTX_DIR, u->ctx_bmed = u->ctx_full = u->ctx_w = false;', '    u->ctx_kind = UI_CTX_DIR, u->ctx_bmed = u->ctx_full = false;'),   # (retargeted, step F)
     ('ui/menus.c', "    u->ctx_key = keys, u->ctx_w = false;   // (gui/ says, as it opens)", "    u->ctx_key = keys;   // (gui/ says, as it opens)"),
 ]
@@ -1589,11 +1564,10 @@ MUTANTS += [
     ('ui/handle.c', '    case UK_ENTER: case UK_SHIFT_ENTER: case UK_ESC: case UK_DOWN: u->focus = UI_FOCUS_LIST; return true;', '    case UK_ENTER: case UK_SHIFT_ENTER: case UK_ESC: u->focus = UI_FOCUS_LIST; return true;'),
     ('ui/handle.c', '    case UK_ENTER: case UK_SHIFT_ENTER: case UK_ESC: case UK_DOWN: u->focus = UI_FOCUS_LIST; return true;', '    case UK_ENTER: case UK_SHIFT_ENTER: case UK_ESC: case UK_DOWN: return true;'),
     ('ui/handle.c', '    default: u->focus = UI_FOCUS_LIST; return false;\n    }\n}\n\n// The keys back to', '    default: return false;\n    }\n}\n\n// The keys back to'),
-    ('ui/handle.c', '    case UI_FIELD_SEARCH: return u->view == UI_VIEW_SEARCH;', '    case UI_FIELD_SEARCH: return false;'),
+    ('ui/ui.c', '    case UI_FIELD_SEARCH: return u->view == UI_VIEW_SEARCH;', '    case UI_FIELD_SEARCH: return false;'),
     ('ui/handle.c', '    } else if (!prompt && !u->menu_on && in->field >= 0 && in->field < UI_FIELDS && ui_field_shown(u, (UiField)in->field)) {', '    } else if (!prompt && in->field >= 0 && in->field < UI_FIELDS && ui_field_shown(u, (UiField)in->field)) {'),
     ('ui/handle.c', '            if (u->view == UI_VIEW_SEARCH) u->search_edited = true;\n        } else', '        } else'),
     ('ui/handle.c', '    } else if (!prompt && !u->menu_on && in->field >= 0 && in->field < UI_FIELDS && ui_field_shown(u, (UiField)in->field)) {', '    } else if (!u->menu_on && in->field >= 0 && in->field < UI_FIELDS && ui_field_shown(u, (UiField)in->field)) {'),
-    ('ui/cursor.c', ' in->field >= 0 || in->inside_btn ||', ' in->inside_btn ||'),
     ('ui/handle.c', '            return *out = ui_search_open(u), true;', '            return *out = UI_NONE, true;'),
     ('ui/handle.c', '    case UK_SEARCH: return *out = ui_search_open(u), true;', ''),
     (U, '"search", .cmd = UK_SEARCH, .runs = true },', '"search", .cmd = UK_SEARCH },'),
@@ -1660,8 +1634,8 @@ MUTANTS += [
     ('ui/edit.c', '    else if (on == UI_ON_BM && u->bmp_naming) l = ui_bmp_line(u);', '    else if (on == UI_ON_BM) l = ui_bmp_line(u);'),
     ('ui/edit.c', '    else if (on == UI_ON_KEYS) l = ui_keys_line(u);\n', ''),
     ('ui/edit.c', '    else if (u->focus == UI_FOCUS_EDIT) l = ui_edit_line(u);', ''),
-    ('ui/edit.c', '    else if (u->focus == UI_FOCUS_SEARCH && u->view == UI_VIEW_SEARCH) l = ui_search_line(u);', '    else if (u->view == UI_VIEW_SEARCH) l = ui_search_line(u);'),
-    ('ui/edit.c', '    else if (u->focus == UI_FOCUS_FIND && u->finding) l = ui_find_line(u);', '    else if (u->finding) l = ui_find_line(u);'),
+    ('ui/edit.c', '    else if (ui_field_has_keys(u, UI_FIELD_SEARCH)) l = ui_search_line(u);', '    else if (ui_field_shown(u, UI_FIELD_SEARCH)) l = ui_search_line(u);'),
+    ('ui/edit.c', '    else if (ui_field_has_keys(u, UI_FIELD_FIND)) l = ui_find_line(u);', '    else if (ui_field_shown(u, UI_FIELD_FIND)) l = ui_find_line(u);'),
     ('ui/handle.c', "    if (h == UI_LINE_CHANGED) u->search_edited = true;", "    if (h) u->search_edited = true;"),
     ('ui/handle.c', "    if (h == UI_LINE_CHANGED) ui_find_update(u, names);", ""),
     ('ui/panels.c', "        if (hit == UI_LINE_CHANGED) ui_keys_filter(u);", "        if (hit == UI_LINE_CHANGED) {}"),
@@ -1761,8 +1735,8 @@ MUTANTS += [
     ('ui/menus.c', '    case UM_COPY: return here && ui_view_allows(u->view, UA_COPY);', '    case UM_COPY: return here;'),
     ('ui/menus.c', '    case UM_SEARCH: return ui_view_allows(u->view, UA_SEARCH);', '    case UM_SEARCH: return true;'),
     ('ui/menus.c', '    case UM_TERMINAL: return ui_view_allows(u->view, UA_TERMINAL);', '    case UM_TERMINAL: return true;'),
-    ('ui/menus.c', '    case UM_ADD_BOOKMARK: return u->can_bookmark && ui_view_allows(u->view, UA_ADD_BOOKMARK);', '    case UM_ADD_BOOKMARK: return ui_view_allows(u->view, UA_ADD_BOOKMARK);'),
-    ('ui/menus.c', '    case UM_ADD_BOOKMARK: return u->can_bookmark && ui_view_allows(u->view, UA_ADD_BOOKMARK);', '    case UM_ADD_BOOKMARK: return u->can_bookmark;'),
+    ('ui/menus.c', '    case UM_ADD_BOOKMARK: return u->fact.can_bookmark && ui_view_allows(u->view, UA_ADD_BOOKMARK);', '    case UM_ADD_BOOKMARK: return ui_view_allows(u->view, UA_ADD_BOOKMARK);'),
+    ('ui/menus.c', '    case UM_ADD_BOOKMARK: return u->fact.can_bookmark && ui_view_allows(u->view, UA_ADD_BOOKMARK);', '    case UM_ADD_BOOKMARK: return u->fact.can_bookmark;'),
     ('ui/handle.c', 'ui_unfocus(u, UI_FOCUS_SIDE), ui_unfocus(u, UI_FOCUS_FIND);   // (the find bar', 'ui_unfocus(u, UI_FOCUS_SIDE);   // (the find bar'),
     ('ui/edit.c', '    int n = s.len < l.max ? (int)s.len : l.max;', '    int n = (int)s.len;'),
     ('ui/edit.c', '    *l.len = *l.caret = *l.anchor = n;', '    *l.len = *l.caret = n;'),
@@ -1835,15 +1809,16 @@ MUTANTS += [
     ('ui/handle.c', '    UiLine l = inside ? ui_inside_line(u) : ui_search_line(u);', '    UiLine l = ui_search_line(u);'),
     ('ui/handle.c', "        if (u->view == UI_VIEW_SEARCH && e.key == UK_MENU && e.ch == 'i') {", "        if (u->view == UI_VIEW_SEARCH && e.key == UK_MENU && e.ch == 'x') {"),
     ('ui/handle.c', "        if (u->view == UI_VIEW_SEARCH && e.key == UK_MENU && e.ch == 'i') {", "        if (e.key == UK_MENU && e.ch == 'i') {"),
-    ('ui/handle.c', '(u->focus == UI_FOCUS_INSIDE && u->search_inside)) && u->view', 'u->focus == UI_FOCUS_INSIDE) && u->view'),
+    ('ui/handle.c', '|| ui_field_has_keys(u, UI_FIELD_INSIDE)) && ui_search_event', '|| (u->focus == UI_FOCUS_INSIDE && u->view == UI_VIEW_SEARCH)) && ui_search_event'),
     ('ui/handle.c', '    } else if (!prompt && !u->menu_on && u->view == UI_VIEW_SEARCH && in->inside_btn) {', '    } else if (!prompt && u->view == UI_VIEW_SEARCH && in->inside_btn) {'),
     ('ui/handle.c', '    } else if (!prompt && !u->menu_on && u->view == UI_VIEW_SEARCH && in->inside_btn) {', '    } else if (!prompt && !u->menu_on && in->inside_btn) {'),
-    ('ui/handle.c', '    case UI_FIELD_INSIDE: return u->view == UI_VIEW_SEARCH && u->search_inside;', '    case UI_FIELD_INSIDE: return u->view == UI_VIEW_SEARCH;'),
+    ('ui/ui.c', '    case UI_FIELD_INSIDE: return u->view == UI_VIEW_SEARCH && u->search_inside;', '    case UI_FIELD_INSIDE: return u->view == UI_VIEW_SEARCH;'),
     ('ui/handle.c', '        ui_search_inside(u, !u->search_inside);\n        return *out = UI_NONE, true;\n    }', '        ui_search_inside(u, true);\n        return *out = UI_NONE, true;\n    }'),
     ('ui/handle.c', '    return f == UI_FIELD_INSIDE ? &u->inside_opts : &u->find_opts;', '    return &u->find_opts;'),
-    ('ui/edit.c', '    else if (u->focus == UI_FOCUS_INSIDE && u->view == UI_VIEW_SEARCH && u->search_inside) l = ui_inside_line(u);', ''),
-    ('ui/edit.c', '    else if (u->focus == UI_FOCUS_INSIDE && u->view == UI_VIEW_SEARCH && u->search_inside) l = ui_inside_line(u);', '    else if (u->focus == UI_FOCUS_INSIDE && u->view == UI_VIEW_SEARCH) l = ui_inside_line(u);'),
-    ('ui/cursor.c', ' in->field >= 0 || in->inside_btn ||', ' in->field >= 0 ||'),
+    ('ui/edit.c', '    else if (ui_field_has_keys(u, UI_FIELD_INSIDE)) l = ui_inside_line(u);', ''),
+    # (the edit line's own "Containing" without search_inside: retargeted to ui_field_shown's, ui/ui.c, step 3)
+    ('ui/ui.c', '    return u->focus == UI_FIELD_FOCUS[f] && ui_field_shown(u, f);', '    return u->focus == UI_FIELD_FOCUS[f];'),   # (step 3: the field's focus, not shown)
+    ('ui/ui.c', '    return u->focus == UI_FIELD_FOCUS[f] && ui_field_shown(u, f);', '    return ui_field_shown(u, f);'),   # (step 3: shown, not its focus)
 ]
 
 # ---- F9 step 4: Open at Line (2026-10-29)
@@ -1901,16 +1876,16 @@ MUTANTS += [
     ('ui/handle.c', '    u->focus = u->search_inside && u->search_was_inside ? UI_FOCUS_INSIDE : UI_FOCUS_SEARCH;', '    u->focus = u->search_was_inside ? UI_FOCUS_INSIDE : UI_FOCUS_SEARCH;'),
     ('ui/handle.c', '    u->focus = u->search_inside && u->search_was_inside ? UI_FOCUS_INSIDE : UI_FOCUS_SEARCH;', '    u->focus = u->search_inside ? UI_FOCUS_INSIDE : UI_FOCUS_SEARCH;'),
     ('ui/handle.c', '    u->search_was_inside = inside;\n', ''),
-    ('ui/handle.c', '    if (e.cmd == UK_CRUMBS) return u->focus = UI_FOCUS_LIST, ui_crumbs_focus(u, in), true;', ''),
-    ('ui/handle.c', '    if (e.cmd == UK_CRUMBS) return u->focus = UI_FOCUS_LIST, ui_crumbs_focus(u, in), true;', '    if (e.cmd == UK_CRUMBS) return ui_crumbs_focus(u, in), true;'),
-    ('ui/handle.c', '        if (u->view == UI_VIEW_SEARCH) ui_search_back(u);\n        else ui_crumbs_focus(u, in);', '        ui_crumbs_focus(u, in);'),
+    ('ui/handle.c', '    if (e.cmd == UK_CRUMBS) return u->focus = UI_FOCUS_LIST, ui_crumbs_focus(u), true;', ''),
+    ('ui/handle.c', '    if (e.cmd == UK_CRUMBS) return u->focus = UI_FOCUS_LIST, ui_crumbs_focus(u), true;', '    if (e.cmd == UK_CRUMBS) return ui_crumbs_focus(u), true;'),
+    ('ui/handle.c', '        if (u->view == UI_VIEW_SEARCH) ui_search_back(u);\n        else ui_crumbs_focus(u);', '        ui_crumbs_focus(u);'),
     ('ui/handle.c', '    ui_edit_close(u);\n    ui_search_back(u);', '    ui_edit_close(u);\n    u->focus = UI_FOCUS_SEARCH;'),
     (SR, '    snprintf(big, sizeof big, "over %d MB", SEARCH_FILE_MAX_MB);', '    snprintf(big, sizeof big, "over %d MB", 1);'),
 ]
 MUTANTS += [
     # the text bars' one table (2026-10-29, after F9's review)
     ('ui/handle.c', ' && in->field < UI_FIELDS && ui_field_shown(u, (UiField)in->field)) {', ' && in->field < UI_FIELDS) {'),
-    ('ui/handle.c', '    case UI_FIELD_FIND: return u->finding;', '    case UI_FIELD_FIND: return true;'),
+    ('ui/ui.c', '    case UI_FIELD_FIND: return u->finding;', '    case UI_FIELD_FIND: return true;'),
     ('ui/handle.c', '            if (u->finding) ui_find_update(u, names);', ''),
 ]
 MUTANTS += [
@@ -1926,12 +1901,12 @@ MUTANTS += [
 ]
 
 # ---- Tab on the folder shown's sidebar row (Michael, 2026-10-29)
-SH = '        if (u->focus == UI_FOCUS_SIDE) u->side.sel = u->side_here > 0 && u->side_here < u->side.n ? u->side_here : 0, ui_side_settle(u, 1);'
+SH = '        if (u->focus == UI_FOCUS_SIDE) u->side.sel = u->fact.side_here > 0 && u->fact.side_here < u->side.n ? u->fact.side_here : 0, ui_side_settle(u, 1);'
 MUTANTS += [
     ('ui/handle.c', SH, '        if (u->focus == UI_FOCUS_SIDE) ui_side_settle(u, 1);'),
-    ('ui/handle.c', SH, SH.replace('u->side_here > 0 && u->side_here < u->side.n ? u->side_here : 0', '0')),
-    ('ui/handle.c', SH, SH.replace(' && u->side_here < u->side.n', '')),
-    ('ui/handle.c', SH, SH.replace('u->side_here > 0 && ', '')),
+    ('ui/handle.c', SH, SH.replace('u->fact.side_here > 0 && u->fact.side_here < u->side.n ? u->fact.side_here : 0', '0')),
+    ('ui/handle.c', SH, SH.replace(' && u->fact.side_here < u->side.n', '')),
+    ('ui/handle.c', SH, SH.replace('u->fact.side_here > 0 && ', '')),
     # Not a mutant: `u->side_here >= 0` (row 0 and the first row settle the same).
 ]
 MUTANTS += [
@@ -2266,7 +2241,7 @@ MUTANTS += [
     # ---- Clear Previews (F12 step 4)
     ('fs/clean.c', '        CleanRule r = o->all ? CR_ALL', '        CleanRule r = false ? CR_ALL'),
     ('fs/clean.c', '            (!o->all && o->now - st.st_mtim.tv_sec <= CLEAN_TMP_S))', '            (o->now - st.st_mtim.tv_sec <= CLEAN_TMP_S))'),
-    ('ui/menus.c', '    case UM_CLEAR_PREVIEWS: return !u->clearing;', '    case UM_CLEAR_PREVIEWS: return true;'),
+    ('ui/menus.c', '    case UM_CLEAR_PREVIEWS: return !u->fact.clearing;', '    case UM_CLEAR_PREVIEWS: return true;'),
     ('ui/menus.c', '    case UM_CLEAR_PREVIEWS: return u->clear_asking = true, UI_NONE;', '    case UM_CLEAR_PREVIEWS: return UI_NONE;'),
     ('ui/prompts.c', '    case UI_ON_CLEAR: u->clear_asking = false; return (UiAction){ yes ? UA_CLEAR_PREVIEWS : UA_NONE, 0, false };', '    case UI_ON_CLEAR: u->clear_asking = false; return (UiAction){ UA_CLEAR_PREVIEWS, 0, false };'),
     ('ui/prompts.c', '    case UI_ON_CLEAR: u->clear_asking = false; return (UiAction){ yes ? UA_CLEAR_PREVIEWS : UA_NONE, 0, false };', '    case UI_ON_CLEAR: return (UiAction){ yes ? UA_CLEAR_PREVIEWS : UA_NONE, 0, false };'),
@@ -2336,8 +2311,8 @@ MUTANTS += [
     ('fs/git.c', '    git_head_name(gitdir, head, sizeof head);\n    isize len = 0;', '    head[0] = 0;\n    isize len = 0;'),
     ('fs/sandbox.c', '            if (j->rw[i]) av[n++] = "--bind", av[n++] = j->rw[i], av[n++] = j->rw[i];', '            if (j->rw[i] && i == 0) av[n++] = "--bind", av[n++] = j->rw[i], av[n++] = j->rw[i];'),
     ('fs/sandbox.c', '        if (j->out && j->err) dup2(pipe_fd[1], 2);\n', ''),
-    ('ui/prompts.c', '    case UK_SHIFT_ENTER: if (u->crumb_at < in->crumb_n) *a =', '    case UK_SHIFT_ENTER: *a ='),
-    ('ui/handle.c', '    if (u->focus == UI_FOCUS_CRUMBS && u->crumb_at > in->crumb_n - 1 + u->branch_on) u->crumb_at = in->crumb_n - 1 + u->branch_on;', '    if (u->focus == UI_FOCUS_CRUMBS && u->crumb_at > in->crumb_n) u->crumb_at = in->crumb_n;'),
+    ('ui/prompts.c', '    case UK_SHIFT_ENTER: if (u->crumb_at < u->fact.crumb_n) *a =', '    case UK_SHIFT_ENTER: *a ='),
+    ('ui/handle.c', '    if (u->focus == UI_FOCUS_CRUMBS && u->crumb_at > u->fact.crumb_n - 1 + u->fact.branch_on) u->crumb_at = u->fact.crumb_n - 1 + u->fact.branch_on;', '    if (u->focus == UI_FOCUS_CRUMBS && u->crumb_at > u->fact.crumb_n) u->crumb_at = u->fact.crumb_n;'),
     ('fs/sandbox.c', '        if (!j->outlive) av[n++] = "--die-with-parent";', '        av[n++] = "--die-with-parent";'),
     ('fs/sandbox.c', '        if (!j->outlive) prctl(PR_SET_PDEATHSIG, SIGKILL);', '        prctl(PR_SET_PDEATHSIG, SIGKILL);'),
     ('fs/git.c', ', j.err = true, j.outlive = true, j.why = &why;', ', j.err = true, j.why = &why;'),
@@ -2355,16 +2330,16 @@ MUTANTS += [
     ('fs/git.c', '    if (binds.common[0] && !ops_allowed(binds.common, &err)) return', '    if (false) return'),
     ('fs/spawn.c', '\\"$2\\" power-off -b', 'udisksctl power-off -b'),   # (retargeted, step 10's code-health review: the one resolved, not PATH's)
     # F12 code-health step 3: menus and keys agree, the branch menu's ways in, End
-    ('ui/prompts.c', '        if (u->crumb_at >= in->crumb_n) return ui_branch_open(u, true), true;', '        if (u->crumb_at >= in->crumb_n) return ui_branch_open(u, false), true;'),
+    ('ui/prompts.c', '        if (u->crumb_at >= u->fact.crumb_n) return ui_branch_open(u, true), true;', '        if (u->crumb_at >= u->fact.crumb_n) return ui_branch_open(u, false), true;'),
     ('ui/handle.c', '        if (files && !ui_allows(u, UA_RENAME)) return *out = ui_view_act(u, (UiAction){ UA_RENAME, 0, false }), true;\n', ''),
     ('ui/handle.c', 'return *out = ui_allows(u, UA_OPEN_WITH) ? ui_ow_open(u) : ui_view_act(u, (UiAction){ UA_OPEN_WITH, 0, false }), true;', 'return *out = ui_ow_open(u), true;'),
-    ('ui/handle.c', "            if (u->focus == UI_FOCUS_CRUMBS && u->crumb_at >= in->crumb_n) ui_branch_open(u, true);   // (the branch button's)\n            else if", '            if'),
-    ('ui/menus.c', '    if (!u->branch_on) return;\n    u->ctx_key = keys;', '    u->ctx_key = keys;'),
+    ('ui/handle.c', "            if (u->focus == UI_FOCUS_CRUMBS && u->crumb_at >= u->fact.crumb_n) ui_branch_open(u, true);   // (the branch button's)\n            else if", '            if'),
+    ('ui/menus.c', '    if (!u->fact.branch_on) return;\n    u->ctx_key = keys;', '    u->ctx_key = keys;'),
     ('ui/menus.c', '    case UM_NEW_FOLDER: return ui_allows(u, UA_NEWFOLDER);', '    case UM_NEW_FOLDER: return true;'),
     ('ui/menus.c', '    case UM_NEW_FILE: return ui_allows(u, UA_NEWFILE);', '    case UM_NEW_FILE: return true;'),
     ('ui/menus.c', '    case UM_OPEN_WITH: return files && ui_allows(u, UA_OPEN_WITH);', '    case UM_OPEN_WITH: return files;'),
-    ('ui/menus.c', '    case UM_PASTE: return u->can_paste && ui_allows(u, UA_PASTE);', '    case UM_PASTE: return u->can_paste;'),
-    ('ui/menus.c', '    case UM_PASTE: return u->can_paste && ui_allows(u, UA_PASTE);', '    case UM_PASTE: return ui_allows(u, UA_PASTE);'),
+    ('ui/menus.c', '    case UM_PASTE: return u->fact.can_paste && ui_allows(u, UA_PASTE);', '    case UM_PASTE: return u->fact.can_paste;'),
+    ('ui/menus.c', '    case UM_PASTE: return u->fact.can_paste && ui_allows(u, UA_PASTE);', '    case UM_PASTE: return ui_allows(u, UA_PASTE);'),
     ('ui/menus.c', '    case UM_RENAME: return here && ui_allows(u, UA_RENAME);', '    case UM_RENAME: return here;'),
     ('ui/menus.c', '    case UM_DUPLICATE: return here && ui_allows(u, UA_DUPLICATE);', '    case UM_DUPLICATE: return here;'),
     ('ui/menus.c', '    case UM_MAKE_LINK: return here && ui_allows(u, UA_MAKE_LINK);', '    case UM_MAKE_LINK: return here;'),
@@ -2372,7 +2347,7 @@ MUTANTS += [
     ('ui/ui.c', '    case UA_PASTE: case UA_NEWFOLDER: case UA_NEWFILE: case UA_ADD_BOOKMARK: return v == UI_VIEW_FOLDER;', '    case UA_PASTE: case UA_NEWFOLDER: case UA_ADD_BOOKMARK: return v == UI_VIEW_FOLDER;'),
     ('ui/ui.c', '    case UA_PASTE: case UA_NEWFOLDER: case UA_NEWFILE: return true;', '    case UA_PASTE: case UA_NEWFILE: return true;'),
     ('ui/ui.c', '    case UA_RENAME: case UA_DUPLICATE: case UA_MAKE_LINK: case UA_TRASH: case UA_CUT: return v != UI_VIEW_SEARCH;', '    case UA_RENAME: case UA_DUPLICATE: case UA_MAKE_LINK: case UA_TRASH: case UA_CUT: return true;'),
-    ('ui/ui.c', '    return ui_view_allows(u->view, k) && (u->can_write || !ui_view_writes(u->view, k));', '    return ui_view_allows(u->view, k);'),
+    ('ui/ui.c', '    return ui_view_allows(u->view, k) && (u->fact.can_write || !ui_view_writes(u->view, k));', '    return ui_view_allows(u->view, k);'),
     ('ui/ui.c', '    if (ui_view_allows(u->view, a.kind)) return (UiAction){ UA_READ_ONLY, 0, false };', '    if (ui_view_allows(u->view, a.kind)) return (UiAction){ UA_NONE, 0, false };'),
     # F12 code-health step 4: the vi keys, Shift off, the slots, the panels' keys; Trash, Delete, Cut under the rule
     ('ui/ui.c', "    case 'h': e.key = UK_LEFT; break;\n    case 'j': e.key = UK_DOWN; break;", "    case 'j': e.key = UK_DOWN; break;"),
@@ -2403,7 +2378,7 @@ MUTANTS += [
     ('ui/menus.c', '    if (it == UM_BR_ALL) return ui_brp_open(u);\n', ''),
     ('ui/panels.c', '        isize i = k.idx[k.pick->list.sel];', '        isize i = k.pick->list.sel;'),   # (retargeted, step E)
     # (dropped, step E: the pickers share one path now, whose own mutant is kept)
-    ('ui/handle.c', '        if ((d = ui_pick_press(ui_pick_of(u, pk), in))) return *out = ui_picker_do(u, pk, d, in), true;', ''),   # (retargeted, step E)
+    ('ui/handle.c', '        if ((d = ui_pick_press(ui_pick_of(u, pk), in))) return *out = ui_picker_do(u, pk, d), true;', ''),   # (retargeted, step E)
     # (dropped, step E: the pickers share one path now, whose own mutant is kept)
     ('ui/panels.c', '    } else if (d == UI_PICK_CLOSE) ui_picker_close(u, p);', '    }'),   # (retargeted, step E)
     ('ui/helpers.c', '    else if (d < 14 * 86400) snprintf(out, cap, "%lld %s", (long long)(d / 86400), d / 86400 == 1 ? "day" : "days");', '    else if (d < 14 * 86400) snprintf(out, cap, "%lld days", (long long)(d / 86400));'),
@@ -2415,8 +2390,8 @@ MUTANTS += [
     ('ui/panels.c', '    case UK_ENTER: case UK_SHIFT_ENTER: return UI_PICK_CHOOSE;', ''),
     # (dropped, step E: the pickers share one path now, whose own mutant is kept)
     ('ui/panels.c', '    else if (d == UI_PICK_CHOOSE && k.pick->list.n > 0) {', '    else if (0) {'),   # (retargeted, step E)
-    ('ui/panels.c', '    if (d == UI_PICK_FILTER) ui_picker_filter(u, p, in);', '    if (d == UI_PICK_FILTER) {}'),   # (retargeted, step E)
-    ('ui/handle.c', '    ui_picks_fresh(u, in);\n    return a;', '    return a;'),
+    ('ui/panels.c', '    if (d == UI_PICK_FILTER) ui_picker_filter(u, p);', '    if (d == UI_PICK_FILTER) {}'),   # (retargeted, step E)
+    ('ui/handle.c', '    ui_picks_fresh(u);\n    return a;', '    return a;'),
     # F12 code-health A (2026-11-03): the cut output, long names, more, a panel press acts
     ('fs/git.c', '        if (k < 0 && b->more) snprintf(', '        if (k < 0 && false) snprintf('),
     ('fs/git.c', '        if (k < 0 && b->more) snprintf(', '        if (k < 0) snprintf('),
@@ -2507,9 +2482,9 @@ MUTANTS += [
 ]
 # F13 code-health step C2 (2026-11-04): ui_menu_shown as a switch (each entry's rule negated), the width rule
 MUTANTS += [
-    ('ui/menus.c', '    case UM_BM_MORE: return u->bm_more > 0;', '    case UM_BM_MORE: return !(u->bm_more > 0);'),
-    ('ui/menus.c', '    case UM_BR_NOTE: return u->br_note;', '    case UM_BR_NOTE: return !(u->br_note);'),
-    ('ui/menus.c', '    case UM_BR_ALL: return u->br_total > UI_MENU_BRANCHES;', '    case UM_BR_ALL: return !(u->br_total > UI_MENU_BRANCHES);'),
+    ('ui/menus.c', '    case UM_BM_MORE: return u->fact.bm_more > 0;', '    case UM_BM_MORE: return !(u->fact.bm_more > 0);'),
+    ('ui/menus.c', '    case UM_BR_NOTE: return u->fact.br_note;', '    case UM_BR_NOTE: return !(u->fact.br_note);'),
+    ('ui/menus.c', '    case UM_BR_ALL: return u->fact.br_total > UI_MENU_BRANCHES;', '    case UM_BR_ALL: return !(u->fact.br_total > UI_MENU_BRANCHES);'),
     ('ui/menus.c', '    case UM_OPEN_TAB: return !ctx || (u->ctx_dir && !trash);', '    case UM_OPEN_TAB: return !(!ctx || (u->ctx_dir && !trash));'),
     ('ui/menus.c', '    case UM_OPEN_TAB: return !ctx || (u->ctx_dir && !trash);', '    case UM_OPEN_TAB: return (u->ctx_dir && !trash);'),
     ('ui/menus.c', '    case UM_RENAME: return !ctx || u->marked <= 1;', '    case UM_RENAME: return !(!ctx || u->marked <= 1);'),
@@ -2518,15 +2493,15 @@ MUTANTS += [
     ('ui/menus.c', '    case UM_NEW_FOLDER: case UM_NEW_FILE: return !ctx || !trash;', '    case UM_NEW_FOLDER: case UM_NEW_FILE: return !trash;'),
     ('ui/menus.c', '    case UM_OPEN_WINDOW: case UM_PASTE_INTO: case UM_TERMINAL_IN: case UM_SEARCH_IN: return u->ctx_dir && !trash;', '    case UM_OPEN_WINDOW: case UM_PASTE_INTO: case UM_TERMINAL_IN: case UM_SEARCH_IN: return !(u->ctx_dir && !trash);'),
     ('ui/menus.c', '    case UM_CONTAINING: return ui_view_allows(u->view, UA_CONTAINING);', '    case UM_CONTAINING: return !(ui_view_allows(u->view, UA_CONTAINING));'),
-    ('ui/menus.c', '    case UM_OPEN_LINE: return u->ctx_one && u->sel_hit;', '    case UM_OPEN_LINE: return !(u->ctx_one && u->sel_hit);'),
-    ('ui/menus.c', '    case UM_BOOKMARK_IT: return u->ctx_dir && !trash && !u->sel_bm;', '    case UM_BOOKMARK_IT: return !(u->ctx_dir && !trash && !u->sel_bm);'),
-    ('ui/menus.c', '    case UM_FOLLOW: return u->ctx_one && u->sel_link && !trash;', '    case UM_FOLLOW: return !(u->ctx_one && u->sel_link && !trash);'),
+    ('ui/menus.c', '    case UM_OPEN_LINE: return u->ctx_one && u->fact.sel_hit;', '    case UM_OPEN_LINE: return !(u->ctx_one && u->fact.sel_hit);'),
+    ('ui/menus.c', '    case UM_BOOKMARK_IT: return u->ctx_dir && !trash && !u->fact.sel_bm;', '    case UM_BOOKMARK_IT: return !(u->ctx_dir && !trash && !u->fact.sel_bm);'),
+    ('ui/menus.c', '    case UM_FOLLOW: return u->ctx_one && u->fact.sel_link && !trash;', '    case UM_FOLLOW: return !(u->ctx_one && u->fact.sel_link && !trash);'),
     ('ui/menus.c', '    case UM_EMPTY_TRASH: return ui_view_allows(u->view, UA_EMPTY_TRASH);', '    case UM_EMPTY_TRASH: return !(ui_view_allows(u->view, UA_EMPTY_TRASH));'),
     ('ui/menus.c', '    case UM_COPY_PATH_HERE: return ui_view_allows(u->view, UA_COPY_PATH);', '    case UM_COPY_PATH_HERE: return !(ui_view_allows(u->view, UA_COPY_PATH));'),
     ('ui/menus.c', '    case UM_TRASH: return !trash;', '    case UM_TRASH: return !(!trash);'),
     ('ui/menus.c', '    case UM_RESTORE: return ui_view_allows(u->view, UA_RESTORE);', '    case UM_RESTORE: return !(ui_view_allows(u->view, UA_RESTORE));'),
-    ('ui/menus.c', '    if ((k = ui_slot(it, UM_BM_0, UI_MENU_BOOKMARKS)) >= 0) return k < u->bm_n;', '    if ((k = ui_slot(it, UM_BM_0, UI_MENU_BOOKMARKS)) >= 0) return k <= u->bm_n;'),
-    ('ui/menus.c', '    if ((k = ui_slot(it, UM_BR_0, UI_MENU_BRANCHES)) >= 0) return k < u->br_n;', '    if ((k = ui_slot(it, UM_BR_0, UI_MENU_BRANCHES)) >= 0) return k <= u->br_n;'),
+    ('ui/menus.c', '    if ((k = ui_slot(it, UM_BM_0, UI_MENU_BOOKMARKS)) >= 0) return k < u->fact.bm_n;', '    if ((k = ui_slot(it, UM_BM_0, UI_MENU_BOOKMARKS)) >= 0) return k <= u->fact.bm_n;'),
+    ('ui/menus.c', '    if ((k = ui_slot(it, UM_BR_0, UI_MENU_BRANCHES)) >= 0) return k < u->fact.br_n;', '    if ((k = ui_slot(it, UM_BR_0, UI_MENU_BRANCHES)) >= 0) return k <= u->fact.br_n;'),
     ('ui/menus.c', '    bool ctx = u->menu >= UI_MENUS, trash', '    bool ctx = u->menu > UI_MENUS, trash'),
     ('ui/menus.c', '    case UM_COPY_PATH_HERE: return (UiAction){ UA_COPY_PATH, UI_COPY_SHOWN, true };', '    case UM_COPY_PATH_HERE: return (UiAction){ UA_COPY_PATH, 0, true };'),
 ]
@@ -3327,4 +3302,55 @@ MUTANTS += [
     ('fs/spawn.c', '        bool stopped = stop && atomic_load(stop);', '        bool stopped = false;'),
     ('fs/spawn.c', '            kill(-pid, SIGKILL);\n            *timed_out = true;', '            if (!stopped) kill(-pid, SIGKILL);\n            *timed_out = true;'),   # (step 2 review: the stop kills its program)
     ('fs/spawn.c', 'spawn_capture_stop(NULL, argv, buf, sizeof buf, timeout_ms, stop, &late, &err)', 'spawn_capture_stop(NULL, argv, buf, sizeof buf, timeout_ms, NULL, &late, &err)'),
+]
+
+# ---- The one press list (plan.md "After the line icons" step 3): ui_input_none, ui_input_acts and
+# ui_input_clicks all read UI_PRESSES, so the 27 mutants of their three hand copies are these: a
+# press that no longer acts (dropped from the list: those with none 0 keep their none), a press
+# whose none is a press (-1 as 0), a click counted as a plain press, and the readers' own.
+MUTANTS += [
+    (U, ' P(modal, 0)', ''),
+    (U, ' P(backs, 0)', ''),
+    (U, ' P(forwards, 0)', ''),
+    (U, '    P(zoom_wheel, 0)', '   '),
+    (U, ' P(menu_away, false)', ''),
+    (U, '    P(ctx_here, false)', '   '),
+    (U, ' P(pick_field, false)', ''),
+    (U, ' P(panel_wheel, 0)', ''),
+    (U, ' P(toggle, 0)', ''),
+    (U, ' P(find_x, false)', ''),
+    (U, ' P(find_step, 0)', ''),
+    (U, ' P(inside_btn, false)', ''),
+    (U, ' P(bmp_btn, 0)', ''),
+    (U, 'P(job_x, -1)', 'P(job_x, 0)'),
+    (U, 'P(side_mode, -1)', 'P(side_mode, 0)'),
+    (U, 'P(side_twisty, -1)', 'P(side_twisty, 0)'),
+    (U, 'P(side_eject, -1)', 'P(side_eject, 0)'),
+    (U, 'P(zoom_to, -1)', 'P(zoom_to, 0)'),
+    (U, 'P(menu_title, -1)', 'P(menu_title, 0)'),
+    (U, 'P(menu_item, -1)', 'P(menu_item, 0)'),
+    (U, 'P(ctx_row, -1)', 'P(ctx_row, 0)'),
+    (U, 'P(ctx_side, -1)', 'P(ctx_side, 0)'),
+    (U, 'P(ctx_crumb, -1)', 'P(ctx_crumb, 0)'),
+    (U, 'P(ctx_tab, -1)', 'P(ctx_tab, 0)'),
+    (U, 'P(prop_box, -1)', 'P(prop_box, 0)'),
+    (U, 'P(pick_row, -1)', 'P(pick_row, 0)'),
+    (U, 'P(pick_drow, -1)', 'P(pick_drow, 0)'),
+    (U, 'P(field, -1)', 'P(field, 0)'),
+    (U, 'P(bmp_row, -1)', 'P(bmp_row, 0)'),
+    (U, 'P(bmp_drow, -1)', 'P(bmp_drow, 0)'),
+    (U, 'P(login_field, -1)', 'P(login_field, 0)'),
+    (U, 'C(click, -1)', 'P(click, -1)'),
+    (U, 'C(dclick, -1)', 'P(dclick, -1)'),
+    (U, 'C(header, -1)', 'P(header, -1)'),
+    (U, 'C(bar, UB_NONE)', 'P(bar, UB_NONE)'),
+    (U, 'C(tab_close, -1)', 'P(tab_close, -1)'),
+    (U, 'C(mid_crumb, -1)', 'P(mid_crumb, -1)'),
+    (U, 'C(side_click, -1)', 'C(side_click, 0)'),
+    # Not a mutant: none's `.crumb = -1` as 0 (crumb is read only with bar == UB_CRUMB, which sets it).
+    (U, '#define UI_PRESS_SET(f, none) in->f != (none) ||', '#define UI_PRESS_SET(f, none) in->f > (none) ||'),
+    (U, '    return UI_PRESSES(UI_PRESS_SET, UI_PRESS_SKIP) false;', '    return UI_PRESSES(UI_PRESS_SET, UI_PRESS_SET) false;'),
+    (U, '    return UI_PRESSES(UI_PRESS_SET, UI_PRESS_SKIP) false;', '    return false;'),
+    ('ui/cursor.c', '    return in->nev > 0 || UI_PRESSES(UI_PRESS_SET, UI_PRESS_SET) false;', '    return UI_PRESSES(UI_PRESS_SET, UI_PRESS_SET) false;'),
+    ('ui/cursor.c', '    return in->nev > 0 || UI_PRESSES(UI_PRESS_SET, UI_PRESS_SET) false;', '    return in->nev > 0 || UI_PRESSES(UI_PRESS_SET, UI_PRESS_SKIP) false;'),
 ]

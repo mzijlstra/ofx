@@ -15,7 +15,7 @@ static int bmp_rows(int h)
 // The panel's list as the file is now (after a change, or opened): the cursor on line at.
 static void bmp_refresh(int at)
 {
-    app.ui.bm_total = bmarks.n;
+    app.ui.fact.bm_total = bmarks.n;
     ui_set(&app.ui.bmp_list, bmarks.n, at < 0 ? 0 : at >= bmarks.n ? bmarks.n - 1 : at);
 }
 

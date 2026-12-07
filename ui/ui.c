@@ -146,14 +146,7 @@ typedef struct {
     int     modal;       // a modal panel's button (F5.1): UI_MODAL_*, 0 for none
     int     backs, forwards;   // presses of the mouse's back and forward buttons
     Str     paste;       // the clipboard's text for a Ctrl+V in an edit line (gui/ reads it first)
-    int     crumb_n;     // the path buttons there are, and the rightmost one shown (F5.2)
-    int     crumb_last;
-    // The job rows (F5.3): each running job's id, top row first; a row's × clicked (its place), -1
-    // for none; and how many jobs there are in all, running and waiting.
-    int     job_n;
-    int     job_id[UI_JOB_ROWS];
-    int     job_x;
-    int     jobs_all;
+    int     job_x;       // a job row's × clicked (its place, F5.3), -1 for none
     int     side_mode;   // a sidebar mode button clicked (a SideMode, F6), -1 for none
     int     side_twisty; // a tree row's open/close mark clicked (its row on screen), -1 for none
     int     side_eject;  // a drive's eject button clicked (its row on screen, F6.1), -1 for none
@@ -171,14 +164,6 @@ typedef struct {
     int     ctx_side, ctx_crumb;
     int     ctx_tab;     // a tab (its place in the bar), -1 for none (F8)
     int     prop_box;    // a checkbox of the Properties panel's grid pressed (0..8, F7.2), -1 for none
-    // Open With (F7.3): the apps gui/ lists, in its order (their names, which the filter
-    // matches); a toggle pressed (UI_TOGGLE_*), 0 for none (its rows and field: pick_row below).
-    const Str *app_name;
-    isize   app_n;
-    // The branches panel (F12 step 6): every branch gui/ has, in the menu's order (their names,
-    // which the filter matches).
-    const Str *br_name;
-    isize   br_names;
     // A picker panel's (Open With's or the branches'): a row pressed or double-clicked (its place on
     // screen), the field pressed (-1, false: none); and the wheel's notches over a panel's list
     // (theirs, or Keyboard Shortcuts'), as wheel.
@@ -197,6 +182,55 @@ typedef struct {
     int     find_step;   // its chevrons: -1 the previous match, 1 the next, 0 none
     int     login_field; // Connect's question (F16 step 4): a field pressed (UI_LOGIN_*), -1 for none
 } UiInput;
+
+// What only gui/ knows and ui/ reads, in one place (plan.md "After the line icons" step 3: half of
+// it came in UiInput, half was written into Ui, and a fresh UiInput said "no path buttons, no
+// jobs"). gui/ writes them: the folder's as it loads (can_write), the rest each frame (input_feed
+// before ui_handle, menu_facts as it draws). ui/ never writes them.
+typedef struct {
+    bool   can_write;   // the folder shown takes new files (the File menu's Create entries, F7.1)
+    // For the Edit, View and Go entries ui/ greys or marks (F7.4): an undo to make, history back
+    // and forward, a folder above, files to paste, hidden files shown; a tab closed in this session
+    // to open again (F11); ofx-clean --all running (Clear Previews… waits, F12).
+    bool   can_undo, can_back, can_forward, can_up, can_paste, shows_hidden, can_reopen, clearing;
+    // The cursor's entry is a link that leads somewhere, a folder that is a bookmark already (F8), a
+    // result found inside files (F9 step 4: it has a line).
+    bool   sel_link, sel_bm, sel_hit;
+    // The sidebar row of the folder shown (its place, or its tree row), where Tab puts the cursor;
+    // -1 for none (Michael, 2026-10-29).
+    isize  side_here;
+    int    tab_at, tab_n;   // the tabs: the current one's place, how many (F8's tab menu)
+    // The Bookmarks menu (F7.5): how many local bookmarks it lists (at most UI_MENU_BOOKMARKS), the
+    // one that is the folder shown (-1 none), and whether that folder can be bookmarked (not one
+    // already, not the trash view, the file not full); the file's lines (Edit Bookmarks lists them
+    // all); the local bookmarks the menu doesn't list (0: none), the first one's line.
+    int    bm_n, bm_here;
+    bool   can_bookmark;
+    int    bm_total;
+    int    bm_more, bm_more_at;
+    // The branch menu (F12 step 5b): whether the button is there (a folder in a repository), how
+    // many branches it lists (at most UI_MENU_BRANCHES), the one checked out (-1 none), whether a
+    // note shows instead (reading them, or none found); all of them (the panel's; "All branches…
+    // (N)" when more than the menu's 8, step 6).
+    bool   branch_on, br_note;
+    int    br_n, br_here;
+    int    br_total;
+    int    crumb_n;      // the path buttons there are, and the rightmost one shown (F5.2)
+    int    crumb_last;
+    // The job rows (F5.3): each running job's id, top row first; how many jobs there are in all,
+    // running and waiting.
+    int    job_n;
+    int    job_id[UI_JOB_ROWS];
+    int    jobs_all;
+    // Open With (F7.3): the apps gui/ lists, in its order (their names, which the filter matches);
+    // NULL while its panel isn't up.
+    const Str *app_name;
+    isize  app_n;
+    // The branches panel (F12 step 6): every branch gui/ has, in the menu's order; NULL while
+    // neither the panel nor the branch menu is up.
+    const Str *br_name;
+    isize  br_names;
+} UiFacts;
 
 typedef enum {
     UA_NONE, UA_OPEN, UA_PARENT, UA_TERMINAL, UA_HOMEDIR, UA_BACK, UA_FORWARD, UA_HIDDEN, UA_SORT, UA_PLACE,
@@ -830,7 +864,6 @@ typedef struct {
     UiView view;
     bool   empty_asking;     // "Empty the trash?" up
     bool   clear_asking;     // "Delete all N previews?" up (View → Clear Previews…, F12)
-    bool   clearing;         // gui/ says ofx-clean --all runs: Clear Previews… waits
     int    restore_n;        // "Bring back the N other windows?" up (F11 step 3): their number, 0 none
     // The search view's field's text (find's toggles apply), and search_edited when the text or a
     // toggle changed (gui/ searches again 150 ms after the last change, and clears it).
@@ -843,16 +876,11 @@ typedef struct {
     UiMatchOpts inside_opts;
     bool   search_was_inside;   // "Containing" had the keys last: Ctrl+K and Ctrl+Shift+F go back there
     // The menu bar (F7.1): a menu open, and its entry marked (-1: none, as a menu the pointer
-    // opened). gui/ says whether the folder shown takes new files.
+    // opened).
     bool   menu_on;
     int    menu;
     int    menu_at;
     UiFocus menu_field;   // the search view's field it took the keys from (Esc gives them back), else LIST
-    bool   can_write;
-    // What only gui/ knows, for the Edit, View and Go entries it greys or marks (F7.4), set each
-    // frame: an undo to make, history back and forward, a folder above, files to paste, hidden
-    // files shown.
-    bool   can_undo, can_back, can_forward, can_up, can_paste, shows_hidden;
     bool   perms_cols;   // the list's Owner and Permissions columns shown (gui/ reads it from the state)
     bool   group_col;    // and Group between them (View → Show Group, 2026-10-27; only with perms_cols)
     // The menu bar hidden (View → Show Menu unchecked, 2026-10-27; gui/ reads it from the state); the
@@ -863,12 +891,6 @@ typedef struct {
     // A right-click menu (F8): its entry is one folder (Open in New Tab), and a key opened it (gui/
     // places it under the cursor, not at the pointer).
     bool   ctx_dir, ctx_key, ctx_one;
-    // From gui/ each frame (menu_facts): the cursor's entry is a link that leads somewhere, a
-    // folder that is a bookmark already (F8), a result found inside files (F9 step 4: it has a line).
-    bool   sel_link, sel_bm, sel_hit;
-    // From gui/ each frame: the sidebar row of the folder shown (its place, or its tree row), where
-    // Tab puts the cursor; -1 for none (Michael, 2026-10-29).
-    isize  side_here;
     // A folder elsewhere's menu (F8): the sidebar row (absolute) or path button it is on (the other
     // -1); and from gui/ as it opens (ctx_facts): it is the trash, a place (no Cut or Copy: a bookmark
     // isn't the folder to move), its bookmark's line in the file and how many lines (-1: not a
@@ -878,22 +900,7 @@ typedef struct {
     bool   ctx_bmed, ctx_full;
     bool   ctx_w;   // the folder (either menu's, as it opens) takes new files: Paste Into Folder
     int    ctx_bmk, ctx_bms;
-    // The tabs, from gui/ each frame (menu_facts): the current one's place, how many (F8's tab menu).
-    int    tab_at, tab_n;
-    bool   can_reopen;      // a tab closed in this session to open again (F11)
-    // The Bookmarks menu (F7.5), from gui/ too: how many local bookmarks it lists (at most
-    // UI_MENU_BOOKMARKS), the one that is the folder shown (-1 none), and whether that folder can be
-    // bookmarked (not one already, not the trash view, the file not full).
-    int    bm_n, bm_here;
-    bool   can_bookmark;
-    int    bm_total;         // the file's lines (Edit Bookmarks lists them all)
-    int    bm_more, bm_more_at;   // the local bookmarks the menu doesn't list (0: none), the first one's line
-    // The branch menu (F12 step 5b), from gui/ too: whether the button is there (a folder in a
-    // repository), how many branches it lists (at most UI_MENU_BRANCHES), the one checked out (-1
-    // none), and whether a note shows instead (reading them, or none found).
-    bool   branch_on, br_note;
-    int    br_n, br_here;
-    int    br_total;   // all of them (the panel's; "All branches… (N)" when more than the menu's 8, step 6)
+    UiFacts fact;   // what gui/ says (above)
     // The panel up, one at most (F11 review, 2026-11-02: six flags before, kept apart by hand).
     UiPanel panel;
     // Edit Bookmarks (F7.5, UI_PANEL_BM): its list (the file's lines); its rename field open, the
@@ -1002,7 +1009,7 @@ static bool ui_view_allows(UiView v, UiActionKind k)
     }
 }
 
-// Whether kind writes in the folder shown, which must then be writable (Ui.can_write): paste and
+// Whether kind writes in the folder shown, which must then be writable (Ui.fact.can_write): paste and
 // the new entries; a rename, a duplicate, a link, a trash, a delete and a cut (its move deletes)
 // too, except in a search, where each is in its result's own folder (F9), and a delete in the
 // trash view, which is the trash's (step 3 review, 2026-11-03).
@@ -1022,7 +1029,7 @@ static bool ui_view_writes(UiView v, UiActionKind k)
 // their keys went on and failed there).
 static bool ui_allows(const Ui *u, UiActionKind k)
 {
-    return ui_view_allows(u->view, k) && (u->can_write || !ui_view_writes(u->view, k));
+    return ui_view_allows(u->view, k) && (u->fact.can_write || !ui_view_writes(u->view, k));
 }
 
 // a, or why it can't be done now (gui/ says so in the status line).
@@ -1062,6 +1069,26 @@ static UiKey ui_unshift(UiKey k)
     case UK_SEL_DOWN: return UK_DOWN;
     default: return k;
     }
+}
+
+// The text bars' fields (UiField): the focus that is each one's, and when each is there.
+static const UiFocus UI_FIELD_FOCUS[UI_FIELDS] = { UI_FOCUS_FIND, UI_FOCUS_SEARCH, UI_FOCUS_INSIDE };
+
+static bool ui_field_shown(const Ui *u, UiField f)
+{
+    switch (f) {
+    case UI_FIELD_FIND: return u->finding;
+    case UI_FIELD_SEARCH: return u->view == UI_VIEW_SEARCH;
+    case UI_FIELD_INSIDE: return u->view == UI_VIEW_SEARCH && u->search_inside;
+    default: return false;
+    }
+}
+
+// Whether text bar field f has the keys: its focus, and the field there (plan.md "After the line
+// icons" step 3: five places wrote the pair by hand, `focus == FIND && finding` and the rest).
+static bool ui_field_has_keys(const Ui *u, UiField f)
+{
+    return u->focus == UI_FIELD_FOCUS[f] && ui_field_shown(u, f);
 }
 
 // f gives the keys back to the list, if it has them.
@@ -1120,12 +1147,33 @@ static void ui_panel_close(Ui *u, UiPanel p)
     if (u->panel == p) u->panel = UI_PANEL_NONE;
 }
 
+// Every press a UiInput can carry, with its value for none, listed once (plan.md "After the line
+// icons" step 3: ui_input_none, ui_input_acts and ui_handle's clicked each listed them by hand). C
+// is a click in the window's own areas (the files, the sidebar, the headers, the top bar, the
+// tabs), which also takes the keyboard off the path buttons and the job rows; P any other press.
+// Every one of them is input that acts (ui_input_acts). Not here: the list's wheel (it scrolls, it
+// doesn't act), and what a press carries with it (crumb, click_mods, field_toggle).
+#define UI_PRESSES(C, P) \
+    C(click, -1) C(dclick, -1) C(side_click, -1) C(header, -1) C(bar, UB_NONE) C(tab_click, -1) C(tab_close, -1) \
+    C(mid_row, -1) C(mid_side, -1) C(mid_crumb, -1) \
+    P(modal, 0) P(backs, 0) P(forwards, 0) P(job_x, -1) P(side_mode, -1) P(side_twisty, -1) P(side_eject, -1) \
+    P(zoom_wheel, 0) P(zoom_to, -1) P(menu_title, -1) P(menu_item, -1) P(menu_away, false) P(ctx_row, -1) \
+    P(ctx_here, false) P(ctx_side, -1) P(ctx_crumb, -1) P(ctx_tab, -1) P(prop_box, -1) P(pick_row, -1) \
+    P(pick_drow, -1) P(pick_field, false) P(panel_wheel, 0) P(toggle, 0) P(find_x, false) P(find_step, 0) \
+    P(field, -1) P(inside_btn, false) P(bmp_row, -1) P(bmp_drow, -1) P(bmp_btn, 0) P(login_field, -1)
+#define UI_PRESS_NONE(f, none) .f = (none),
+#define UI_PRESS_SET(f, none) in->f != (none) ||
+#define UI_PRESS_SKIP(f, none)
+
 static UiInput ui_input_none(void)
 {
-    return (UiInput){ .click = -1, .dclick = -1, .side_click = -1, .header = -1, .click_mods = 0, .bar = UB_NONE, .crumb = -1,
-                      .tab_click = -1, .tab_close = -1, .mid_row = -1, .mid_side = -1, .mid_crumb = -1, .modal = 0, .job_x = -1, .side_mode = -1, .side_twisty = -1, .side_eject = -1,
-                      .zoom_to = -1, .menu_title = -1, .menu_item = -1, .ctx_row = -1, .ctx_side = -1, .ctx_crumb = -1, .ctx_tab = -1, .prop_box = -1, .pick_row = -1, .pick_drow = -1, .bmp_row = -1, .bmp_drow = -1,
-                      .field = -1, .login_field = -1 };
+    return (UiInput){ UI_PRESSES(UI_PRESS_NONE, UI_PRESS_NONE) .crumb = -1 };
+}
+
+// Whether in holds a click in the window's own areas (UI_PRESSES' C).
+static bool ui_input_clicks(const UiInput *in)
+{
+    return UI_PRESSES(UI_PRESS_SET, UI_PRESS_SKIP) false;
 }
 
 #include "keys.c"

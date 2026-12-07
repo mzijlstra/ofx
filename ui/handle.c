@@ -11,18 +11,7 @@ static Sort ui_sort_click(Sort s, SortKey k)
 
 // ---- the search view's field (F9) -----------------------------------------------------------
 
-// The text bars' fields (UiField): when each is there, its toggles, the focus that is its.
-static const UiFocus UI_FIELD_FOCUS[UI_FIELDS] = { UI_FOCUS_FIND, UI_FOCUS_SEARCH, UI_FOCUS_INSIDE };
-
-static bool ui_field_shown(const Ui *u, UiField f)
-{
-    switch (f) {
-    case UI_FIELD_FIND: return u->finding;
-    case UI_FIELD_SEARCH: return u->view == UI_VIEW_SEARCH;
-    case UI_FIELD_INSIDE: return u->view == UI_VIEW_SEARCH && u->search_inside;
-    default: return false;
-    }
-}
+// The text bars' fields: UI_FIELD_FOCUS, ui_field_shown and ui_field_has_keys (ui.c); their toggles.
 
 static UiMatchOpts *ui_field_opts(Ui *u, UiField f)
 {
@@ -53,7 +42,7 @@ static bool ui_search_event(Ui *u, UiEvent e, const UiInput *in)
         return true;
     }
     if (e.key == UK_TAB && u->search_inside) return u->focus = inside ? UI_FOCUS_SEARCH : UI_FOCUS_INSIDE, u->search_was_inside = !inside, true;
-    if (e.cmd == UK_CRUMBS) return u->focus = UI_FOCUS_LIST, ui_crumbs_focus(u, in), true;   // (Ctrl+K again: on to the path buttons, as Ctrl+J from the find bar goes on to the jobs)
+    if (e.cmd == UK_CRUMBS) return u->focus = UI_FOCUS_LIST, ui_crumbs_focus(u), true;   // (Ctrl+K again: on to the path buttons, as Ctrl+J from the find bar goes on to the jobs)
     UiLine l = inside ? ui_inside_line(u) : ui_search_line(u);
     if (ui_line_copies_nothing(l, e)) return u->focus = UI_FOCUS_LIST, false;   // (the cursor's result)
     UiLineHit h = ui_line_key(u, l, e, in->paste);
@@ -100,7 +89,7 @@ static bool ui_find_event(Ui *u, UiNames names, UiEvent e, const UiInput *in)
     if (h) return true;
     if (e.cmd == UK_JOBS) {
         ui_find_leave(u);
-        if (in->job_n > 0) u->focus = UI_FOCUS_JOBS, u->job_at = 0;
+        if (u->fact.job_n > 0) u->focus = UI_FOCUS_JOBS, u->job_at = 0;
         return true;
     }
     if (e.cmd == UK_FIND) return true;
@@ -141,14 +130,14 @@ static bool ui_handle_panels(Ui *u, UiNames names, const UiInput *in, UiOnTop on
         }
         if (in->toggle >= 1 && in->toggle <= UI_TOGGLES) {
             u->ow_opts = ui_toggle(u->ow_opts, in->toggle);
-            ui_picker_filter(u, UI_PANEL_OW, in);
+            ui_picker_filter(u, UI_PANEL_OW);
             return *out = UI_NONE, true;
         }
     }
     // A picker's press (ui_pick_press: a double click chooses).
     UiPanel pk = ui_picker_on(on);
     if (pk != UI_PANEL_NONE) {
-        if ((d = ui_pick_press(ui_pick_of(u, pk), in))) return *out = ui_picker_do(u, pk, d, in), true;
+        if ((d = ui_pick_press(ui_pick_of(u, pk), in))) return *out = ui_picker_do(u, pk, d), true;
     } else if (on == UI_ON_BM) {
         // Edit Bookmarks (F7.5): a row takes the cursor (a double click goes there), a button acts on
         // it as its key does, Close closes; the rename field takes no press (its own keys only).
@@ -209,15 +198,14 @@ static bool ui_handle_pointer(Ui *u, UiNames names, const UiInput *in, UiOnTop o
     // First, whatever returns below (code-health review, 2026-11-06: a menu's or a panel's press
     // returned before them):
     // The job rows: the mark kept on a row there is; none left, no keyboard there.
-    if (u->job_at >= in->job_n) u->job_at = in->job_n - 1;
+    if (u->job_at >= u->fact.job_n) u->job_at = u->fact.job_n - 1;
     if (u->job_at < 0) u->job_at = 0;
-    if (in->job_n <= 0) ui_unfocus(u, UI_FOCUS_JOBS);
+    if (u->fact.job_n <= 0) ui_unfocus(u, UI_FOCUS_JOBS);
     // A click anywhere gives the path buttons' keyboard back; so does their going.
-    bool clicked = in->click >= 0 || in->dclick >= 0 || in->side_click >= 0 || in->header >= 0 || in->bar != UB_NONE ||
-                   in->tab_click >= 0 || in->tab_close >= 0 || in->mid_row >= 0 || in->mid_side >= 0 || in->mid_crumb >= 0;
-    if (clicked || in->crumb_n <= 0) ui_unfocus(u, UI_FOCUS_CRUMBS);
+    bool clicked = ui_input_clicks(in);
+    if (clicked || u->fact.crumb_n <= 0) ui_unfocus(u, UI_FOCUS_CRUMBS);
     if (clicked) ui_unfocus(u, UI_FOCUS_JOBS);
-    if (u->focus == UI_FOCUS_CRUMBS && u->crumb_at > in->crumb_n - 1 + u->branch_on) u->crumb_at = in->crumb_n - 1 + u->branch_on;   // (crumb_n: the branch button, F12 step 5c)
+    if (u->focus == UI_FOCUS_CRUMBS && u->crumb_at > u->fact.crumb_n - 1 + u->fact.branch_on) u->crumb_at = u->fact.crumb_n - 1 + u->fact.branch_on;   // (crumb_n: the branch button, F12 step 5c)
     // The menu bar (F7.1): a title opens its menu or closes it; while a menu is open a press on one
     // of its entries picks it (one that can't be picked keeps the menu open), and a press anywhere
     // else only closes it.
@@ -256,17 +244,17 @@ static bool ui_handle_pointer(Ui *u, UiNames names, const UiInput *in, UiOnTop o
         ui_folder_open(u, u->side.sel, -1, false);
         return *out = UI_NONE, true;
     }
-    if (!prompt && in->ctx_crumb >= 0 && in->ctx_crumb < in->crumb_n) {
+    if (!prompt && in->ctx_crumb >= 0 && in->ctx_crumb < u->fact.crumb_n) {
         ui_folder_open(u, -1, in->ctx_crumb, false);
         return *out = UI_NONE, true;
     }
     // On a tab: its menu, the tab shown (gui/ shows it; the menu acts on the current one).
-    if (!prompt && in->ctx_tab >= 0 && in->ctx_tab < u->tab_n) {
+    if (!prompt && in->ctx_tab >= 0 && in->ctx_tab < u->fact.tab_n) {
         ui_menu_open(u, UI_CTX_TAB, false);   // (it closes an edit line, as the bar's menus do)
         return *out = (UiAction){ UA_TAB_SHOW, in->ctx_tab, false }, true;
     }
-    if (!prompt && in->job_x >= 0 && in->job_x < in->job_n) {
-        u->cancel_asking = true, u->cancel_id = in->job_id[in->job_x];
+    if (!prompt && in->job_x >= 0 && in->job_x < u->fact.job_n) {
+        u->cancel_asking = true, u->cancel_id = u->fact.job_id[in->job_x];
         return *out = UI_NONE, true;
     }
     // A modal panel's buttons: as the keys they stand for.
@@ -375,7 +363,7 @@ static const struct { UiKey key; UiActionKind kind; int arg; bool gated, files; 
 // A command in the files or the sidebar (ui_handle), Shift taken off the moves (shifted, and
 // shift_enter for Shift+Enter); ch the key's character (Alt+1 .. Alt+9's digit). True when it asks
 // gui/ for something (*out); *extend is where a Shift move starts.
-static bool ui_list_key(Ui *u, UiNames names, const UiInput *in, UiKey key, u32 ch, bool shifted, bool shift_enter, isize *extend, UiAction *out)
+static bool ui_list_key(Ui *u, UiNames names, UiKey key, u32 ch, bool shifted, bool shift_enter, isize *extend, UiAction *out)
 {
     UiList *l = &u->list;
     bool files = l->n > 0 && u->focus != UI_FOCUS_SIDE;
@@ -467,7 +455,7 @@ static bool ui_list_key(Ui *u, UiNames names, const UiInput *in, UiKey key, u32 
         }
         // The cursor on the folder shown's row, else the first row (Michael, 2026-10-29).
         u->focus = u->side.n > 0 ? UI_FOCUS_SIDE : UI_FOCUS_LIST;
-        if (u->focus == UI_FOCUS_SIDE) u->side.sel = u->side_here > 0 && u->side_here < u->side.n ? u->side_here : 0, ui_side_settle(u, 1);
+        if (u->focus == UI_FOCUS_SIDE) u->side.sel = u->fact.side_here > 0 && u->fact.side_here < u->side.n ? u->fact.side_here : 0, ui_side_settle(u, 1);
         break;
     case UK_ESC:
         // The selection, then the sidebar's keyboard (a job is cancelled from its row, F5.3).
@@ -510,11 +498,11 @@ static bool ui_list_key(Ui *u, UiNames names, const UiInput *in, UiKey key, u32 
         return *out = ui_view_act(u, (UiAction){ UA_COPY_PATH, 0, false }), true;
     case UK_CRUMBS:   // in a search, its field first (then on to the path buttons from there)
         if (u->view == UI_VIEW_SEARCH) ui_search_back(u);
-        else ui_crumbs_focus(u, in);
+        else ui_crumbs_focus(u);
         break;
     case UK_JOBS:   // the find bar first when it is open, then the job rows (Michael, 2026-10-26)
         if (u->finding) u->focus = UI_FOCUS_FIND;
-        else if (in->job_n > 0) u->focus = UI_FOCUS_JOBS, u->job_at = 0;
+        else if (u->fact.job_n > 0) u->focus = UI_FOCUS_JOBS, u->job_at = 0;
         break;
     case UK_PROPERTIES: return *out = ui_props_open(u, UI_PROPS_MARKED), true;
     case UK_SEARCH: return *out = ui_search_open(u), true;
@@ -536,7 +524,7 @@ static bool ui_panel_key(Ui *u, UiOnTop on, UiEvent e, const UiInput *in, UiActi
     switch (on) {
     case UI_ON_PROPS: *out = ui_props_event(u, e); return true;
     case UI_ON_OW: *out = ui_ow_event(u, e, in); return true;
-    case UI_ON_BRANCHES: *out = ui_picker_do(u, ui_picker_on(on), ui_pick_key(u, ui_pick_of(u, ui_picker_on(on)), e, in), in); return true;
+    case UI_ON_BRANCHES: *out = ui_picker_do(u, ui_picker_on(on), ui_pick_key(u, ui_pick_of(u, ui_picker_on(on)), e, in)); return true;
     case UI_ON_BM: *out = ui_bmp_event(u, e, in->paste); return true;
     case UI_ON_KEYS: ui_keys_event(u, e, in->paste); return true;
     case UI_ON_LOGIN: *out = ui_login_event(u, e, in->paste); return true;
@@ -549,11 +537,11 @@ static bool ui_panel_key(Ui *u, UiOnTop on, UiEvent e, const UiInput *in, UiActi
 
 // Ctrl+Q, File → Close All Windows (F7.1): every window closes, this one at once, or asked first
 // while jobs run or wait (the others asked anyway).
-static UiAction ui_quit_all(Ui *u, const UiInput *in)
+static UiAction ui_quit_all(Ui *u)
 {
     u->menu_on = false;
-    if (in->jobs_all > 0) u->quit_asking = true, u->cancel_asking = false;
-    return (UiAction){ UA_CLOSE_ALL, 0, in->jobs_all <= 0 };
+    if (u->fact.jobs_all > 0) u->quit_asking = true, u->cancel_asking = false;
+    return (UiAction){ UA_CLOSE_ALL, 0, u->fact.jobs_all <= 0 };
 }
 
 // ui_handle's frame, between the pickers' first filtering.
@@ -565,7 +553,7 @@ static UiAction ui_handle_frame(Ui *u, UiNames names, const UiInput *in)
     // F7.1 review). At once, or asked first when jobs run or wait.
     for (int k = 0; k < in->nev && !u->quit_asking; k++)
         if (in->ev[k].key == UK_QUIT) {   // (asking closes a menu: below)
-            if (in->jobs_all <= 0) return (UiAction){ UA_QUIT, 0, false };
+            if (u->fact.jobs_all <= 0) return (UiAction){ UA_QUIT, 0, false };
             u->quit_asking = true, u->cancel_asking = false;
         }
     // The panels F5.3 adds: the queue full (any key or OK), quit, cancel a job; Empty Trash, the
@@ -595,7 +583,7 @@ static UiAction ui_handle_frame(Ui *u, UiNames names, const UiInput *in)
         // review: `key = q close-all` and a q in the rename line, or y at "Delete for good?", closed
         // every window).
         if (e.key == UK_NONE && e.ch && (ui_line_active(u, NULL) || ui_on_top(u) != UI_ON_NONE || u->menu_on)) e.cmd = UK_NONE;
-        if (e.cmd == UK_QUIT_ALL && !u->quit_asking) return ui_quit_all(u, in);
+        if (e.cmd == UK_QUIT_ALL && !u->quit_asking) return ui_quit_all(u);
         on = ui_on_top(u), prompt = on != UI_ON_NONE;   // (an earlier key may have opened or closed one)
         if (ui_is_question(on)) {   // Enter and y say yes, Esc and n no; the rest is ignored
             bool answered, yes = ui_yes_no(e, &answered);
@@ -613,8 +601,8 @@ static UiAction ui_handle_frame(Ui *u, UiNames names, const UiInput *in)
         // Shift+F10 and the Menu key (F8): the cursor's menu, or the folder shown's in an empty one,
         // while the files have the keys (an edit or find line keeps them); the sidebar's cursor's,
         // or the path button's, while they have them.
-        if (!prompt && !u->menu_on && e.cmd == UK_CONTEXT && u->focus != UI_FOCUS_EDIT && !(u->focus == UI_FOCUS_FIND && u->finding) && u->focus != UI_FOCUS_JOBS) {
-            if (u->focus == UI_FOCUS_CRUMBS && u->crumb_at >= in->crumb_n) ui_branch_open(u, true);   // (the branch button's)
+        if (!prompt && !u->menu_on && e.cmd == UK_CONTEXT && u->focus != UI_FOCUS_EDIT && !ui_field_has_keys(u, UI_FIELD_FIND) && u->focus != UI_FOCUS_JOBS) {
+            if (u->focus == UI_FOCUS_CRUMBS && u->crumb_at >= u->fact.crumb_n) ui_branch_open(u, true);   // (the branch button's)
             else if (u->focus == UI_FOCUS_CRUMBS) ui_folder_open(u, -1, u->crumb_at, true);
             else if (u->focus == UI_FOCUS_SIDE && u->side.n > 0 && !ui_side_head(u, u->side.sel)) ui_folder_open(u, u->side.sel, -1, true);
             else if (u->focus != UI_FOCUS_SIDE) ui_ctx_open(u, u->list.n > 0 ? UI_CTX_ENTRY : UI_CTX_HERE, names, true);
@@ -626,7 +614,7 @@ static UiAction ui_handle_frame(Ui *u, UiNames names, const UiInput *in)
                 if (a.kind != UA_NONE) return a;
                 if (!u->menu_cmd) continue;
                 e = (UiEvent){ UK_CMD, 0, u->menu_cmd }, u->menu_cmd = UK_NONE;   // an entry picked runs its command, here
-                if (e.cmd == UK_QUIT_ALL && !u->quit_asking) return ui_quit_all(u, in);   // (read above, before the menus)
+                if (e.cmd == UK_QUIT_ALL && !u->quit_asking) return ui_quit_all(u);   // (read above, before the menus)
             }
         }
         if (ui_panel_key(u, on, e, in, &out)) {   // a panel up takes every key
@@ -643,7 +631,7 @@ static UiAction ui_handle_frame(Ui *u, UiNames names, const UiInput *in)
             continue;
         }
         if (u->focus == UI_FOCUS_EDIT && u->edit_path && e.cmd == UK_CRUMBS) {   // from the location line: it closes
-            ui_crumbs_focus(u, in);   // (no path buttons: the line stays)
+            ui_crumbs_focus(u);   // (no path buttons: the line stays)
             continue;
         }
         if (u->focus == UI_FOCUS_EDIT) {
@@ -657,18 +645,18 @@ static UiAction ui_handle_frame(Ui *u, UiNames names, const UiInput *in)
             ui_search_inside(u, !u->search_inside);
             continue;
         }
-        if ((u->focus == UI_FOCUS_SEARCH || (u->focus == UI_FOCUS_INSIDE && u->search_inside)) && u->view == UI_VIEW_SEARCH && ui_search_event(u, e, in))
+        if ((ui_field_has_keys(u, UI_FIELD_SEARCH) || ui_field_has_keys(u, UI_FIELD_INSIDE)) && ui_search_event(u, e, in))
             continue;
         // The find bar's likewise (2026-10-28), after the questions and a clash.
-        if (u->focus == UI_FOCUS_FIND && u->finding && ui_find_event(u, names, e, in)) continue;
+        if (ui_field_has_keys(u, UI_FIELD_FIND) && ui_find_event(u, names, e, in)) continue;
         if (u->focus == UI_FOCUS_CRUMBS) {
             UiAction a;
-            if (ui_crumbs_event(u, in, e, &a)) {
+            if (ui_crumbs_event(u, e, &a)) {
                 if (a.kind != UA_NONE) return a;
                 continue;
             }
         }
-        if (u->focus == UI_FOCUS_JOBS && ui_jobs_event(u, in, e)) continue;
+        if (u->focus == UI_FOCUS_JOBS && ui_jobs_event(u, e)) continue;
         // The files and the sidebar read the command (F15). Outside an edit line and the path
         // buttons, Shift doesn't change Enter; with a move in the files (arrows, Home, End, or H, J,
         // K, L: here, after the questions, a clash and the find bar took their letters) it selects
@@ -676,17 +664,17 @@ static UiAction ui_handle_frame(Ui *u, UiNames names, const UiInput *in)
         bool shifted = ui_unshift(e.cmd) != e.cmd;
         bool shift_enter = e.cmd == UK_SHIFT_ENTER;   // Open With in the files
         UiKey cmd = shift_enter ? UK_ENTER : ui_unshift(e.cmd);
-        if (ui_list_key(u, names, in, cmd, e.ch, shifted, shift_enter, &extend, &out)) return out;
+        if (ui_list_key(u, names, cmd, e.ch, shifted, shift_enter, &extend, &out)) return out;
     }
     return UI_NONE;
 }
 
 // A picker panel up and not yet filtered: filtered once gui/ gives its names (Open With's apps come
 // a frame or more after it opens).
-static void ui_picks_fresh(Ui *u, const UiInput *in)
+static void ui_picks_fresh(Ui *u)
 {
-    UiPicker k = ui_picker(u, u->panel, in);
-    if (k.pick && k.pick->fresh && k.names) ui_picker_filter(u, u->panel, in);
+    UiPicker k = ui_picker(u, u->panel);
+    if (k.pick && k.pick->fresh && k.names) ui_picker_filter(u, u->panel);
 }
 
 // One frame's input. Clicks first, then the events in order up to the first that asks gui/ for
@@ -698,8 +686,8 @@ static void ui_picks_fresh(Ui *u, const UiInput *in)
 // (2026-11-03: it stayed blank until the pointer moved).
 static UiAction ui_handle(Ui *u, UiNames names, const UiInput *in)
 {
-    ui_picks_fresh(u, in);
+    ui_picks_fresh(u);
     UiAction a = ui_handle_frame(u, names, in);
-    ui_picks_fresh(u, in);
+    ui_picks_fresh(u);
     return a;
 }

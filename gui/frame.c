@@ -96,38 +96,38 @@ static void layout_tip(int w)
 // counts as holding files; without one, ofx's own copy does.
 static void menu_facts(void)
 {
-    Ui *u = &app.ui;
-    u->can_undo = undo.kind != UNDO_NONE && undo.n > 0;
-    u->can_back = hist.nback > 0, u->can_forward = hist.nfwd > 0;
-    u->can_reopen = closed_tabs.n > 0;   // (F11)
-    u->can_up = view_can_up();
-    u->can_paste = clip.ok || own.n > 0;
-    u->shows_hidden = app.show_hidden;
-    u->bm_n = 0, u->bm_here = -1;
-    for (int i = 0; i < bmarks.n && u->bm_n < UI_MENU_BOOKMARKS; i++) {
+    Ui *u = &app.ui;   // (its UiFacts: input_feed writes the rest, main.c)
+    u->fact.can_undo = undo.kind != UNDO_NONE && undo.n > 0;
+    u->fact.can_back = hist.nback > 0, u->fact.can_forward = hist.nfwd > 0;
+    u->fact.can_reopen = closed_tabs.n > 0;   // (F11)
+    u->fact.can_up = view_can_up();
+    u->fact.can_paste = clip.ok || own.n > 0;
+    u->fact.shows_hidden = app.show_hidden;
+    u->fact.bm_n = 0, u->fact.bm_here = -1;
+    for (int i = 0; i < bmarks.n && u->fact.bm_n < UI_MENU_BOOKMARKS; i++) {
         if (!bmarks.b[i].path[0]) continue;
-        if (strcmp(bmarks.b[i].path, app.cwd) == 0) u->bm_here = u->bm_n;
-        u->bm_n++;
+        if (strcmp(bmarks.b[i].path, app.cwd) == 0) u->fact.bm_here = u->fact.bm_n;
+        u->fact.bm_n++;
     }
-    u->can_bookmark = u->view == UI_VIEW_FOLDER && !bmarks.full && bm_find(&bmarks, app.cwd) < 0 && (!app.cwd_uri[0] || bm_find_uri(&bmarks, app.cwd_uri) < 0);
+    u->fact.can_bookmark = u->view == UI_VIEW_FOLDER && !bmarks.full && bm_find(&bmarks, app.cwd) < 0 && (!app.cwd_uri[0] || bm_find_uri(&bmarks, app.cwd_uri) < 0);
     // The cursor's entry (F8): a link that leads somewhere (Follow Link); a folder bookmarked already.
     const Entry *e = app.have_list && u->list.n > 0 && u->list.sel < app.list.n ? &app.list.e[u->list.sel] : NULL;
     char p[PATH_MAX];
-    u->sel_link = e && (e->kind == K_LINK_FILE || e->kind == K_LINK_DIR);
-    u->sel_hit = e && e->hit;   // (F9 step 4: Open at Line)
-    u->side_here = u->side_mode == SIDE_PLACES ? app.place_cur : u->side_mode == SIDE_TREE ? tree_find_near(&tree, str_from_c(app.cwd)) : -1;
-    u->sel_bm = e && kind_is_dir(e->kind) && entry_path(u->list.sel, p, sizeof p) && bm_find(&bmarks, p) >= 0;
-    u->tab_at = tabbar.cur, u->tab_n = tabbar.n;   // (the tab menu's moves, F8)
-    u->bm_total = bmarks.n, u->bm_more = 0, u->bm_more_at = -1;
+    u->fact.sel_link = e && (e->kind == K_LINK_FILE || e->kind == K_LINK_DIR);
+    u->fact.sel_hit = e && e->hit;   // (F9 step 4: Open at Line)
+    u->fact.side_here = u->side_mode == SIDE_PLACES ? app.place_cur : u->side_mode == SIDE_TREE ? tree_find_near(&tree, str_from_c(app.cwd)) : -1;
+    u->fact.sel_bm = e && kind_is_dir(e->kind) && entry_path(u->list.sel, p, sizeof p) && bm_find(&bmarks, p) >= 0;
+    u->fact.tab_at = tabbar.cur, u->fact.tab_n = tabbar.n;   // (the tab menu's moves, F8)
+    u->fact.bm_total = bmarks.n, u->fact.bm_more = 0, u->fact.bm_more_at = -1;
     for (int i = 0, local = 0; i < bmarks.n; i++) {
         if (!bmarks.b[i].path[0] || local++ < UI_MENU_BOOKMARKS) continue;
-        if (u->bm_more++ == 0) u->bm_more_at = i;
+        if (u->fact.bm_more++ == 0) u->fact.bm_more_at = i;
     }
     // The branch button and its menu (F12 step 5b); the one checked out is the first or none
     // (git_branches_merge), so always among the menu's.
-    u->branch_on = branch_label() != NULL;
-    u->br_n = git.br.n < UI_MENU_BRANCHES ? git.br.n : UI_MENU_BRANCHES, u->br_here = git.br.cur, u->br_note = git.br.n == 0;
-    u->br_total = git.br.total;   // (the panel's: "All branches… (N)", F12 step 6)
+    u->fact.branch_on = branch_label() != NULL;
+    u->fact.br_n = git.br.n < UI_MENU_BRANCHES ? git.br.n : UI_MENU_BRANCHES, u->fact.br_here = git.br.cur, u->fact.br_note = git.br.n == 0;
+    u->fact.br_total = git.br.total;   // (the panel's: "All branches… (N)", F12 step 6)
 }
 
 // The element a drop target is drawn over (F13 step 3).

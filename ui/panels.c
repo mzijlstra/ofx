@@ -138,13 +138,13 @@ typedef struct {
 
 // Picker panel p's parts (.pick NULL when p isn't one). A new picker is a panel, its fields in Ui,
 // and a line here and in ui_pick_of.
-static UiPicker ui_picker(Ui *u, UiPanel p, const UiInput *in)
+static UiPicker ui_picker(Ui *u, UiPanel p)
 {
     switch (p) {
     case UI_PANEL_OW:   // (Open With, F7.3: the apps, by gui/'s toggles; Enter launches)
-        return (UiPicker){ &u->ow, u->ow_idx, UI_APPS_MAX, in ? in->app_name : NULL, in ? in->app_n : 0, u->ow_opts, UA_LAUNCH };
+        return (UiPicker){ &u->ow, u->ow_idx, UI_APPS_MAX, u->fact.app_name, u->fact.app_n, u->ow_opts, UA_LAUNCH };
     case UI_PANEL_BRANCHES:   // (F12 step 6: the branch menu's, case folded; Enter switches)
-        return (UiPicker){ &u->brp, u->brp_idx, UI_BRANCHES_MAX, in ? in->br_name : NULL, in ? in->br_names : 0, { 0 }, UA_BRANCH };
+        return (UiPicker){ &u->brp, u->brp_idx, UI_BRANCHES_MAX, u->fact.br_name, u->fact.br_names, { 0 }, UA_BRANCH };
     default: return (UiPicker){ 0 };
     }
 }
@@ -162,18 +162,18 @@ static void ui_picker_close(Ui *u, UiPanel p)
 }
 
 // The names the field's text matches, by gui/'s names this frame.
-static void ui_picker_filter(Ui *u, UiPanel p, const UiInput *in)
+static void ui_picker_filter(Ui *u, UiPanel p)
 {
-    UiPicker k = ui_picker(u, p, in);
+    UiPicker k = ui_picker(u, p);
     ui_pick_filter(k.pick, k.opts, k.names, k.n, k.idx, k.max);
 }
 
 // What the picker asked: the list filtered again, the one under the cursor chosen (its place in
 // gui/'s list; Open With's with its "Use as default" box), or the panel closed.
-static UiAction ui_picker_do(Ui *u, UiPanel p, UiPickDo d, const UiInput *in)
+static UiAction ui_picker_do(Ui *u, UiPanel p, UiPickDo d)
 {
-    UiPicker k = ui_picker(u, p, in);
-    if (d == UI_PICK_FILTER) ui_picker_filter(u, p, in);
+    UiPicker k = ui_picker(u, p);
+    if (d == UI_PICK_FILTER) ui_picker_filter(u, p);
     else if (d == UI_PICK_CHOOSE && k.pick->list.n > 0) {
         isize i = k.idx[k.pick->list.sel];
         bool def = p == UI_PANEL_OW && u->ow_def && u->ow_def_can;
@@ -209,10 +209,10 @@ static UiAction ui_ow_event(Ui *u, UiEvent e, const UiInput *in)
     }
     if (ui_toggle_key(e)) {
         u->ow_opts = ui_toggle(u->ow_opts, ui_toggle_key(e));
-        ui_picker_filter(u, UI_PANEL_OW, in);
+        ui_picker_filter(u, UI_PANEL_OW);
         return UI_NONE;
     }
-    return ui_picker_do(u, UI_PANEL_OW, ui_pick_key(u, &u->ow, e, in), in);
+    return ui_picker_do(u, UI_PANEL_OW, ui_pick_key(u, &u->ow, e, in));
 }
 
 // ---- the branches (F12 step 6) -------------------------------------------------------------------
@@ -290,7 +290,7 @@ static UiAction ui_bmp_open(Ui *u, int at)
 {
     u->panel = UI_PANEL_BM, u->bmp_naming = false;
     u->bmp_list = (UiList){ .rows = u->bmp_list.rows };
-    ui_set(&u->bmp_list, u->bm_total, at >= 0 && at < u->bm_total ? at : 0);
+    ui_set(&u->bmp_list, u->fact.bm_total, at >= 0 && at < u->fact.bm_total ? at : 0);
     return (UiAction){ UA_BM_EDIT, 0, false };
 }
 

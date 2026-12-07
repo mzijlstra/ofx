@@ -87,9 +87,8 @@ static void ow_type_apply(void)
     for (isize i = 0; i < ow.shown && i < UI_APPS_MAX; i++) ow.names[i] = ow.apps.a[i].name;
     // Filtered now: an idle window draws its next frame only on input, and showed "No app
     // matches" until then (Michael, 2026-10-26).
-    UiInput in = ui_input_none();
-    in.app_name = ow.names, in.app_n = ow.shown < UI_APPS_MAX ? ow.shown : UI_APPS_MAX;
-    ui_picker_filter(&app.ui, UI_PANEL_OW, &in);
+    app.ui.fact.app_name = ow.names, app.ui.fact.app_n = ow.shown < UI_APPS_MAX ? ow.shown : UI_APPS_MAX;
+    ui_picker_filter(&app.ui, UI_PANEL_OW);
 }
 
 // gio's type for the panel's file come (gtype.c): the apps ranked for it, when it is another and

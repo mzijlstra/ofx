@@ -489,7 +489,7 @@ static void test_search_inside_keys(void)
     ui_handle(&u, names, &in);
     u.focus = UI_FOCUS_LIST;
     CHECK(menu_keys(&u, 1, UK_CRUMBS).kind == UA_NONE && u.focus == UI_FOCUS_INSIDE);
-    in = ui_input_none(), in.crumb_n = 2, in.crumb_last = 1;
+    in = ui_input_none(), u.fact.crumb_n = 2, u.fact.crumb_last = 1;
     in.ev[in.nev++] = ev_key(UK_CRUMBS);
     ui_handle(&u, names, &in);
     CHECK(u.focus == UI_FOCUS_CRUMBS && u.crumb_at == 1);
@@ -497,6 +497,7 @@ static void test_search_inside_keys(void)
     in = chars("y");
     ui_handle(&u, names, &in);
     u.focus = UI_FOCUS_LIST;
+    u.fact.crumb_n = 0;
     CHECK(menu_keys(&u, 1, UK_CRUMBS).kind == UA_NONE && u.focus == UI_FOCUS_SEARCH);
     CHECK(menu_keys(&u, 1, UK_CRUMBS).kind == UA_NONE && u.focus == UI_FOCUS_LIST);   // (no path buttons: the list)
     // Tab moves where Ctrl+K goes back to: from Containing to the name's, a result clicked, Ctrl+K.
@@ -513,7 +514,7 @@ static void test_search_inside_keys(void)
     CHECK(menu_keys(&u, 1, UK_SEARCH).kind == UA_NONE && u.focus == UI_FOCUS_INSIDE);
     // Outside a search: the path buttons straight away.
     u.view = UI_VIEW_FOLDER, u.focus = UI_FOCUS_LIST;
-    in = ui_input_none(), in.crumb_n = 2, in.crumb_last = 0;
+    in = ui_input_none(), u.fact.crumb_n = 2, u.fact.crumb_last = 0;
     in.ev[in.nev++] = ev_key(UK_CRUMBS);
     ui_handle(&u, names, &in);
     CHECK(u.focus == UI_FOCUS_CRUMBS);
@@ -659,7 +660,7 @@ static void test_search_ui_refused(void)
     // Step 2 (2026-10-28): what the list does works on results, each in its own folder; what needs
     // a folder shown says no: a paste, a new folder, a bookmark of it.
     Ui u = menu_ui(5);
-    u.mark = mark, u.view = UI_VIEW_SEARCH, u.can_write = false;
+    u.mark = mark, u.view = UI_VIEW_SEARCH, u.fact.can_write = false;
     const UiKey NO[] = { UK_PASTE, UK_NEWFOLDER, UK_ADD_BOOKMARK };
     for (int k = 0; k < COUNT(NO); k++) CHECK(menu_keys(&u, 1, NO[k]).kind == UA_NOT_IN_SEARCH);
     const struct { UiKey k; UiActionKind a; } YES[] = {
@@ -684,7 +685,7 @@ static void test_search_ui_refused(void)
     ui_unfocus(&u, UI_FOCUS_SIDE);
     // The menus: those three greyed; the rest there, Rename, Duplicate and Make Link whatever the
     // folder shown (each result's own folder decides).
-    u.can_bookmark = true;
+    u.fact.can_bookmark = true;
     const UiMenuItem GREY[] = { UM_NEW_FOLDER, UM_NEW_FILE, UM_PASTE, UM_ADD_BOOKMARK };
     for (int k = 0; k < COUNT(GREY); k++) CHECK(!ui_menu_enabled(&u, GREY[k]));
     const UiMenuItem ON[] = { UM_NEW_WINDOW, UM_RENAME, UM_DUPLICATE, UM_MAKE_LINK, UM_TRASH, UM_DELETE, UM_TERMINAL, UM_OPEN, UM_COPY, UM_CUT, UM_SEARCH };
@@ -708,7 +709,7 @@ static void test_search_ui_refused(void)
     CHECK(u.menu_on && u.menu == UI_CTX_HERE && !ui_menu_enabled(&u, UM_HERE_PROPS));
     menu_keys(&u, 1, UK_ESC);
     // Outside it: no Open Containing Folder; Search in Folder… on a folder still; the rest as before.
-    u.view = UI_VIEW_FOLDER, u.can_write = true, u.can_paste = true;
+    u.view = UI_VIEW_FOLDER, u.fact.can_write = true, u.fact.can_paste = true;
     in = ui_input_none(), in.ctx_row = 2;
     ui_handle(&u, names, &in);
     CHECK(!ui_menu_shown(&u, UM_CONTAINING) && ui_menu_shown(&u, UM_SEARCH_IN));
@@ -909,7 +910,7 @@ static void test_field_copy_fallthrough(void)
 {
     UiNames names = { name_at, NULL, NULL };
     Ui u = { 0 };
-    u.list.rows = 10, u.can_write = true;   // (a folder that can be written: Cut moves out of it)
+    u.list.rows = 10, u.fact.can_write = true;   // (a folder that can be written: Cut moves out of it)
     ui_set(&u.list, COUNT(find_names), 0);
     for (int k = 0; k < 2; k++) {
         UiKey key = k ? UK_CUT : UK_COPY;
@@ -1198,7 +1199,7 @@ static void test_open_line_keys(void)
     in.ctx_row = 1;
     ui_handle(&u, names, &in);
     CHECK(u.menu_on && u.menu == UI_CTX_ENTRY && u.ctx_one && !ui_menu_shown(&u, UM_OPEN_LINE));
-    u.sel_hit = true;
+    u.fact.sel_hit = true;
     CHECK(ui_menu_shown(&u, UM_OPEN_LINE) && ui_menu_enabled(&u, UM_OPEN_LINE));
     in = ui_input_none(), in.menu_item = menu_place(UI_CTX_ENTRY, UM_OPEN_LINE);
     a = ui_handle(&u, names, &in);

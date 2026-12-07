@@ -5,32 +5,32 @@
 static void ui_branch_open(Ui *u, bool keys);
 
 // Ctrl+K: the keyboard on the path buttons, the rightmost shown marked (none there: nothing).
-static void ui_crumbs_focus(Ui *u, const UiInput *in)
+static void ui_crumbs_focus(Ui *u)
 {
-    if (in->crumb_n <= 0) return;
+    if (u->fact.crumb_n <= 0) return;
     u->focus = UI_FOCUS_CRUMBS;
-    u->crumb_at = in->crumb_last < 0 ? 0 : in->crumb_last >= in->crumb_n ? in->crumb_n - 1 : in->crumb_last;
+    u->crumb_at = u->fact.crumb_last < 0 ? 0 : u->fact.crumb_last >= u->fact.crumb_n ? u->fact.crumb_n - 1 : u->fact.crumb_last;
 }
 
 // A key while the path buttons have the keyboard (h and l as Left and Right): true when it was
 // theirs (*a: what gui/ does). Right from the last steps on to the branch button when there is
 // one (crumb_at == crumb_n, F12 step 5c): Enter, or the menu key, opens its menu.
 // Any other key gives the keyboard back to the list and is the list's.
-static bool ui_crumbs_event(Ui *u, const UiInput *in, UiEvent e, UiAction *a)
+static bool ui_crumbs_event(Ui *u, UiEvent e, UiAction *a)
 {
     *a = UI_NONE;
     e = ui_vi_key(e);   // (fixed here, Michael 2026-11-08; j and k go on to it)
     if (e.cmd == UK_CRUMBS) return true;
     switch (ui_unshift(e.key)) {
     case UK_LEFT: if (u->crumb_at > 0) u->crumb_at--; return true;
-    case UK_RIGHT: if (u->crumb_at < in->crumb_n - 1 + u->branch_on) u->crumb_at++; return true;
+    case UK_RIGHT: if (u->crumb_at < u->fact.crumb_n - 1 + u->fact.branch_on) u->crumb_at++; return true;
     case UK_HOME: u->crumb_at = 0; return true;
-    case UK_END: u->crumb_at = in->crumb_n - 1 + u->branch_on; return true;   // (the branch button last, as Right reaches it)
+    case UK_END: u->crumb_at = u->fact.crumb_n - 1 + u->fact.branch_on; return true;   // (the branch button last, as Right reaches it)
     case UK_ENTER:
-        if (u->crumb_at >= in->crumb_n) return ui_branch_open(u, true), true;   // (Esc back on the button)
+        if (u->crumb_at >= u->fact.crumb_n) return ui_branch_open(u, true), true;   // (Esc back on the button)
         u->focus = UI_FOCUS_LIST, *a = (UiAction){ UA_CRUMB, u->crumb_at, false };
         return true;
-    case UK_SHIFT_ENTER: if (u->crumb_at < in->crumb_n) *a = (UiAction){ UA_TAB_BG_CRUMB, u->crumb_at, false }; return true;
+    case UK_SHIFT_ENTER: if (u->crumb_at < u->fact.crumb_n) *a = (UiAction){ UA_TAB_BG_CRUMB, u->crumb_at, false }; return true;
     case UK_ESC: case UK_TAB: u->focus = UI_FOCUS_LIST; return true;
     default: u->focus = UI_FOCUS_LIST; return false;
     }
@@ -91,14 +91,14 @@ static UiAction ui_ask_event(Ui *u, UiEvent e)
 // The job rows by keyboard: true when the key was theirs (*a: what gui/ does). Up, Down, k and j
 // move the mark, Enter asks to cancel the marked job; any other key gives the keyboard back to the
 // list and is the list's.
-static bool ui_jobs_event(Ui *u, const UiInput *in, UiEvent e)
+static bool ui_jobs_event(Ui *u, UiEvent e)
 {
     e = ui_vi_key(e);
     if (e.cmd == UK_JOBS) return u->focus = UI_FOCUS_LIST, true;   // the third Ctrl+J: back to the list (list, find bar, jobs)
     switch (e.key) {
     case UK_UP: if (u->job_at > 0) u->job_at--; return true;
-    case UK_DOWN: if (u->job_at < in->job_n - 1) u->job_at++; return true;
-    case UK_ENTER: u->cancel_asking = true, u->cancel_id = in->job_id[u->job_at]; return true;
+    case UK_DOWN: if (u->job_at < u->fact.job_n - 1) u->job_at++; return true;
+    case UK_ENTER: u->cancel_asking = true, u->cancel_id = u->fact.job_id[u->job_at]; return true;
     case UK_ESC: case UK_TAB: u->focus = UI_FOCUS_LIST; return true;
     default: u->focus = UI_FOCUS_LIST; return false;
     }

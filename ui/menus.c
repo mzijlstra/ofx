@@ -10,8 +10,8 @@ static bool ui_menu_shown(const Ui *u, UiMenuItem it)
 {
     if (u->menu == UI_CTX_FOLDER) return ui_folder_shown(u, it);
     int k;
-    if ((k = ui_slot(it, UM_BM_0, UI_MENU_BOOKMARKS)) >= 0) return k < u->bm_n;
-    if ((k = ui_slot(it, UM_BR_0, UI_MENU_BRANCHES)) >= 0) return k < u->br_n;
+    if ((k = ui_slot(it, UM_BM_0, UI_MENU_BOOKMARKS)) >= 0) return k < u->fact.bm_n;
+    if ((k = ui_slot(it, UM_BR_0, UI_MENU_BRANCHES)) >= 0) return k < u->fact.br_n;
     // A right-click menu leaves out what doesn't fit its target (F8): a tab for a folder only, a
     // rename for one entry, the new entries outside the trash view (Empty Trash in it).
     bool ctx = u->menu >= UI_MENUS, trash = u->view == UI_VIEW_TRASH;
@@ -19,17 +19,17 @@ static bool ui_menu_shown(const Ui *u, UiMenuItem it)
     // allows, F16 step 7e's code-health review: a pick from a menu isn't checked again)
     if (u->menu == UI_CTX_ENTRY && u->view == UI_VIEW_NETWORK) return it == UM_SEP || it == UM_OPEN || it == UM_OPEN_TAB || it == UM_COPY_PATH;
     switch (it) {
-    case UM_BM_MORE: return u->bm_more > 0;
-    case UM_BR_NOTE: return u->br_note;
-    case UM_BR_ALL: return u->br_total > UI_MENU_BRANCHES;   // (more than the menu shows: F12 step 6)
+    case UM_BM_MORE: return u->fact.bm_more > 0;
+    case UM_BR_NOTE: return u->fact.br_note;
+    case UM_BR_ALL: return u->fact.br_total > UI_MENU_BRANCHES;   // (more than the menu shows: F12 step 6)
     case UM_OPEN_TAB: return !ctx || (u->ctx_dir && !trash);
     case UM_RENAME: return !ctx || u->marked <= 1;
     case UM_NEW_FOLDER: case UM_NEW_FILE: return !ctx || !trash;
     case UM_OPEN_WINDOW: case UM_PASTE_INTO: case UM_TERMINAL_IN: case UM_SEARCH_IN: return u->ctx_dir && !trash;
     case UM_CONTAINING: return ui_view_allows(u->view, UA_CONTAINING);
-    case UM_OPEN_LINE: return u->ctx_one && u->sel_hit;   // (one result found inside files)
-    case UM_BOOKMARK_IT: return u->ctx_dir && !trash && !u->sel_bm;
-    case UM_FOLLOW: return u->ctx_one && u->sel_link && !trash;
+    case UM_OPEN_LINE: return u->ctx_one && u->fact.sel_hit;   // (one result found inside files)
+    case UM_BOOKMARK_IT: return u->ctx_dir && !trash && !u->fact.sel_bm;
+    case UM_FOLLOW: return u->ctx_one && u->fact.sel_link && !trash;
     case UM_EMPTY_TRASH: return ui_view_allows(u->view, UA_EMPTY_TRASH);
     case UM_COPY_PATH_HERE: return ui_view_allows(u->view, UA_COPY_PATH);
     case UM_TRASH: return !trash;
@@ -77,7 +77,7 @@ static bool ui_menu_enabled(const Ui *u, UiMenuItem it)
     if (!ui_menu_shown(u, it)) return false;
     if (ui_slot(it, UM_BM_0, UI_MENU_BOOKMARKS) >= 0 || ui_slot(it, UM_BR_0, UI_MENU_BRANCHES) >= 0 || it == UM_BR_ALL) return true;   // (a bookmark, a branch, All branches: shown, then picked; UM_BR_NOTE never)
     if (u->menu == UI_CTX_FOLDER) {   // (F8) the rest are always there to pick
-        if (it == UM_PASTE_INTO) return u->can_paste && u->ctx_w;
+        if (it == UM_PASTE_INTO) return u->fact.can_paste && u->ctx_w;
         if (it == UM_BM_UP_IT) return u->ctx_bmk > 0;
         if (it == UM_BM_DOWN_IT) return u->ctx_bmk < u->ctx_bms - 1;
         if (it == UM_EMPTY_IT) return u->ctx_full;
@@ -90,11 +90,11 @@ static bool ui_menu_enabled(const Ui *u, UiMenuItem it)
     case UM_NEW_FILE: return ui_allows(u, UA_NEWFILE);
     case UM_OPEN: return files;
     case UM_OPEN_WITH: return files && ui_allows(u, UA_OPEN_WITH);
-    case UM_UNDO: return u->can_undo;
+    case UM_UNDO: return u->fact.can_undo;
     case UM_CUT: return here && ui_allows(u, UA_CUT);
     case UM_COPY: return here && ui_view_allows(u->view, UA_COPY);
     case UM_COPY_PATH: return u->focus == UI_FOCUS_SIDE ? u->side.n > 0 : ui_view_allows(u->view, UA_COPY_PATH);   // (no entry: the folder's; the sidebar's keys: its cursor's, as the key)
-    case UM_PASTE: return u->can_paste && ui_allows(u, UA_PASTE);
+    case UM_PASTE: return u->fact.can_paste && ui_allows(u, UA_PASTE);
     case UM_SELECT_ALL: case UM_SELECT_MATCH: case UM_INVERT: return files;
     case UM_RENAME: return here && ui_allows(u, UA_RENAME);
     case UM_DUPLICATE: return here && ui_allows(u, UA_DUPLICATE);
@@ -112,22 +112,22 @@ static bool ui_menu_enabled(const Ui *u, UiMenuItem it)
     case UM_ZOOM_OUT: return u->grid && ui_zoom_level(ui_zoom_px(u)) > 0;
     case UM_ZOOM_RESET: return u->grid && ui_zoom_px(u) != ui_zoom_home(u);
     case UM_VIEW_LIST: case UM_VIEW_ICONS: return true;
-    case UM_PARENT: return u->can_up;
-    case UM_BACK: return u->can_back;
-    case UM_FORWARD: return u->can_forward;
+    case UM_PARENT: return u->fact.can_up;
+    case UM_BACK: return u->fact.can_back;
+    case UM_FORWARD: return u->fact.can_forward;
     case UM_HOME: case UM_TRASH_VIEW: case UM_FIND: case UM_LOCATION: case UM_CONNECT: case UM_BROWSE: return true;
     case UM_SEARCH: return ui_view_allows(u->view, UA_SEARCH);
     case UM_TERMINAL: return ui_view_allows(u->view, UA_TERMINAL);
-    case UM_ADD_BOOKMARK: return u->can_bookmark && ui_view_allows(u->view, UA_ADD_BOOKMARK);
+    case UM_ADD_BOOKMARK: return u->fact.can_bookmark && ui_view_allows(u->view, UA_ADD_BOOKMARK);
     case UM_EDIT_BOOKMARKS: case UM_BM_MORE: case UM_SHORTCUTS: case UM_ABOUT: case UM_PREFERENCES: return true;
-    case UM_CLEAR_PREVIEWS: return !u->clearing;
-    case UM_TAB_LEFT: return u->tab_at > 0;
-    case UM_TAB_RIGHT: return u->tab_at < u->tab_n - 1;
-    case UM_TAB_OTHERS: return u->tab_n > 1;
-    case UM_TAB_REOPEN: return u->can_reopen;
+    case UM_CLEAR_PREVIEWS: return !u->fact.clearing;
+    case UM_TAB_LEFT: return u->fact.tab_at > 0;
+    case UM_TAB_RIGHT: return u->fact.tab_at < u->fact.tab_n - 1;
+    case UM_TAB_OTHERS: return u->fact.tab_n > 1;
+    case UM_TAB_REOPEN: return u->fact.can_reopen;
     case UM_OPEN_TAB: case UM_EMPTY_TRASH: case UM_OPEN_WINDOW: case UM_TERMINAL_IN: case UM_SEARCH_IN: case UM_FOLLOW: case UM_BOOKMARK_IT: return files;
     case UM_CONTAINING: case UM_OPEN_LINE: return true;   // (on a result's menu only)
-    case UM_PASTE_INTO: return files && u->can_paste && u->ctx_w;
+    case UM_PASTE_INTO: return files && u->fact.can_paste && u->ctx_w;
     case UM_HERE_PROPS: return u->view == UI_VIEW_FOLDER || u->view == UI_VIEW_TRASH;   // (a search, Browse Network: no folder)
     case UM_COPY_PATH_HERE: return true;   // (the folder searched, in a search)
     default: return false;
@@ -138,13 +138,13 @@ static bool ui_menu_enabled(const Ui *u, UiMenuItem it)
 static int ui_menu_mark(const Ui *u, UiMenuItem it)
 {
     int k;
-    if ((k = ui_slot(it, UM_BM_0, UI_MENU_BOOKMARKS)) >= 0) return u->bm_here == k;
-    if ((k = ui_slot(it, UM_BR_0, UI_MENU_BRANCHES)) >= 0) return u->br_here == k;
+    if ((k = ui_slot(it, UM_BM_0, UI_MENU_BOOKMARKS)) >= 0) return u->fact.bm_here == k;
+    if ((k = ui_slot(it, UM_BR_0, UI_MENU_BRANCHES)) >= 0) return u->fact.br_here == k;
     switch (it) {
     case UM_SIDE_PLACES: return u->side_mode == SIDE_PLACES;
     case UM_SIDE_TREE: return u->side_mode == SIDE_TREE;
     case UM_SIDE_NONE: return u->side_mode == SIDE_HIDDEN;
-    case UM_HIDDEN: return u->shows_hidden;
+    case UM_HIDDEN: return u->fact.shows_hidden;
     case UM_PERMS_COLS: return u->perms_cols;
     case UM_GROUP_COL: return u->group_col;
     case UM_SHOW_MENU: return !u->bar_hidden;
@@ -199,7 +199,7 @@ static void ui_ctx_open(Ui *u, int m, UiNames names, bool keys)
 // is no button.
 static void ui_branch_open(Ui *u, bool keys)
 {
-    if (!u->branch_on) return;
+    if (!u->fact.branch_on) return;
     u->ctx_key = keys;
     ui_menu_open(u, UI_CTX_BRANCH, keys);
 }
@@ -253,7 +253,7 @@ static UiAction ui_menu_pick(Ui *u, UiMenuItem it)
     case UM_COLORS: return u->colors = !u->colors, (UiAction){ UA_COLORS, 0, false };
     case UM_SHOW_MENU: return u->bar_hidden = !u->bar_hidden, u->panel = u->bar_hidden ? UI_PANEL_BAR : UI_PANEL_NONE,   // (a menu was open: no panel is)
                              (UiAction){ UA_MENUBAR, 0, false };
-    case UM_BM_MORE: return ui_bmp_open(u, u->bm_more_at);
+    case UM_BM_MORE: return ui_bmp_open(u, u->fact.bm_more_at);
     case UM_NEW_FILE: return (UiAction){ UA_NEWFILE, 0, false };
     case UM_OPEN: return (UiAction){ UA_OPEN, u->list.sel, u->marked > 0 };
     case UM_OPEN_WITH: return ui_ow_open(u);

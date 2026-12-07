@@ -141,12 +141,12 @@ static void test_jobline(void)
     CHECK(strcmp(b, "1.5 kB/s") == 0);
 }
 
-// An input with n job rows (ids 10, 11, ...), all jobs counted as all.
-static UiInput job_input(int n, int all)
+// An input, and u told of n job rows (ids 10, 11, ...), all jobs counted as all.
+static UiInput job_input(Ui *u, int n, int all)
 {
     UiInput in = ui_input_none();
-    in.job_n = n, in.jobs_all = all;
-    for (int i = 0; i < n; i++) in.job_id[i] = 10 + i;
+    u->fact.job_n = n, u->fact.jobs_all = all;
+    for (int i = 0; i < n; i++) u->fact.job_id[i] = 10 + i;
     return in;
 }
 
@@ -169,114 +169,114 @@ static void test_job_keys(void)
     ui_resize(&u.side, 5);
     ui_set(&u.side, 3, 0);
     // No rows: Ctrl+J does nothing.
-    job_keys(&u, names, job_input(0, 0), 1, UK_JOBS);
+    job_keys(&u, names, job_input(&u, 0, 0), 1, UK_JOBS);
     CHECK(u.focus != UI_FOCUS_JOBS);
     // Ctrl+J: the top row marked; Down, Up, j, k move it, the ends kept; the list doesn't move.
-    job_keys(&u, names, job_input(3, 3), 1, UK_JOBS);
+    job_keys(&u, names, job_input(&u, 3, 3), 1, UK_JOBS);
     CHECK((u.focus == UI_FOCUS_JOBS) && u.job_at == 0);
-    job_keys(&u, names, job_input(3, 3), 1, UK_DOWN);
+    job_keys(&u, names, job_input(&u, 3, 3), 1, UK_DOWN);
     CHECK(u.job_at == 1);
-    UiInput in = job_input(3, 3);
+    UiInput in = job_input(&u, 3, 3);
     in.ev[in.nev++] = ev_ch('j'), in.ev[in.nev++] = ev_ch('j');
     ui_handle(&u, names, &in);
     CHECK(u.job_at == 2);
-    in = job_input(3, 3), in.ev[in.nev++] = ev_ch('k');
+    in = job_input(&u, 3, 3), in.ev[in.nev++] = ev_ch('k');
     ui_handle(&u, names, &in);
     CHECK(u.job_at == 1);
-    job_keys(&u, names, job_input(3, 3), 2, UK_UP, UK_JOBS);   // Ctrl+J again: back to the list (F7.3 find bar order)
+    job_keys(&u, names, job_input(&u, 3, 3), 2, UK_UP, UK_JOBS);   // Ctrl+J again: back to the list (F7.3 find bar order)
     CHECK(u.job_at == 0 && u.focus != UI_FOCUS_JOBS && u.list.sel == 3);
-    job_keys(&u, names, job_input(3, 3), 2, UK_JOBS, UK_DOWN);
+    job_keys(&u, names, job_input(&u, 3, 3), 2, UK_JOBS, UK_DOWN);
     CHECK(u.job_at == 1 && (u.focus == UI_FOCUS_JOBS));
-    job_keys(&u, names, job_input(3, 3), 2, UK_ESC, UK_JOBS);   // given back and taken again: the top row
+    job_keys(&u, names, job_input(&u, 3, 3), 2, UK_ESC, UK_JOBS);   // given back and taken again: the top row
     CHECK(u.job_at == 0 && (u.focus == UI_FOCUS_JOBS));
-    job_keys(&u, names, job_input(3, 3), 2, UK_UP, UK_ENTER);   // at the top already: the top row's job
+    job_keys(&u, names, job_input(&u, 3, 3), 2, UK_UP, UK_ENTER);   // at the top already: the top row's job
     CHECK(u.job_at == 0 && u.cancel_asking && u.cancel_id == 10);
     u.cancel_asking = false;
     // Enter asks about the marked job by its id; Esc keeps it going, Enter or y cancels it.
-    job_keys(&u, names, job_input(3, 3), 2, UK_DOWN, UK_ENTER);
+    job_keys(&u, names, job_input(&u, 3, 3), 2, UK_DOWN, UK_ENTER);
     CHECK(u.cancel_asking && u.cancel_id == 11);
-    job_keys(&u, names, job_input(3, 3), 1, UK_ESC);
+    job_keys(&u, names, job_input(&u, 3, 3), 1, UK_ESC);
     CHECK(!u.cancel_asking && (u.focus == UI_FOCUS_JOBS));
-    job_keys(&u, names, job_input(3, 3), 1, UK_ENTER);
-    in = job_input(3, 3), in.ev[in.nev++] = ev_key(UK_DOWN);   // other keys: ignored while asked
+    job_keys(&u, names, job_input(&u, 3, 3), 1, UK_ENTER);
+    in = job_input(&u, 3, 3), in.ev[in.nev++] = ev_key(UK_DOWN);   // other keys: ignored while asked
     CHECK(ui_handle(&u, names, &in).kind == UA_NONE && u.cancel_asking && u.job_at == 1);
-    in = job_input(3, 3), in.ev[in.nev++] = ev_ch('y');
+    in = job_input(&u, 3, 3), in.ev[in.nev++] = ev_ch('y');
     UiAction a = ui_handle(&u, names, &in);
     CHECK(a.kind == UA_CANCEL_JOB && a.index == 11 && !u.cancel_asking);
-    job_keys(&u, names, job_input(3, 3), 1, UK_ENTER);
-    in = job_input(3, 3), in.ev[in.nev++] = ev_ch('n');
+    job_keys(&u, names, job_input(&u, 3, 3), 1, UK_ENTER);
+    in = job_input(&u, 3, 3), in.ev[in.nev++] = ev_ch('n');
     CHECK(ui_handle(&u, names, &in).kind == UA_NONE && !u.cancel_asking);
-    job_keys(&u, names, job_input(3, 3), 1, UK_ENTER);
-    in = job_input(3, 3), in.ev[in.nev++] = ev_key(UK_ENTER);
+    job_keys(&u, names, job_input(&u, 3, 3), 1, UK_ENTER);
+    in = job_input(&u, 3, 3), in.ev[in.nev++] = ev_key(UK_ENTER);
     a = ui_handle(&u, names, &in);
     CHECK(a.kind == UA_CANCEL_JOB && a.index == 11);
     // The panel's buttons.
-    job_keys(&u, names, job_input(3, 3), 1, UK_ENTER);
-    in = job_input(3, 3), in.modal = UI_MODAL_NO;
+    job_keys(&u, names, job_input(&u, 3, 3), 1, UK_ENTER);
+    in = job_input(&u, 3, 3), in.modal = UI_MODAL_NO;
     CHECK(ui_handle(&u, names, &in).kind == UA_NONE && !u.cancel_asking);
-    job_keys(&u, names, job_input(3, 3), 1, UK_ENTER);
-    in = job_input(3, 3), in.modal = UI_MODAL_YES;
+    job_keys(&u, names, job_input(&u, 3, 3), 1, UK_ENTER);
+    in = job_input(&u, 3, 3), in.modal = UI_MODAL_YES;
     a = ui_handle(&u, names, &in);
     CHECK(a.kind == UA_CANCEL_JOB && a.index == 11);
     // Fewer rows: the mark moves up; none: the keyboard goes back.
-    job_keys(&u, names, job_input(3, 3), 1, UK_DOWN);
+    job_keys(&u, names, job_input(&u, 3, 3), 1, UK_DOWN);
     CHECK(u.job_at == 2);
-    in = job_input(1, 1);
+    in = job_input(&u, 1, 1);
     ui_handle(&u, names, &in);
     CHECK((u.focus == UI_FOCUS_JOBS) && u.job_at == 0);
-    in = job_input(0, 0);
+    in = job_input(&u, 0, 0);
     ui_handle(&u, names, &in);
     CHECK(u.focus != UI_FOCUS_JOBS);
     // Esc and Tab give the keyboard back and do nothing else; another key is the list's.
-    job_keys(&u, names, job_input(2, 2), 2, UK_JOBS, UK_ESC);
+    job_keys(&u, names, job_input(&u, 2, 2), 2, UK_JOBS, UK_ESC);
     CHECK(u.focus != UI_FOCUS_JOBS);
-    job_keys(&u, names, job_input(2, 2), 2, UK_JOBS, UK_TAB);
+    job_keys(&u, names, job_input(&u, 2, 2), 2, UK_JOBS, UK_TAB);
     CHECK(u.focus != UI_FOCUS_JOBS && u.focus != UI_FOCUS_SIDE);
-    job_keys(&u, names, job_input(2, 2), 2, UK_JOBS, UK_PAGEDOWN);
+    job_keys(&u, names, job_input(&u, 2, 2), 2, UK_JOBS, UK_PAGEDOWN);
     CHECK(u.focus != UI_FOCUS_JOBS && u.list.sel == 7);
     // A click gives it back.
-    job_keys(&u, names, job_input(2, 2), 1, UK_JOBS);
-    in = job_input(2, 2), in.click = 0;
+    job_keys(&u, names, job_input(&u, 2, 2), 1, UK_JOBS);
+    in = job_input(&u, 2, 2), in.click = 0;
     ui_handle(&u, names, &in);
     CHECK(u.focus != UI_FOCUS_JOBS);
     // Ctrl+K and an edit line take it; Ctrl+J takes it from the path buttons and the sidebar.
-    job_keys(&u, names, job_input(2, 2), 1, UK_JOBS);
-    in = job_input(2, 2), in.ev[in.nev++] = ev_key(UK_CRUMBS), in.crumb_n = 3, in.crumb_last = 2;
+    job_keys(&u, names, job_input(&u, 2, 2), 1, UK_JOBS);
+    in = job_input(&u, 2, 2), in.ev[in.nev++] = ev_key(UK_CRUMBS), u.fact.crumb_n = 3, u.fact.crumb_last = 2;
     ui_handle(&u, names, &in);
     CHECK(u.focus != UI_FOCUS_JOBS && (u.focus == UI_FOCUS_CRUMBS));
-    in = job_input(2, 2), in.ev[in.nev++] = ev_key(UK_JOBS), in.crumb_n = 3;
+    in = job_input(&u, 2, 2), in.ev[in.nev++] = ev_key(UK_JOBS), u.fact.crumb_n = 3;
     ui_handle(&u, names, &in);
     CHECK((u.focus == UI_FOCUS_JOBS) && u.focus != UI_FOCUS_CRUMBS);
     ui_edit_open(&u, S("x"));
     CHECK(u.focus != UI_FOCUS_JOBS);
     ui_edit_close(&u);
     u.focus = UI_FOCUS_SIDE;
-    job_keys(&u, names, job_input(2, 2), 1, UK_JOBS);
+    job_keys(&u, names, job_input(&u, 2, 2), 1, UK_JOBS);
     CHECK((u.focus == UI_FOCUS_JOBS) && u.focus != UI_FOCUS_SIDE);
-    job_keys(&u, names, job_input(2, 2), 1, UK_ESC);
+    job_keys(&u, names, job_input(&u, 2, 2), 1, UK_ESC);
     // A row's × clicked asks about that job; not while another panel is up, not past the rows.
-    in = job_input(2, 2), in.job_x = 1;
+    in = job_input(&u, 2, 2), in.job_x = 1;
     CHECK(ui_handle(&u, names, &in).kind == UA_NONE && u.cancel_asking && u.cancel_id == 11);
     u.cancel_asking = false;
-    in = job_input(2, 2), in.job_x = 2;
+    in = job_input(&u, 2, 2), in.job_x = 2;
     ui_handle(&u, names, &in);
     CHECK(!u.cancel_asking);
     u.confirming = true;
-    in = job_input(2, 2), in.job_x = 0;
+    in = job_input(&u, 2, 2), in.job_x = 0;
     ui_handle(&u, names, &in);
     CHECK(!u.cancel_asking && u.confirming);
     u.confirming = false;
     // Esc in the list never cancels a job.
-    in = job_input(2, 2), in.ev[in.nev++] = ev_key(UK_ESC);
+    in = job_input(&u, 2, 2), in.ev[in.nev++] = ev_key(UK_ESC);
     CHECK(ui_handle(&u, names, &in).kind == UA_NONE && !u.cancel_asking);
     // A clash panel up: the job keys wait, with the rows' keyboard or without.
     u.asking = true;
-    job_keys(&u, names, job_input(2, 2), 1, UK_JOBS);
+    job_keys(&u, names, job_input(&u, 2, 2), 1, UK_JOBS);
     CHECK(u.focus != UI_FOCUS_JOBS && u.asking);
     u.asking = false;
-    job_keys(&u, names, job_input(2, 2), 1, UK_JOBS);
+    job_keys(&u, names, job_input(&u, 2, 2), 1, UK_JOBS);
     u.asking = true;
-    job_keys(&u, names, job_input(2, 2), 2, UK_DOWN, UK_ENTER);
+    job_keys(&u, names, job_input(&u, 2, 2), 2, UK_DOWN, UK_ENTER);
     CHECK(u.job_at == 0 && !u.cancel_asking && u.asking);
     u.asking = false, ui_unfocus(&u, UI_FOCUS_JOBS);
 }
@@ -289,58 +289,58 @@ static void test_quit_full(void)
     ui_resize(&u.list, 5);
     ui_set(&u.list, 20, 0);
     // No jobs: Ctrl+Q quits at once.
-    UiInput in = job_input(0, 0);
+    UiInput in = job_input(&u, 0, 0);
     in.ev[in.nev++] = ev_key(UK_QUIT);
     CHECK(ui_handle(&u, names, &in).kind == UA_QUIT);
     // Jobs running or waiting: asked first. n and Esc stay, Enter and y quit, the buttons too.
-    in = job_input(1, 3), in.ev[in.nev++] = ev_key(UK_QUIT);
+    in = job_input(&u, 1, 3), in.ev[in.nev++] = ev_key(UK_QUIT);
     CHECK(ui_handle(&u, names, &in).kind == UA_NONE && u.quit_asking);
-    in = job_input(1, 3), in.ev[in.nev++] = ev_ch('x');
+    in = job_input(&u, 1, 3), in.ev[in.nev++] = ev_ch('x');
     CHECK(ui_handle(&u, names, &in).kind == UA_NONE && u.quit_asking);
-    in = job_input(1, 3), in.ev[in.nev++] = ev_key(UK_ESC);
+    in = job_input(&u, 1, 3), in.ev[in.nev++] = ev_key(UK_ESC);
     CHECK(ui_handle(&u, names, &in).kind == UA_NONE && !u.quit_asking);
-    in = job_input(0, 2), in.ev[in.nev++] = ev_key(UK_QUIT);   // only waiting ones: asked too
+    in = job_input(&u, 0, 2), in.ev[in.nev++] = ev_key(UK_QUIT);   // only waiting ones: asked too
     CHECK(ui_handle(&u, names, &in).kind == UA_NONE && u.quit_asking);
     u.quit_asking = false;
-    in = job_input(0, 2), in.ev[in.nev++] = ev_key(UK_QUIT), in.ev[in.nev++] = ev_ch('y');
+    in = job_input(&u, 0, 2), in.ev[in.nev++] = ev_key(UK_QUIT), in.ev[in.nev++] = ev_ch('y');
     CHECK(ui_handle(&u, names, &in).kind == UA_QUIT && !u.quit_asking);
-    in = job_input(1, 1), in.ev[in.nev++] = ev_key(UK_QUIT), in.ev[in.nev++] = ev_key(UK_ENTER);
+    in = job_input(&u, 1, 1), in.ev[in.nev++] = ev_key(UK_QUIT), in.ev[in.nev++] = ev_key(UK_ENTER);
     CHECK(ui_handle(&u, names, &in).kind == UA_QUIT);
-    in = job_input(1, 1), in.ev[in.nev++] = ev_key(UK_QUIT), in.ev[in.nev++] = ev_ch('n');
+    in = job_input(&u, 1, 1), in.ev[in.nev++] = ev_key(UK_QUIT), in.ev[in.nev++] = ev_ch('n');
     CHECK(ui_handle(&u, names, &in).kind == UA_NONE && !u.quit_asking);
-    in = job_input(1, 1), in.ev[in.nev++] = ev_key(UK_QUIT);
+    in = job_input(&u, 1, 1), in.ev[in.nev++] = ev_key(UK_QUIT);
     ui_handle(&u, names, &in);
-    in = job_input(1, 1), in.modal = UI_MODAL_NO;
+    in = job_input(&u, 1, 1), in.modal = UI_MODAL_NO;
     CHECK(ui_handle(&u, names, &in).kind == UA_NONE && !u.quit_asking);
-    in = job_input(1, 1), in.ev[in.nev++] = ev_key(UK_QUIT);
+    in = job_input(&u, 1, 1), in.ev[in.nev++] = ev_key(UK_QUIT);
     ui_handle(&u, names, &in);
-    in = job_input(1, 1), in.modal = UI_MODAL_YES;
+    in = job_input(&u, 1, 1), in.modal = UI_MODAL_YES;
     CHECK(ui_handle(&u, names, &in).kind == UA_QUIT);
     // Ctrl+Q over the cancel question or a clash: the quit question takes over.
     u.cancel_asking = true, u.cancel_id = 10;
-    in = job_input(1, 1), in.ev[in.nev++] = ev_key(UK_QUIT);
+    in = job_input(&u, 1, 1), in.ev[in.nev++] = ev_key(UK_QUIT);
     ui_handle(&u, names, &in);
     CHECK(u.quit_asking && !u.cancel_asking);
-    in = job_input(1, 1), in.ev[in.nev++] = ev_key(UK_ESC);
+    in = job_input(&u, 1, 1), in.ev[in.nev++] = ev_key(UK_ESC);
     ui_handle(&u, names, &in);
     u.asking = true;
-    in = job_input(1, 1), in.ev[in.nev++] = ev_key(UK_QUIT), in.ev[in.nev++] = ev_ch('n');
+    in = job_input(&u, 1, 1), in.ev[in.nev++] = ev_key(UK_QUIT), in.ev[in.nev++] = ev_ch('n');
     CHECK(ui_handle(&u, names, &in).kind == UA_NONE && u.asking && !u.quit_asking);
     u.asking = false;
     // The queue full: any key closes the note and does nothing else; so does OK.
     u.full_told = true;
-    in = job_input(1, 1), in.ev[in.nev++] = ev_key(UK_DOWN);
+    in = job_input(&u, 1, 1), in.ev[in.nev++] = ev_key(UK_DOWN);
     CHECK(ui_handle(&u, names, &in).kind == UA_NONE && !u.full_told && u.list.sel == 0);
     u.full_told = true;
-    in = job_input(1, 1), in.modal = UI_MODAL_OK;
+    in = job_input(&u, 1, 1), in.modal = UI_MODAL_OK;
     CHECK(ui_handle(&u, names, &in).kind == UA_NONE && !u.full_told);
     u.full_told = true;
     // The window closed (or another window's Close All, F7.1) isn't eaten by the note: it asks.
-    in = job_input(1, 1), in.ev[in.nev++] = ev_key(UK_QUIT);
+    in = job_input(&u, 1, 1), in.ev[in.nev++] = ev_key(UK_QUIT);
     CHECK(ui_handle(&u, names, &in).kind == UA_NONE && !u.full_told && u.quit_asking);
     u.quit_asking = false;
     u.full_told = true;
-    in = job_input(1, 1), in.click = 2;   // a click doesn't reach the list under it
+    in = job_input(&u, 1, 1), in.click = 2;   // a click doesn't reach the list under it
     ui_handle(&u, names, &in);
     CHECK(u.full_told && u.list.sel == 0);
     u.full_told = false;

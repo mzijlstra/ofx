@@ -98,7 +98,7 @@ static bool clear_poll(void)
         else set_status(strstr(say, "failed") != NULL, "Previews: %s", say);
         dirty = true;
     }
-    app.ui.clearing = clear.running;
+    app.ui.fact.clearing = clear.running;
     return dirty;
 }
 

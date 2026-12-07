@@ -496,7 +496,7 @@ static void test_clear_question(void)
     CHECK(ui_on_top(&u) == UI_ON_EMPTY);
     u.empty_asking = u.clear_asking = false, u.panel = UI_PANEL_NONE;
     // While one runs, greyed: picking it does nothing.
-    u.clearing = true;
+    u.fact.clearing = true;
     CHECK(!ui_menu_enabled(&u, UM_CLEAR_PREVIEWS));
     in = ui_input_none(), u.menu_on = true, u.menu = 2, in.menu_item = view_at(UM_CLEAR_PREVIEWS);
     ui_handle(&u, names, &in);
@@ -845,11 +845,11 @@ static void test_branch_menu(void)
     UiInput in = ui_input_none();
     in.bar = UB_BRANCH;
     CHECK(ui_handle(&u, names, &in).kind == UA_NONE && !u.menu_on);   // (no button: nothing)
-    u.branch_on = true, u.br_note = true, u.br_n = 0, u.br_here = -1;
+    u.fact.branch_on = true, u.fact.br_note = true, u.fact.br_n = 0, u.fact.br_here = -1;
     in = ui_input_none(), in.bar = UB_BRANCH;
     CHECK(ui_handle(&u, names, &in).kind == UA_NONE && u.menu_on && u.menu == UI_CTX_BRANCH && u.menu_at == -1);
     CHECK(ui_menu_shown(&u, UM_BR_NOTE) && !ui_menu_enabled(&u, UM_BR_NOTE) && !ui_menu_shown(&u, UM_BR_0));
-    u.br_note = false, u.br_n = 3, u.br_here = 1;
+    u.fact.br_note = false, u.fact.br_n = 3, u.fact.br_here = 1;
     CHECK(!ui_menu_shown(&u, UM_BR_NOTE) && ui_menu_enabled(&u, UM_BR_2) && !ui_menu_shown(&u, UM_BR_3));
     CHECK(ui_menu_mark(&u, UM_BR_1) == 1 && ui_menu_mark(&u, UM_BR_0) == 0 && UI_MENU_ITEM[UM_BR_0].mark == 'r');
     in = ui_input_none(), in.menu_item = 3;   // (br-2: after the note)
@@ -872,34 +872,34 @@ static void test_branch_keys(void)
 {
     UiNames names = { name_at, NULL, NULL };
     Ui u = menu_ui(3);
-    u.br_n = 2, u.br_here = 0;
+    u.fact.br_n = 2, u.fact.br_here = 0;
     UiInput in = keys(3, UK_CRUMBS, UK_RIGHT, UK_RIGHT);
-    in.crumb_n = 4, in.crumb_last = 3;
+    u.fact.crumb_n = 4, u.fact.crumb_last = 3;
     ui_handle(&u, names, &in);
     CHECK(u.focus == UI_FOCUS_CRUMBS && u.crumb_at == 3);   // (no button: the last path button)
-    u.branch_on = true;
-    in = keys(1, UK_RIGHT), in.crumb_n = 4, in.crumb_last = 3;
+    u.fact.branch_on = true;
+    in = keys(1, UK_RIGHT), u.fact.crumb_n = 4, u.fact.crumb_last = 3;
     ui_handle(&u, names, &in);
     CHECK(u.crumb_at == 4);
-    in = keys(1, UK_SHIFT_ENTER), in.crumb_n = 4, in.crumb_last = 3;
+    in = keys(1, UK_SHIFT_ENTER), u.fact.crumb_n = 4, u.fact.crumb_last = 3;
     CHECK(ui_handle(&u, names, &in).kind == UA_NONE && u.crumb_at == 4 && !u.menu_on);
-    in = keys(1, UK_ENTER), in.crumb_n = 4, in.crumb_last = 3;
+    in = keys(1, UK_ENTER), u.fact.crumb_n = 4, u.fact.crumb_last = 3;
     CHECK(ui_handle(&u, names, &in).kind == UA_NONE && u.menu_on && u.menu == UI_CTX_BRANCH && u.menu_at == 1);
-    in = keys(1, UK_ESC), in.crumb_n = 4, in.crumb_last = 3;   // (back on the button, as the folder menu's Esc: code-health review, 2026-11-03)
+    in = keys(1, UK_ESC), u.fact.crumb_n = 4, u.fact.crumb_last = 3;   // (back on the button, as the folder menu's Esc: code-health review, 2026-11-03)
     ui_handle(&u, names, &in);
     CHECK(!u.menu_on && u.focus == UI_FOCUS_CRUMBS && u.crumb_at == 4);
-    in = keys(2, UK_HOME, UK_END), in.crumb_n = 4, in.crumb_last = 3;   // (End: the button, the last Right reaches)
+    in = keys(2, UK_HOME, UK_END), u.fact.crumb_n = 4, u.fact.crumb_last = 3;   // (End: the button, the last Right reaches)
     ui_handle(&u, names, &in);
     CHECK(u.crumb_at == 4);
-    in = keys(1, UK_ESC), in.crumb_n = 4, in.crumb_last = 3;
+    in = keys(1, UK_ESC), u.fact.crumb_n = 4, u.fact.crumb_last = 3;
     ui_handle(&u, names, &in);
     CHECK(u.focus == UI_FOCUS_LIST);
-    in = keys(3, UK_CRUMBS, UK_RIGHT, UK_CONTEXT), in.crumb_n = 4, in.crumb_last = 3;
+    in = keys(3, UK_CRUMBS, UK_RIGHT, UK_CONTEXT), u.fact.crumb_n = 4, u.fact.crumb_last = 3;
     ui_handle(&u, names, &in);
     CHECK(u.menu_on && u.menu == UI_CTX_BRANCH);
     // The button gone (another folder): the mark comes back to the last path button.
-    u.menu_on = false, u.focus = UI_FOCUS_CRUMBS, u.crumb_at = 4, u.branch_on = false;
-    in = ui_input_none(), in.crumb_n = 4, in.crumb_last = 3;
+    u.menu_on = false, u.focus = UI_FOCUS_CRUMBS, u.crumb_at = 4, u.fact.branch_on = false;
+    in = ui_input_none(), u.fact.crumb_n = 4, u.fact.crumb_last = 3;
     ui_handle(&u, names, &in);
     CHECK(u.crumb_at == 3);
 }
@@ -1282,7 +1282,7 @@ static void test_menu_key_agree(void)
         for (int k = 0; k < COUNT(P); k++) {
             if (C[c].v == UI_VIEW_TRASH && P[k].it == UM_TRASH) continue;   // (Delete there is for good: UM_DELETE's, below)
             Ui u = menu_ui(3);
-            u.view = C[c].v, u.can_write = C[c].w, u.can_paste = true, u.menu = 1;
+            u.view = C[c].v, u.fact.can_write = C[c].w, u.fact.can_paste = true, u.menu = 1;
             bool on = ui_menu_enabled(&u, P[k].it);
             UiAction a = menu_keys(&u, 1, P[k].key);
             bool refused = a.kind == UA_READ_ONLY || a.kind == UA_NOT_IN_TRASH || a.kind == UA_NOT_IN_SEARCH;
@@ -1294,7 +1294,7 @@ static void test_menu_key_agree(void)
             if (C[c].v == UI_VIEW_TRASH && P[k].it == UM_DELETE) CHECK(on);   // (for good, in the trash: no folder of the view's to write)
         }
     Ui s = menu_ui(3);
-    s.view = UI_VIEW_SEARCH, s.can_write = false, s.menu = 1;
+    s.view = UI_VIEW_SEARCH, s.fact.can_write = false, s.menu = 1;
     CHECK(ui_menu_enabled(&s, UM_RENAME) && ui_menu_enabled(&s, UM_MAKE_LINK) && ui_allows(&s, UA_DUPLICATE));
 }
 
@@ -1323,12 +1323,12 @@ static void test_branch_panel(void)
     UiNames names = { name_at, NULL, NULL };
     static const Str BR[] = { { "main", 4 }, { "BIV-24-fix", 10 }, { "feature/x", 9 }, { "biv-31", 6 }, { "old", 3 } };
     Ui u = menu_ui(3);
-    u.branch_on = true, u.br_n = 5, u.br_total = 5, u.br_here = 0, u.brp.list.rows = 4, u.menu_on = true, u.menu = UI_CTX_BRANCH;
+    u.fact.branch_on = true, u.fact.br_n = 5, u.fact.br_total = 5, u.fact.br_here = 0, u.brp.list.rows = 4, u.menu_on = true, u.menu = UI_CTX_BRANCH;
     CHECK(!ui_menu_shown(&u, UM_BR_ALL));
-    u.br_total = 9;
+    u.fact.br_total = 9;
     CHECK(ui_menu_shown(&u, UM_BR_ALL) && ui_menu_enabled(&u, UM_BR_ALL));
     UiInput in = ui_input_none();
-    in.menu_item = UI_MENU[UI_CTX_BRANCH].n - 1, in.br_name = BR, in.br_names = COUNT(BR);   // (the last: after the line)
+    in.menu_item = UI_MENU[UI_CTX_BRANCH].n - 1, u.fact.br_name = BR, u.fact.br_names = COUNT(BR);   // (the last: after the line)
     CHECK(UI_MENU[UI_CTX_BRANCH].items[in.menu_item] == UM_BR_ALL);
     // Filtered in the frame that opens it: no other event may come (2026-11-03).
     CHECK(ui_handle(&u, names, &in).kind == UA_NONE && u.panel == UI_PANEL_BRANCHES && !u.menu_on && ui_on_top(&u) == UI_ON_BRANCHES);
@@ -1342,42 +1342,42 @@ static void test_branch_panel(void)
     acts = ui_input_none(), acts.pick_field = true;
     CHECK(ui_input_acts(&acts));
     CHECK(!u.brp.fresh && u.brp.list.n == 5);
-    in = chars("biv"), in.br_name = BR, in.br_names = COUNT(BR);
+    in = chars("biv"), u.fact.br_name = BR, u.fact.br_names = COUNT(BR);
     ui_handle(&u, names, &in);
     CHECK(u.brp.list.n == 2 && u.brp_idx[0] == 1 && u.brp_idx[1] == 3 && !u.brp.in_list);
-    in = keys(2, UK_DOWN, UK_DOWN), in.br_name = BR, in.br_names = COUNT(BR);
+    in = keys(2, UK_DOWN, UK_DOWN), u.fact.br_name = BR, u.fact.br_names = COUNT(BR);
     ui_handle(&u, names, &in);
     CHECK(u.brp.in_list && u.brp.list.sel == 1);
-    in = keys(1, UK_ENTER), in.br_name = BR, in.br_names = COUNT(BR);
+    in = keys(1, UK_ENTER), u.fact.br_name = BR, u.fact.br_names = COUNT(BR);
     UiAction a = ui_handle(&u, names, &in);
     CHECK(a.kind == UA_BRANCH && a.index == 3 && u.panel == UI_PANEL_NONE);
     // The pointer: a row takes the cursor, a double click switches; Switch and Close.
     ui_brp_open(&u);
-    in = ui_input_none(), in.br_name = BR, in.br_names = COUNT(BR), in.pick_row = 2;
+    in = ui_input_none(), u.fact.br_name = BR, u.fact.br_names = COUNT(BR), in.pick_row = 2;
     ui_handle(&u, names, &in);
     CHECK(u.brp.list.sel == 2 && u.brp.in_list);
-    in = ui_input_none(), in.br_name = BR, in.br_names = COUNT(BR), in.pick_drow = 4;
+    in = ui_input_none(), u.fact.br_name = BR, u.fact.br_names = COUNT(BR), in.pick_drow = 4;
     a = ui_handle(&u, names, &in);
     CHECK(a.kind == UA_BRANCH && a.index == 4 && u.panel == UI_PANEL_NONE);
     ui_brp_open(&u);
-    in = ui_input_none(), in.br_name = BR, in.br_names = COUNT(BR), in.modal = UI_MODAL_YES;
+    in = ui_input_none(), u.fact.br_name = BR, u.fact.br_names = COUNT(BR), in.modal = UI_MODAL_YES;
     a = ui_handle(&u, names, &in);
     CHECK(a.kind == UA_BRANCH && a.index == 0);
     ui_brp_open(&u);
-    in = ui_input_none(), in.br_name = BR, in.br_names = COUNT(BR), in.modal = UI_MODAL_NO;
+    in = ui_input_none(), u.fact.br_name = BR, u.fact.br_names = COUNT(BR), in.modal = UI_MODAL_NO;
     CHECK(ui_handle(&u, names, &in).kind == UA_NONE && u.panel == UI_PANEL_NONE);
     ui_brp_open(&u);
-    in = keys(1, UK_ESC), in.br_name = BR, in.br_names = COUNT(BR);
+    in = keys(1, UK_ESC), u.fact.br_name = BR, u.fact.br_names = COUNT(BR);
     CHECK(ui_handle(&u, names, &in).kind == UA_NONE && u.panel == UI_PANEL_NONE);
     // Nothing matches: Enter does nothing; a '/' types (a branch's).
     ui_brp_open(&u);
-    in = chars("zz"), in.br_name = BR, in.br_names = COUNT(BR);
+    in = chars("zz"), u.fact.br_name = BR, u.fact.br_names = COUNT(BR);
     ui_handle(&u, names, &in);
     CHECK(u.brp.list.n == 0);
-    in = keys(1, UK_ENTER), in.br_name = BR, in.br_names = COUNT(BR);
+    in = keys(1, UK_ENTER), u.fact.br_name = BR, u.fact.br_names = COUNT(BR);
     CHECK(ui_handle(&u, names, &in).kind == UA_NONE && u.panel == UI_PANEL_BRANCHES);
     UI_TEXT_CLEAR(u.brp.filter);
-    in = chars("e/"), in.br_name = BR, in.br_names = COUNT(BR);
+    in = chars("e/"), u.fact.br_name = BR, u.fact.br_names = COUNT(BR);
     ui_handle(&u, names, &in);
     CHECK(u.brp.list.n == 1 && u.brp_idx[0] == 2);
 }

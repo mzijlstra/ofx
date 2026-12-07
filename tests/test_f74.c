@@ -22,8 +22,8 @@ static int menu_of_item(UiMenuItem it)
 static Ui menu_all_on(u8 *mark)
 {
     Ui u = menu_ui(4);
-    u.mark = mark, u.can_undo = u.can_back = u.can_forward = u.can_up = u.can_paste = u.can_bookmark = u.can_reopen = true;
-    u.bm_here = -1, u.perms_cols = true;   // (Show Group is greyed without it)
+    u.mark = mark, u.fact.can_undo = u.fact.can_back = u.fact.can_forward = u.fact.can_up = u.fact.can_paste = u.fact.can_bookmark = u.fact.can_reopen = true;
+    u.fact.bm_here = -1, u.perms_cols = true;   // (Show Group is greyed without it)
     u.grid = true, u.zoom = 64;
     ui_set_cols(&u.list, 2);
     memset(mark, 0, 4);
@@ -125,7 +125,7 @@ static void test_menu_f74(void)
     u = menu_ui(3);
     CHECK(ui_menu_mark(&u, UM_HIDDEN) == 0 && ui_menu_mark(&u, UM_VIEW_LIST) == 1 && ui_menu_mark(&u, UM_VIEW_ICONS) == 0);
     CHECK(ui_menu_mark(&u, UM_SORT_REVERSE) == 0 && ui_menu_mark(&u, UM_SORT_NAME) == 1 && ui_menu_mark(&u, UM_CUT) == -1);
-    u.shows_hidden = true, u.grid = true, u.sort.reverse = true;
+    u.fact.shows_hidden = true, u.grid = true, u.sort.reverse = true;
     CHECK(ui_menu_mark(&u, UM_HIDDEN) == 1 && ui_menu_mark(&u, UM_VIEW_ICONS) == 1 && ui_menu_mark(&u, UM_VIEW_LIST) == 0 && ui_menu_mark(&u, UM_SORT_REVERSE) == 1);
     for (int it = 1; it < UM_ITEMS; it++) CHECK((UI_MENU_ITEM[it].mark != 0) == (ui_menu_mark(&u, (UiMenuItem)it) >= 0));
     // Greyed where the key would do nothing: no undo, nothing to paste or a folder that takes
@@ -134,18 +134,18 @@ static void test_menu_f74(void)
     u = menu_ui(3);
     CHECK(!ui_menu_enabled(&u, UM_UNDO) && !ui_menu_enabled(&u, UM_PASTE) && !ui_menu_enabled(&u, UM_BACK) && !ui_menu_enabled(&u, UM_FORWARD));
     CHECK(!ui_menu_enabled(&u, UM_PARENT) && !ui_menu_enabled(&u, UM_ZOOM_IN) && !ui_menu_enabled(&u, UM_ZOOM_OUT) && !ui_menu_enabled(&u, UM_ZOOM_RESET));
-    u.can_undo = u.can_back = u.can_forward = u.can_up = u.can_paste = true;
+    u.fact.can_undo = u.fact.can_back = u.fact.can_forward = u.fact.can_up = u.fact.can_paste = true;
     CHECK(ui_menu_enabled(&u, UM_UNDO) && ui_menu_enabled(&u, UM_PASTE) && ui_menu_enabled(&u, UM_BACK) && ui_menu_enabled(&u, UM_FORWARD) && ui_menu_enabled(&u, UM_PARENT));
-    u.can_back = false;   // each its own way
+    u.fact.can_back = false;   // each its own way
     CHECK(!ui_menu_enabled(&u, UM_BACK) && ui_menu_enabled(&u, UM_FORWARD));
-    u.can_back = true, u.can_forward = false;
+    u.fact.can_back = true, u.fact.can_forward = false;
     CHECK(ui_menu_enabled(&u, UM_BACK) && !ui_menu_enabled(&u, UM_FORWARD));
     u.zoom = 64;   // a size of the icon view's, but the list shown: no zoom
     CHECK(!ui_menu_enabled(&u, UM_ZOOM_RESET) && !ui_menu_enabled(&u, UM_ZOOM_IN));
     u.zoom = 0;
-    u.can_write = false;
+    u.fact.can_write = false;
     CHECK(!ui_menu_enabled(&u, UM_PASTE) && !ui_menu_enabled(&u, UM_RENAME) && !ui_menu_enabled(&u, UM_DUPLICATE) && ui_menu_enabled(&u, UM_COPY));
-    u.can_write = true, u.focus = UI_FOCUS_SIDE;
+    u.fact.can_write = true, u.focus = UI_FOCUS_SIDE;
     CHECK(!ui_menu_enabled(&u, UM_CUT) && !ui_menu_enabled(&u, UM_COPY) && !ui_menu_enabled(&u, UM_RENAME) && !ui_menu_enabled(&u, UM_TRASH));
     CHECK(!ui_menu_enabled(&u, UM_DUPLICATE));
     CHECK(ui_menu_enabled(&u, UM_SELECT_ALL) && ui_menu_enabled(&u, UM_INVERT));
@@ -171,7 +171,7 @@ static void test_menu_f74(void)
     // The keys step over what isn't shown: in the trash view from Rename past the line to Restore.
     menu_keys(&u, 1, -'e');
     u.menu_at = menu_place(1, UM_RENAME);
-    u.can_write = true;
+    u.fact.can_write = true;
     u.view = UI_VIEW_FOLDER;
     menu_keys(&u, 1, UK_DOWN);
     CHECK(u.menu_at == menu_place(1, UM_TRASH));

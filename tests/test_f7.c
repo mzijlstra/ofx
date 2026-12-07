@@ -8,7 +8,7 @@
 static Ui menu_ui(isize n)
 {
     Ui u = { 0 };
-    u.list.rows = 10, u.can_write = true;
+    u.list.rows = 10, u.fact.can_write = true;
     ui_set(&u.list, n, 0);
     return u;
 }
@@ -172,7 +172,7 @@ static void test_menu_enabled(void)
     u = menu_ui(0);
     CHECK(!ui_menu_enabled(&u, UM_OPEN) && !ui_menu_enabled(&u, UM_OPEN_WITH) && ui_menu_enabled(&u, UM_NEW_FILE));
     u = menu_ui(3);
-    u.can_write = false;
+    u.fact.can_write = false;
     CHECK(!ui_menu_enabled(&u, UM_NEW_FOLDER) && !ui_menu_enabled(&u, UM_NEW_FILE) && ui_menu_enabled(&u, UM_NEW_WINDOW));
     u = menu_ui(3);
     u.view = UI_VIEW_TRASH;
@@ -247,24 +247,24 @@ static void test_close_all_keys(void)
     UiNames names = { name_at, NULL, NULL };
     // Ctrl+Q: the others asked, this one quits; with jobs it asks first, the others asked anyway.
     Ui u = menu_ui(3);
-    UiInput in = job_input(0, 0);
+    UiInput in = job_input(&u, 0, 0);
     in.ev[in.nev++] = ev_key(UK_QUIT_ALL);
     UiAction a = ui_handle(&u, names, &in);
     CHECK(a.kind == UA_CLOSE_ALL && a.all && !u.quit_asking);
-    in = job_input(1, 2), in.ev[in.nev++] = ev_key(UK_QUIT_ALL);
+    in = job_input(&u, 1, 2), in.ev[in.nev++] = ev_key(UK_QUIT_ALL);
     a = ui_handle(&u, names, &in);
     CHECK(a.kind == UA_CLOSE_ALL && !a.all && u.quit_asking);
     // Again while asked: nothing more; n stays.
-    in = job_input(1, 2), in.ev[in.nev++] = ev_key(UK_QUIT_ALL);
+    in = job_input(&u, 1, 2), in.ev[in.nev++] = ev_key(UK_QUIT_ALL);
     CHECK(ui_handle(&u, names, &in).kind == UA_NONE && u.quit_asking);
-    in = job_input(1, 2), in.ev[in.nev++] = ev_ch('n');
+    in = job_input(&u, 1, 2), in.ev[in.nev++] = ev_ch('n');
     CHECK(ui_handle(&u, names, &in).kind == UA_NONE && !u.quit_asking);
     // With a menu open it closes, and Ctrl+Q still works.
     menu_keys(&u, 1, UK_F10);
-    in = job_input(0, 0), in.ev[in.nev++] = ev_key(UK_QUIT_ALL);
+    in = job_input(&u, 0, 0), in.ev[in.nev++] = ev_key(UK_QUIT_ALL);
     CHECK(ui_handle(&u, names, &in).kind == UA_CLOSE_ALL && !u.menu_on);
     // The window closed, or another window's Close All (SIGUSR1): as before, this one only.
-    in = job_input(0, 0), in.ev[in.nev++] = ev_key(UK_QUIT);
+    in = job_input(&u, 0, 0), in.ev[in.nev++] = ev_key(UK_QUIT);
     CHECK(ui_handle(&u, names, &in).kind == UA_QUIT);
     // Not lost to a click in the same frame (gui/ queues it once: F7.1 review): a bar
     // button, a header, a double click, a menu title or entry, a press away from a menu, a job's ×.
@@ -272,7 +272,7 @@ static void test_close_all_keys(void)
         Ui v = menu_ui(3);
         if (c >= 4) menu_keys(&v, 1, UK_F10);
         for (int jobs = 0; jobs < 2; jobs++) {
-            in = job_input(jobs, jobs), in.ev[in.nev++] = ev_key(UK_QUIT);
+            in = job_input(&v, jobs, jobs), in.ev[in.nev++] = ev_key(UK_QUIT);
             switch (c) {
             case 0: in.bar = UB_UP; break;
             case 1: in.header = 1; break;

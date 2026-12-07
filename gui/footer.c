@@ -121,7 +121,7 @@ static void layout_find_bar(void)
                                 .backgroundColor = cc(t->bg_light),
                                 .border = { .color = rule_color(), .width = { .top = 1 } } }) {
         text(cz(u->find_select ? "Select" : "Find"), cc(t->fg_dim));   // Select Items Matching (F7.4)
-        bar_field("find", u->focus == UI_FOCUS_FIND, bad, ui_find_line(u), (Str){ u->find.b, u->find.len }, u->find_miss ? cc(t->red) : cc(t->fg), u->find_opts, 0);   // (red text: no match)
+        bar_field("find", ui_field_has_keys(u, UI_FIELD_FIND), bad, ui_find_line(u), (Str){ u->find.b, u->find.len }, u->find_miss ? cc(t->red) : cc(t->fg), u->find_opts, 0);   // (red text: no match)
         // At least as wide as "88 of 88", so the chevrons don't move as the count grows.
         CLAY_AUTO_ID({ .layout = { .sizing = { CLAY_SIZING_FIT(str_width(S("88 of 88")), 0), CLAY_SIZING_FIT(0) }, .childAlignment = { .x = CLAY_ALIGN_X_RIGHT } } }) {
             if (bad) text(fit(str_from_c(u->find_m.err), 240, false), cc(t->red));
@@ -175,14 +175,14 @@ static void layout_search_bar(void)
             CLAY(CLAY_ID("search-where"), { .layout = { .sizing = { CLAY_SIZING_FIXED(lw), CLAY_SIZING_FIT(0) } }, .clip = { .horizontal = true } }) {
                 text(fit(all, 300, true), cc(t->fg_dim));
             }
-            bar_field("search", u->focus == UI_FOCUS_SEARCH, bad, ui_search_line(u), (Str){ u->search.b, u->search.len }, cc(t->fg), u->find_opts, TOGGLE_SEARCH);
+            bar_field("search", ui_field_has_keys(u, UI_FIELD_SEARCH), bad, ui_search_line(u), (Str){ u->search.b, u->search.len }, cc(t->fg), u->find_opts, TOGGLE_SEARCH);
             if (bad) text(fit(str_from_c(app.search_m.err), 240, false), cc(t->red));
             search_inside_btn();
         }
         if (u->search_inside) {
             CLAY_AUTO_ID({ .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(26) }, .childGap = 10, .childAlignment = { .y = CLAY_ALIGN_Y_CENTER } } }) {
                 CLAY(CLAY_ID("inside-label"), { .layout = { .sizing = { CLAY_SIZING_FIXED(lw), CLAY_SIZING_FIT(0) } } }) { text(cz("Containing"), cc(t->fg_dim)); }
-                bar_field("inside", u->focus == UI_FOCUS_INSIDE, ibad, ui_inside_line(u), (Str){ u->inside.b, u->inside.len }, cc(t->fg), u->inside_opts, TOGGLE_INSIDE);
+                bar_field("inside", ui_field_has_keys(u, UI_FIELD_INSIDE), ibad, ui_inside_line(u), (Str){ u->inside.b, u->inside.len }, cc(t->fg), u->inside_opts, TOGGLE_INSIDE);
                 if (ibad) text(fit(str_from_c(app.search_im.err), 240, false), cc(t->red));
                 // (as wide as "In files" above, as the last frame laid it out, so both fields end together)
                 Clay_ElementData b = Clay_GetElementData(CLAY_ID("search-inside"));

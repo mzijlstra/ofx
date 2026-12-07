@@ -310,7 +310,8 @@ ui/ that nothing calls makes the test build warn.
   there (`--do`); `fs/connect.c` Connect to Server's address and what `gio mount` says (gui/connect.c
   runs it); `fs/state.c` the state file (its lock, `state_rewrite`), `fs/folders.c` its
   per-folder lines, `fs/session.c` its window lines.
-- `ui/ui.c`: the types (Ui, UiInput, UiAction, UiFocus, UiOnTop) and tables, then `keys.c` (the
+- `ui/ui.c`: the types (Ui; UiInput, what the user did, its presses listed once in UI_PRESSES;
+  UiFacts, what gui/ knows, in `Ui.fact`; UiAction, UiFocus, UiOnTop) and tables, then `keys.c` (the
   keys: each key's own meaning, the commands, the bindings, the event a key sends; F15), `cursor.c`,
   `match.c`, `find.c`, `edit.c`, `prompts.c`, `menus.c`, `panels.c`, `handle.c` (ui_handle),
   `helpers.c`. An event carries the key itself, which text fields, panels, menus and questions

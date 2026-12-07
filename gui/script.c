@@ -391,7 +391,7 @@ static void script_state(char *out, size_t cap)
     char infogit[64] = "-";
     // The branch button and its menu (F12 step 5b): the label, the list as a|b|c.
     char branch[GIT_HEAD_MAX + 32] = "-", brlist[UI_MENU_BRANCHES * GIT_HEAD_MAX] = "-", brnote[GIT_HEAD_MAX + 32] = "-";
-    if (app.ui.br_note) state_word(brnote, sizeof brnote, branch_menu_label(UM_BR_NOTE));   // (the note as drawn)
+    if (app.ui.fact.br_note) state_word(brnote, sizeof brnote, branch_menu_label(UM_BR_NOTE));   // (the note as drawn)
     // The branches panel (F12 step 6): the cursor's branch, the filter's text.
     char brpsel[GIT_HEAD_MAX] = "-", brptext[UI_FIND_MAX + 1] = "-";
     if (app.ui.panel == UI_PANEL_BRANCHES && app.ui.brp.list.n > 0 && app.ui.brp_idx[app.ui.brp.list.sel] < git.br.n)
@@ -420,7 +420,7 @@ static void script_state(char *out, size_t cap)
     float brx = bb.boundingBox.x, brx_max = (float)GetScreenWidth() - (mbb.boundingBox.width + 2);   // (a long path puts the button near the edge: the menu stops at it, border and all: ctx_place)
     if (brx > brx_max) brx = brx_max > 0 ? brx_max : 0;
     int brunder = bb.found && mbb.found && fabsf(mbb.boundingBox.x - brx) < 0.5f && fabsf(mbb.boundingBox.y - (bb.boundingBox.y + bb.boundingBox.height)) < 0.5f;
-    for (int i = 0, at = 0; i < app.ui.br_n && at < (int)sizeof brlist - 1; i++)   // (the menu's 8)
+    for (int i = 0, at = 0; i < app.ui.fact.br_n && at < (int)sizeof brlist - 1; i++)   // (the menu's 8)
         at += snprintf(brlist + at, sizeof brlist - (size_t)at, "%s%s", i ? "|" : "", git.br.name[i]);
     const char *dotp = strstr(info, "\xC2\xB7 ");
     if (dotp && strstr(dotp, "changed")) state_word(infogit, sizeof infogit, str_from_c(dotp + 3));
@@ -751,10 +751,10 @@ static void script_state(char *out, size_t cap)
     sw(out, cap, &len, "reloadasked=%d ", app.reloads_asked);
     sw(out, cap, &len, "menuseps=%d ", menuseps);
     sw(out, cap, &len, "bmlist=%s ", bmlist);
-    sw(out, cap, &len, "bmn=%d ", app.ui.bm_n);
-    sw(out, cap, &len, "bmhere=%d ", app.ui.bm_here);
-    sw(out, cap, &len, "canbm=%d ", app.ui.can_bookmark);
-    sw(out, cap, &len, "bmmore=%d ", app.ui.bm_more);
+    sw(out, cap, &len, "bmn=%d ", app.ui.fact.bm_n);
+    sw(out, cap, &len, "bmhere=%d ", app.ui.fact.bm_here);
+    sw(out, cap, &len, "canbm=%d ", app.ui.fact.can_bookmark);
+    sw(out, cap, &len, "bmmore=%d ", app.ui.fact.bm_more);
     sw(out, cap, &len, "bmp=%d ", app.ui.panel == UI_PANEL_BM);
     sw(out, cap, &len, "bmpn=%td ", app.ui.bmp_list.n);
     sw(out, cap, &len, "bmpsel=%td ", app.ui.bmp_list.sel);
@@ -789,7 +789,7 @@ static void script_state(char *out, size_t cap)
     sw(out, cap, &len, "barhidden=%d ", app.ui.bar_hidden);
     sw(out, cap, &len, "barshown=%d ", bar_shown());
     sw(out, cap, &len, "menuhover=%d ", app.hov.menu_title);
-    sw(out, cap, &len, "canwrite=%d ", app.ui.can_write);
+    sw(out, cap, &len, "canwrite=%d ", app.ui.fact.can_write);
     sw(out, cap, &len, "faron=%d ", app.far_on);
     sw(out, cap, &len, "farloading=%d ", app.far_loading);
     sw(out, cap, &len, "farwait=%d ", app.far_waiting);
@@ -933,14 +933,14 @@ static void script_state(char *out, size_t cap)
     sw(out, cap, &len, "gitdue=%d ", git.due != 0);
     sw(out, cap, &len, "gitfar=%d gitfarbr=%d gitfarsw=%d gitfarstops=%d gitfarnone=%d ", atomic_load(&git.far_runs[0]), atomic_load(&git.far_runs[1]), atomic_load(&git.far_runs[2]), atomic_load(&git.far_stops), strcmp(git.far_none, app.cwd) == 0);   // (ofx-list --git children started, stopped unanswered, and the folder shown taken as in no repository: step 10 B2)
     sw(out, cap, &len, "branch=%s ", branch);
-    sw(out, cap, &len, "brn=%d ", app.ui.br_n);
-    sw(out, cap, &len, "brhere=%d ", app.ui.br_here);
+    sw(out, cap, &len, "brn=%d ", app.ui.fact.br_n);
+    sw(out, cap, &len, "brhere=%d ", app.ui.fact.br_here);
     sw(out, cap, &len, "brnote=%s ", brnote);
     sw(out, cap, &len, "brlist=%s ", brlist);
     sw(out, cap, &len, "brfits=%d ", brfits);
     sw(out, cap, &len, "brunder=%d ", brunder);
     sw(out, cap, &len, "gitwatch=%d ", atomic_load(&watch.git_wd) >= 0);
-    sw(out, cap, &len, "brtotal=%d ", app.ui.br_total);
+    sw(out, cap, &len, "brtotal=%d ", app.ui.fact.br_total);
     sw(out, cap, &len, "brp=%d ", app.ui.panel == UI_PANEL_BRANCHES);
     sw(out, cap, &len, "brpn=%td ", app.ui.brp.list.n);
     sw(out, cap, &len, "brpsel=%s ", brpsel);

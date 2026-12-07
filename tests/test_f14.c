@@ -87,7 +87,7 @@ static void test_pointer_tidy(void)
     Ui u = menu_ui(3);
     u.mark = mark, u.focus = UI_FOCUS_JOBS, u.job_at = 4;
     UiInput in = ui_input_none();
-    in.menu_title = 0, in.job_n = 0;
+    in.menu_title = 0, u.fact.job_n = 0;
     ui_handle(&u, names, &in);
     CHECK(u.menu_on && u.focus != UI_FOCUS_JOBS && u.job_at == 0);
 }

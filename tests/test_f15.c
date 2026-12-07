@@ -502,12 +502,12 @@ static void test_keys_conf(void)
     CHECK(chord_ev(UKC_F1 + 4, 0).cmd == UK_ITEM0 + UM_NEW_FILE && strcmp(ui_menu_key(UM_NEW_FILE), "F5") == 0);
     u = menu_ui(5);
     CHECK(key_act(&u, chord_ev(UKC_F1 + 4, 0)).kind == UA_NEWFILE);
-    u.can_write = false;   // (greyed by its view: why, as a key's action says)
+    u.fact.can_write = false;   // (greyed by its view: why, as a key's action says)
     CHECK(key_act(&u, chord_ev(UKC_F1 + 4, 0)).kind == UA_READ_ONLY);
-    u.can_write = true, u.view = UI_VIEW_TRASH;
+    u.fact.can_write = true, u.view = UI_VIEW_TRASH;
     CHECK(key_act(&u, chord_ev(UKC_F1 + 4, 0)).kind == UA_NOT_IN_TRASH);
     u.view = UI_VIEW_FOLDER;
-    u.can_write = true, u.menu = UI_CTX_FOLDER;   // (a folder's right-click menu was the last open: the bar menu's rules apply)
+    u.fact.can_write = true, u.menu = UI_CTX_FOLDER;   // (a folder's right-click menu was the last open: the bar menu's rules apply)
     CHECK(key_act(&u, chord_ev(UKC_F1 + 4, 0)).kind == UA_NEWFILE);
     CHECK(u.menu == UI_CTX_FOLDER);   // (the last menu's, as it was: no menu open changed)
     keys_set(1, "F5 side-tree");
@@ -516,9 +516,9 @@ static void test_keys_conf(void)
     // Close Other Tabs (Michael, 2026-11-08): the tab menu's, on the current tab; with one tab, nothing.
     keys_set(1, "Ctrl+Alt+W tab-others");
     u = menu_ui(5);
-    u.tab_n = 3;
+    u.fact.tab_n = 3;
     CHECK(key_act(&u, chord_ev('w', UI_MOD_CTRL | UI_MOD_ALT)).kind == UA_TAB_OTHERS && strcmp(ui_menu_key(UM_TAB_OTHERS), "Ctrl+Alt+W") == 0);
-    u.tab_n = 1;
+    u.fact.tab_n = 1;
     CHECK(key_act(&u, chord_ev('w', UI_MOD_CTRL | UI_MOD_ALT)).kind == UA_NONE);
     // A line ofx can't read is skipped, the first named, the rest apply.
     r = keys_set(4, "Ctrl+E", "Ctrl+E nosuch", "Shift+q reload", "Ctrl+E reload");

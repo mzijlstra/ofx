@@ -258,7 +258,7 @@ static UiAction ow_keys(Ui *u, int n, ...)
 {
     UiNames names = { name_at, NULL, NULL };
     UiInput in = ui_input_none();
-    in.app_name = OW_APPS, in.app_n = COUNT(OW_APPS);
+    u->fact.app_name = OW_APPS, u->fact.app_n = COUNT(OW_APPS);
     va_list ap;
     va_start(ap, n);
     ev_codes(&in, n, ap);
@@ -284,6 +284,7 @@ static void test_ow_keys(void)
     CHECK(ow_keys(&u, 1, UK_ENTER).kind == UA_OPEN_WITH && u.panel == UI_PANEL_OW && !u.ow.in_list && !u.menu_on);
     CHECK(!u.ow.fresh && u.ow.list.n == COUNT(OW_APPS) && u.ow.list.sel == 0 && u.ow.list.rows == 4);
     ui_ow_open(&u);   // (opened again with no apps listed yet: fresh until they are)
+    u.fact.app_name = NULL, u.fact.app_n = 0;
     UiInput none = ui_input_none();
     ui_handle(&u, (UiNames){ name_at, NULL, NULL }, &none);
     CHECK(u.ow.fresh && u.ow.list.n == 0);
@@ -417,19 +418,19 @@ static void test_ow_mouse(void)
     ow_keys(&u, 0);
     // A row takes the cursor and the keys; one past the list nothing; a double click opens.
     UiInput in = ui_input_none();
-    in.app_name = OW_APPS, in.app_n = COUNT(OW_APPS);
+    u.fact.app_name = OW_APPS, u.fact.app_n = COUNT(OW_APPS);
     in.pick_row = 2;
     CHECK(ui_input_acts(&in) && ui_handle(&u, names, &in).kind == UA_NONE && u.ow.list.sel == 2 && u.ow.in_list);
     in.pick_row = 40;
     ui_handle(&u, names, &in);
     CHECK(u.ow.list.sel == 2);
     // The wheel over it scrolls it, the cursor kept; the field takes the keys.
-    in = ui_input_none(), in.app_name = OW_APPS, in.app_n = COUNT(OW_APPS);
+    in = ui_input_none(), u.fact.app_name = OW_APPS, u.fact.app_n = COUNT(OW_APPS);
     in.panel_wheel = -2, in.pick_field = true;
     CHECK(ui_input_acts(&in));
     ui_handle(&u, names, &in);
     CHECK(u.ow.list.top == 2 && u.ow.list.sel == 2 && !u.ow.in_list && u.list.top == 0);
-    in = ui_input_none(), in.app_name = OW_APPS, in.app_n = COUNT(OW_APPS);
+    in = ui_input_none(), u.fact.app_name = OW_APPS, u.fact.app_n = COUNT(OW_APPS);
     in.pick_drow = 1;   // the row on screen: the list's 3
     CHECK(ui_input_acts(&in));
     UiAction a = ui_handle(&u, names, &in);
@@ -437,7 +438,7 @@ static void test_ow_mouse(void)
     // A toggle; Open; Cancel.
     ui_ow_open(&u);
     ow_keys(&u, 0);
-    in = ui_input_none(), in.app_name = OW_APPS, in.app_n = COUNT(OW_APPS);
+    in = ui_input_none(), u.fact.app_name = OW_APPS, u.fact.app_n = COUNT(OW_APPS);
     in.toggle = 2;
     CHECK(ui_input_acts(&in));
     ui_handle(&u, names, &in);
@@ -447,7 +448,7 @@ static void test_ow_mouse(void)
     in.toggle = 9;   // none such
     ui_handle(&u, names, &in);
     CHECK(!u.ow_opts.word && !u.ow_opts.cased && !u.ow_opts.regex);
-    in = ui_input_none(), in.app_name = OW_APPS, in.app_n = COUNT(OW_APPS);
+    in = ui_input_none(), u.fact.app_name = OW_APPS, u.fact.app_n = COUNT(OW_APPS);
     in.modal = UI_MODAL_YES;
     a = ui_handle(&u, names, &in);
     CHECK(a.kind == UA_LAUNCH && a.index == 0 && u.panel != UI_PANEL_OW);
@@ -470,11 +471,11 @@ static void test_ow_mouse(void)
     // Under a question the panel's pointer does nothing; nor does the menu bar over the panel.
     ui_ow_open(&u);
     u.quit_asking = true;
-    in = ui_input_none(), in.app_name = OW_APPS, in.app_n = COUNT(OW_APPS), in.modal = UI_MODAL_NO;
+    in = ui_input_none(), u.fact.app_name = OW_APPS, u.fact.app_n = COUNT(OW_APPS), in.modal = UI_MODAL_NO;
     ui_handle(&u, names, &in);
     CHECK(u.panel == UI_PANEL_OW);
     u.quit_asking = true;   // (No answered it)
-    in = ui_input_none(), in.app_name = OW_APPS, in.app_n = COUNT(OW_APPS), in.toggle = 1;
+    in = ui_input_none(), u.fact.app_name = OW_APPS, u.fact.app_n = COUNT(OW_APPS), in.toggle = 1;
     ui_handle(&u, names, &in);
     CHECK(!u.ow_opts.cased);
     u.quit_asking = false;
@@ -482,7 +483,7 @@ static void test_ow_mouse(void)
     ui_handle(&u, names, &in);
     CHECK(!u.ow_opts.cased);
     u.confirming = false;
-    in = ui_input_none(), in.app_name = OW_APPS, in.app_n = COUNT(OW_APPS), in.menu_title = 0;
+    in = ui_input_none(), u.fact.app_name = OW_APPS, u.fact.app_n = COUNT(OW_APPS), in.menu_title = 0;
     ui_handle(&u, names, &in);
     CHECK(!u.menu_on && u.panel == UI_PANEL_OW);
     ui_picker_close(&u, UI_PANEL_OW);
@@ -592,7 +593,7 @@ static void test_ow_default(void)
     ow_keys(&u, 1, -'d');
     CHECK(!u.ow_def);   // (each alone: two flips would undo each other; code-health review, 2026-11-06)
     UiInput in = ui_input_none();
-    in.app_name = OW_APPS, in.app_n = COUNT(OW_APPS), in.toggle = 4;
+    u.fact.app_name = OW_APPS, u.fact.app_n = COUNT(OW_APPS), in.toggle = 4;
     ui_handle(&u, names, &in);
     CHECK(!u.ow_def && u.panel == UI_PANEL_OW);
     u.ow_def = true;   // (even ticked before gui/ said no)
@@ -619,7 +620,7 @@ static void test_ow_default(void)
     ow_keys(&u, 0);
     u.ow_def_can = true;
     ui_handle(&u, names, &in);
-    in = ui_input_none(), in.app_name = OW_APPS, in.app_n = COUNT(OW_APPS), in.modal = UI_MODAL_YES;
+    in = ui_input_none(), u.fact.app_name = OW_APPS, u.fact.app_n = COUNT(OW_APPS), in.modal = UI_MODAL_YES;
     a = ui_handle(&u, names, &in);
     CHECK(a.kind == UA_LAUNCH && a.all);
 }
@@ -714,7 +715,7 @@ static void test_find_count(void)
 static void test_find_bar(void)
 {
     Ui u = { 0 };
-    u.can_write = true;   // (a folder that can be written, as gui/ says of most)
+    u.fact.can_write = true;   // (a folder that can be written, as gui/ says of most)
     UiNames names = { name_at, NULL, NULL };
     ui_resize(&u.list, 10);
     ui_set(&u.list, COUNT(find_names), 0);   // alpha Beta gamma.txt delta BETAMAX omega café
@@ -747,14 +748,14 @@ static void test_find_bar(void)
     ui_handle(&u, names, &in);
     CHECK(u.list.sel == 2 && u.find.len == 2);
     // Ctrl+J: list, bar, job rows, list; without jobs the bar's Ctrl+J goes back to the list.
-    in = keys(1, UK_JOBS), in.job_n = 2, in.job_id[0] = 7, in.job_id[1] = 8;
+    in = keys(1, UK_JOBS), u.fact.job_n = 2, u.fact.job_id[0] = 7, u.fact.job_id[1] = 8;
     ui_handle(&u, names, &in);
     CHECK((u.focus == UI_FOCUS_FIND) && u.focus != UI_FOCUS_JOBS);
     ui_handle(&u, names, &in);
     CHECK(u.focus != UI_FOCUS_FIND && (u.focus == UI_FOCUS_JOBS) && u.job_at == 0 && u.finding);
     ui_handle(&u, names, &in);
     CHECK(u.focus != UI_FOCUS_FIND && u.focus != UI_FOCUS_JOBS);
-    in = keys(2, UK_JOBS, UK_JOBS);   // no jobs
+    in = keys(2, UK_JOBS, UK_JOBS), u.fact.job_n = 0;   // no jobs
     ui_handle(&u, names, &in);
     CHECK(u.focus != UI_FOCUS_FIND && u.focus != UI_FOCUS_JOBS && u.finding);
     // The pointer: the field takes the keys (from the sidebar too), × closes, keeping the cursor.
@@ -773,7 +774,7 @@ static void test_find_bar(void)
     ui_handle(&u, names, &in);   // closed: nothing
     CHECK(!u.finding);
     // The magnifier is the search's since F9 (2026-10-28), not the find bar's.
-    in = ui_input_none(), in.bar = UB_SEARCH, in.job_n = 1;
+    in = ui_input_none(), in.bar = UB_SEARCH, u.fact.job_n = 1;
     CHECK(ui_handle(&u, names, &in).kind == UA_SEARCH && !u.finding);
     // / with the bar open but not its keys: a new find, from the cursor.
     in = chars("/gam");

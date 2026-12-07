@@ -411,7 +411,7 @@ enum { MENU_PAD = 4, MENU_ITEM_PAD = 10, MENU_MARK_W = 14, MENU_MARK_GAP = 6, ME
 static Clay_String menu_label(UiMenuItem it)
 {
     const Bookmark *bk = ui_slot(it, UM_BM_0, UI_MENU_BOOKMARKS) >= 0 ? bm_menu(ui_slot(it, UM_BM_0, UI_MENU_BOOKMARKS)) : NULL;
-    if (it == UM_BM_MORE) return cz(arena_sprintf(&frame, "%d more in Edit Bookmarks\xE2\x80\xA6", app.ui.bm_more));
+    if (it == UM_BM_MORE) return cz(arena_sprintf(&frame, "%d more in Edit Bookmarks\xE2\x80\xA6", app.ui.fact.bm_more));
     if (it == UM_OPEN_LINE) return cs(open_line_label());   // (the editor's name: F9 step 4)
     if (it >= UM_BR_NOTE && it <= UM_BR_ALL) return fit(branch_menu_label(it), MENU_LABEL_MAX, true);   // (F12 step 5b)
     return bk ? fit(bm_label(bk), MENU_LABEL_MAX, true) : cz(UI_MENU_ITEM[it].label);

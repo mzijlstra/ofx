@@ -68,7 +68,7 @@ MUTANTS = [
     # F5.2: the edit lines' text clipboard, the path buttons by keyboard. clipboard.c's
     # data-control text: with the clipboard's own, at the end (clip, in the test sway).
     ('gui/topbar.c', '    if (app.ui.focus == UI_FOCUS_CRUMBS) ui_crumbs_show(c, wd, room, ARROW_W, app.ui.crumb_at < c->n ? app.ui.crumb_at : c->n - 1);   // (crumb_at past them: the branch button)\n', ''),
-    ('gui/main.c', '    in->crumb_n = app.crumbs.n, in->crumb_last = app.crumb_hi - 1;', '    in->crumb_n = app.crumbs.n, in->crumb_last = app.crumb_hi;'),
+    ('gui/main.c', '    f->crumb_n = app.crumbs.n, f->crumb_last = app.crumb_hi - 1;', '    f->crumb_n = app.crumbs.n, f->crumb_last = app.crumb_hi;'),
     ('gui/main.c', '    if (pasting && ui_line_active(&app.ui, NULL)) in->paste = text_paste();   // (whichever text field has the keys)\n', ''),
     (G, "        if (app.ui.copied) text_copy((Str){ app.ui.copy, app.ui.copy_len }), app.ui.copied = false;", "        app.ui.copied = false;"),
     ('gui/actions.c', "    if (!clip_set_text(t)) SetClipboardText(app.text_copied);\n    own.n = 0;", "    if (!clip_set_text(t)) SetClipboardText(app.text_copied);"),
@@ -91,7 +91,7 @@ MUTANTS = [
     (J, "    for (int i = 0; i < jobs.nrun; i++) job_cancel(job_recs[jobs.run[i]].id);", ""),
     (J, "        jobline_sample(&r->line, now,", "        if (0) jobline_sample(&r->line, now,"),
     ('gui/input.c', "        if (in_box(CLAY_IDI(\"job-x\", i), x, y)) h.job_x = i;", ""),
-    ('gui/main.c', '    for (int k = 0; k < jobs.nrun; k++) in->job_id[k] = job_recs[jobs.run[k]].id;', ''),
+    ('gui/main.c', '    for (int k = 0; k < jobs.nrun; k++) f->job_id[k] = job_recs[jobs.run[k]].id;', ''),
     # F5.3 review fixes. Not run: the refusals in rename, new folder and undo (the same
     # jobs_refuse as trash's), and the timed join at quit (it needs a worker stuck in a hung mount).
     (J, "    if (undo_gen != r->undo_gen) {", "    if (0) {"),
@@ -250,10 +250,10 @@ MUTANTS = [
     ('gui/input.c', '        if (in_box(CLAY_IDI("toggle", k), x, y)) h.toggle = k;', '', 'f73'),
     ('gui/input.c', '        if (ui_press(&app.panel_press, pick->list.top + h.pick_row, now_ms()) == 2) in->pick_drow = h.pick_row;', '        if (false) in->pick_drow = h.pick_row;', 'f73'),
     ('gui/input.c', '    in->toggle = h.toggle;\n', '', 'f73'),
-    ('gui/main.c', '    if (app.ui.panel == UI_PANEL_OW) in->app_name = ow.names, in->app_n = ow.shown < UI_APPS_MAX ? ow.shown : UI_APPS_MAX;', '', 'f73'),
+    ('gui/main.c', '    f->app_name = ow_up ? ow.names : NULL,', '    f->app_name = NULL,', 'f73'),
     ('gui/files.c', '    ui_resize(&app.ui.ow.list, ow_rows(GetScreenHeight()));   // Open With\'s list (F7.3)', '', 'f73'),
     # ---- after Michael's try: listed at once, the apps' icons
-    ('gui/openwith.c', '    ui_picker_filter(&app.ui, UI_PANEL_OW, &in);\n}', '}', 'f73'),   # (retargeted, step E)
+    ('gui/openwith.c', '    ui_picker_filter(&app.ui, UI_PANEL_OW);\n}', '}', 'f73'),   # (retargeted, step E)
     (OW, '            if (access(f, R_OK) == 0) file = f;', '', 'f73'),
     (OW, '            if ((str_ends_with(icon, S(".png")) || str_ends_with(icon, S(".svg"))) && access(f, R_OK) == 0) file = f;', '', 'f73'),
     (OW, '    return s->tex.id ? s : NULL;', '    return s;', 'f73'),
@@ -273,10 +273,10 @@ MUTANTS = [
     ('gui/input.c', '        if (h.field < 0 && in_box(Clay_GetElementId(cz(FIELD_IDS[f].id)), x, y)) h.field = f;', '', 'f2'),
     ('gui/input.c', '    in->find_x = h.find_x, in->find_step = h.find_step;', '    in->find_step = h.find_step;', 'f2'),
     # ---- F7.4: the Edit, View and Go menus
-    ('gui/frame.c', '    u->can_undo = undo.kind != UNDO_NONE && undo.n > 0;', '    u->can_undo = false;', 'f74'),
-    ('gui/frame.c', '    u->can_back = hist.nback > 0, u->can_forward = hist.nfwd > 0;', '    u->can_back = hist.nback > 0, u->can_forward = true;', 'f74'),
-    ('gui/frame.c', '    u->can_paste = clip.ok || own.n > 0;', '    u->can_paste = clip.ok;', 'f74'),
-    ('gui/frame.c', '    u->shows_hidden = app.show_hidden;', '', 'f74'),
+    ('gui/frame.c', '    u->fact.can_undo = undo.kind != UNDO_NONE && undo.n > 0;', '    u->fact.can_undo = false;', 'f74'),
+    ('gui/frame.c', '    u->fact.can_back = hist.nback > 0, u->fact.can_forward = hist.nfwd > 0;', '    u->fact.can_back = hist.nback > 0, u->fact.can_forward = true;', 'f74'),
+    ('gui/frame.c', '    u->fact.can_paste = clip.ok || own.n > 0;', '    u->fact.can_paste = clip.ok;', 'f74'),
+    ('gui/frame.c', '    u->fact.shows_hidden = app.show_hidden;', '', 'f74'),
     ('gui/actions.c', '        if (app.ui.view == UI_VIEW_SEARCH) search_again();\n        else {', '        if (0) search_again();\n        else {', 'f74'),   # (retargeted, step 7e)
     ('gui/actions.c', '    case UA_TRASH_VIEW: go_to(TRASH_URI, STR_EMPTY, 0); break;', '', 'f74'),
     ('gui/topbar.c', '            if (!ui_menu_shown(&app.ui, it) || (it == UM_SEP', '            if ((it == UM_SEP', 'f74'),
@@ -287,7 +287,7 @@ MUTANTS = [
     ('gui/actions.c', '        if (!too_many_marked()) duplicate();\n', '', 'f74'),
     # ---- F7.5: the Bookmarks menu
     ('gui/folder.c', '    arena_reset(&bma);\n    bm_parse(&bma, read_file(&bma, bm), &bmarks);', '    arena_reset(&bma);', 'f75'),
-    ('gui/frame.c', '        if (strcmp(bmarks.b[i].path, app.cwd) == 0) u->bm_here = u->bm_n;', '', 'f75'),
+    ('gui/frame.c', '        if (strcmp(bmarks.b[i].path, app.cwd) == 0) u->fact.bm_here = u->fact.bm_n;', '', 'f75'),
     ('gui/input.c', '    if (on != UI_ON_NONE) return false;', '    if (0) return false;', 'f75'),
     ('gui/frame.c', '        if (!bmarks.b[i].path[0]) continue;\n        if (strcmp(bmarks.b[i].path, app.cwd)', '        if (strcmp(bmarks.b[i].path, app.cwd)', 'f75'),
     ('gui/folder.c', '        if (bmarks.b[i].path[0] && k-- == 0) return &bmarks.b[i];', '        if (k-- == 0) return &bmarks.b[i];', 'f75'),
@@ -312,7 +312,7 @@ MUTANTS = [
     ('gui/bookmarks.c', '        ui_line_set(ui_bmp_line(&app.ui), s);\n', '', 'f75'),
     ('gui/bookmarks.c', '    case UA_BM_REMOVE: case UA_BM_UP: case UA_BM_DOWN: case UA_BM_RENAME: bmp_change(a.kind, (int)a.index); break;', '', 'f75'),
     ('gui/actions.c', '    case UA_BM_EDIT: case UA_BM_GO: case UA_BM_NAME: case UA_BM_REMOVE: case UA_BM_UP: case UA_BM_DOWN: case UA_BM_RENAME: bmp_act(a); break;', '', 'f75'),
-    ('gui/frame.c', '        if (u->bm_more++ == 0) u->bm_more_at = i;', '        u->bm_more++;', 'f75'),
+    ('gui/frame.c', '        if (u->fact.bm_more++ == 0) u->fact.bm_more_at = i;', '        u->fact.bm_more++;', 'f75'),
     ('gui/frame.c', '        if (!bmarks.b[i].path[0] || local++ < UI_MENU_BOOKMARKS) continue;', '        if (local++ < UI_MENU_BOOKMARKS) continue;', 'f75'),
     ('gui/input.c', '            if (in_box(CLAY_IDI("bmp-row", r), x, y)) h.bmp_row = r;', '', 'f75'),
     ('gui/input.c', '        if (ui_press(&app.panel_press, app.ui.bmp_list.top + h.bmp_row, now_ms()) == 2) in->bmp_drow = h.bmp_row;', '        if (false) in->bmp_drow = h.bmp_row;', 'f75'),
@@ -346,8 +346,8 @@ MUTANTS = [
     # ---- F8 step 2: a folder's own entries, Make Link, Follow Link. Not run: make_link's messages
     # (the status line), its name-too-long branch (NAME_MAX names in a scratch tree); into_itself's
     # dest (a mutant would copy a folder into itself without end; f8b checks the refusal).
-    ('gui/frame.c', '    u->sel_link = e && (e->kind == K_LINK_FILE || e->kind == K_LINK_DIR);', '    u->sel_link = false;', 'f8'),
-    ('gui/frame.c', '    u->sel_bm = e && kind_is_dir(e->kind) && entry_path(u->list.sel, p, sizeof p) && bm_find(&bmarks, p) >= 0;', '    u->sel_bm = false;', 'f8'),
+    ('gui/frame.c', '    u->fact.sel_link = e && (e->kind == K_LINK_FILE || e->kind == K_LINK_DIR);', '    u->fact.sel_link = false;', 'f8'),
+    ('gui/frame.c', '    u->fact.sel_bm = e && kind_is_dir(e->kind) && entry_path(u->list.sel, p, sizeof p) && bm_find(&bmarks, p) >= 0;', '    u->fact.sel_bm = false;', 'f8'),
     ('gui/folder.c', ' : bm_add(&bmwa, now, dir, &err))', ' : bm_add(&bmwa, now, app.cwd, &err))', 'f8'),
     ('gui/actions.c', '        if (!same_dir(sdir, dest)) {', '        if (!same_dir(sdir, app.cwd)) {', 'f8'),
     ('gui/actions.c', 'if (!pf.names[i][0] || !path_put(dst, sizeof dst, pf.into ? pf.into : sdir, str_from_c(pf.names[i]))) continue;', 'if (!pf.names[i][0] || !path_put(dst, sizeof dst, app.cwd, str_from_c(pf.names[i]))) continue;', 'f8'),   # (retargeted, step 10 A)
@@ -384,7 +384,7 @@ MUTANTS = [
     ('gui/input.c', '        if (f.found) {   // under the sidebar row or path button (F8)', '        if (false) {   // under the sidebar row or path button (F8)', 'f8'),
     # ---- F8 step 4: a tab's menu
     ('gui/input.c', '    if (h.tab >= 0) in->ctx_tab = h.tab;\n    else if', '    if (false) in->ctx_tab = h.tab;\n    else if', 'f8'),
-    ('gui/frame.c', '    u->tab_at = tabbar.cur, u->tab_n = tabbar.n;   // (the tab menu', '    u->tab_at = 0, u->tab_n = tabbar.n;   // (the tab menu', 'f8'),
+    ('gui/frame.c', '    u->fact.tab_at = tabbar.cur, u->fact.tab_n = tabbar.n;   // (the tab menu', '    u->fact.tab_at = 0, u->fact.tab_n = tabbar.n;   // (the tab menu', 'f8'),
     ('gui/actions.c', '            if (i != tabbar.cur) tab_close(i);', '            if (i != 0) tab_close(i);', 'f8'),
     # ---- F8 review: a folder menu closes when the places are read again; Paste Into greyed when
     # its folder takes no new files (f8c sees it open on one that does; ui/'s test sees it greyed)
@@ -429,9 +429,9 @@ MUTANTS = [
     ('gui/git.c', '    if (git.due && now_ms() >= git.due) git_ask(app.cwd), timer_at(wake_due());', '    if (false) git_ask(app.cwd);', 'f12g'),
     ('gui/git.c', ' : !git_top(app.cwd, top, sizeof top));', ' : false);', 'f62'),   # (retargeted, step G)
     # F12 step 5b: the branch button and its menu
-    ('gui/frame.c', '    u->branch_on = branch_label() != NULL;', '    u->branch_on = false;', 'f12h'),
-    ('gui/frame.c', '    u->br_n = git.br.n < UI_MENU_BRANCHES ? git.br.n : UI_MENU_BRANCHES, u->br_here = git.br.cur, u->br_note = git.br.n == 0;', '    u->br_n = git.br.n < UI_MENU_BRANCHES ? git.br.n : UI_MENU_BRANCHES, u->br_here = 0, u->br_note = git.br.n == 0;', 'f12h'),
-    ('gui/frame.c', '    u->br_n = git.br.n < UI_MENU_BRANCHES ? git.br.n : UI_MENU_BRANCHES, u->br_here = git.br.cur, u->br_note = git.br.n == 0;', '    u->br_n = git.br.n < UI_MENU_BRANCHES ? git.br.n : UI_MENU_BRANCHES, u->br_here = git.br.cur, u->br_note = false;', 'f12h'),
+    ('gui/frame.c', '    u->fact.branch_on = branch_label() != NULL;', '    u->fact.branch_on = false;', 'f12h'),
+    ('gui/frame.c', '    u->fact.br_n = git.br.n < UI_MENU_BRANCHES ? git.br.n : UI_MENU_BRANCHES, u->fact.br_here = git.br.cur, u->fact.br_note = git.br.n == 0;', '    u->fact.br_n = git.br.n < UI_MENU_BRANCHES ? git.br.n : UI_MENU_BRANCHES, u->fact.br_here = 0, u->fact.br_note = git.br.n == 0;', 'f12h'),
+    ('gui/frame.c', '    u->fact.br_n = git.br.n < UI_MENU_BRANCHES ? git.br.n : UI_MENU_BRANCHES, u->fact.br_here = git.br.cur, u->fact.br_note = git.br.n == 0;', '    u->fact.br_n = git.br.n < UI_MENU_BRANCHES ? git.br.n : UI_MENU_BRANCHES, u->fact.br_here = git.br.cur, u->fact.br_note = false;', 'f12h'),
     ('gui/git.c', '    if (br) git.br = git.br_out, git.br_ready = false, git.br_wait = false;\n', '', 'f12h'),
     ('gui/git.c', '    if (br && s < 0) return true;\n', '', 'f12h'),   # (back 2026-11-05: expect reads the last frame asked for, so a missed redraw fails)
     ('gui/git.c', '    int n = s->head[0] ? snprintf(buf, sizeof buf, "%s", s->head) : snprintf(buf, sizeof buf, "%.7s", s->oid);', '    int n = snprintf(buf, sizeof buf, "%s", s->head);', 'f12h'),
@@ -443,8 +443,8 @@ MUTANTS = [
     ('gui/actions.c', '        else if (a.index >= 0 && a.index < git.br.n && a.index != git.br.cur && git_ask_switch(', '        else if (a.index >= 0 && a.index < git.br.n && git_ask_switch(', 'f12h'),
     ('gui/input.c', '    return ui_due_min(d, COUNT(d));', '    return ui_due_min(d, COUNT(d) - 1);', 'f12g'),
     # F12 step 6: the branches panel
-    ('gui/frame.c', '    u->br_total = git.br.total;', '    u->br_total = 0;', 'f12h'),
-    ('gui/main.c', '    if (app.ui.panel == UI_PANEL_BRANCHES || (app.ui.menu_on && app.ui.menu == UI_CTX_BRANCH)) in->br_name = brp_names(), in->br_names = git.br.n;', '    (void)0;', 'f12h'),
+    ('gui/frame.c', '    u->fact.br_total = git.br.total;', '    u->fact.br_total = 0;', 'f12h'),
+    ('gui/main.c', '    f->br_name = br_up ? brp_names() : NULL, f->br_names = br_up ? git.br.n : 0;', '    f->br_name = NULL, f->br_names = 0;', 'f12h'),
     # (Not the menu's half of that line: a script draws a frame each step, and the next one fills the
     # panel. The bug it caught showed only with no frame to come; test_branch_panel holds ui/'s side.)
     ('gui/folder.c', '    if (!same && app.ui.panel == UI_PANEL_BRANCHES) ui_picker_close(&app.ui, UI_PANEL_BRANCHES);', '    if (false) ui_picker_close(&app.ui, UI_PANEL_BRANCHES);', 'f12i'),   # (retargeted, step E)
@@ -478,7 +478,7 @@ MUTANTS = [
     ('gui/clear.c', '    if (clear.counting && !app.ui.clear_asking) walk_ask(NULL, 0), clear.counting = false;\n', '', 'f12'),
     ('gui/clear.c', '    if (clear.counting && walk_take(&clear.sum, &clear.counted)) dirty = true;', '    if (false && walk_take(&clear.sum, &clear.counted)) dirty = true;', 'f12'),
     ('gui/clear.c', '        thumbs_reset();   // (held ones dropped; those drawn are asked for again)\n', '', 'f12'),
-    ('gui/clear.c', '    app.ui.clearing = clear.running;\n', '', 'f12'),
+    ('gui/clear.c', '    app.ui.fact.clearing = clear.running;\n', '', 'f12'),
     ('gui/clear.c', '    char *argv[] = { prog, "--all", NULL };', '    char *argv[] = { prog, NULL };', 'f12'),
     ('gui/actions.c', '    case UA_CLEAR_PREVIEWS: clear_start(); break;\n', '', 'f12'),
     ('fs/spawn.c', '    if (out >= 0) posix_spawn_file_actions_adddup2(&fa, out, 1);   // (dup2 drops O_CLOEXEC on 1)\n', '    if (false) posix_spawn_file_actions_adddup2(&fa, out, 1);   // (dup2 drops O_CLOEXEC on 1)\n', 'f12'),
@@ -664,7 +664,7 @@ MUTANTS = [
     ('gui/actions.c', '"%s", shown ? app.cwd : tabs[tabbar.slot[at]].dir);', '"%s", tabs[tabbar.slot[at]].dir);', 'f11'),
     ('gui/actions.c', '        else closed_tabs.n--, tab_open(', '        else tab_open(', 'f11'),
     ('gui/actions.c', '        else if (tabbar.n == UI_TABS_MAX) set_status(true, "%d tabs is the most ofx keeps open", UI_TABS_MAX);   // (kept for when one closes)\n', '', 'f11'),
-    ('gui/frame.c', '    u->can_reopen = closed_tabs.n > 0;   // (F11)', '    u->can_reopen = true;', 'f11'),
+    ('gui/frame.c', '    u->fact.can_reopen = closed_tabs.n > 0;   // (F11)', '    u->fact.can_reopen = true;', 'f11'),
     # F11 step 3: the tabs across a restart (2026-11-01)
     ('gui/restore.c', '    if (!app.conf.restore_tabs || (others > 0 && !closing_all)) {', '    if (!app.conf.restore_tabs || others > 0) {', 'f11'),
     ('gui/restore.c', '    if (!app.conf.restore_tabs || (others > 0 && !closing_all)) {', '    if ((others > 0 && !closing_all)) {', 'f11'),
@@ -729,7 +729,7 @@ MUTANTS = [
     # (not tree_refresh's view != UI_VIEW_SEARCH: tree_follow skips an address without a '/' first,
     # and the row it keeps by index is the one it keeps by path; 2026-10-29)
     ('gui/folder.c', '    if (!view_can_up()) return;\n', '', 'f6'),
-    ('gui/frame.c', '    u->can_bookmark = u->view == UI_VIEW_FOLDER && !bmarks.full', '    u->can_bookmark = !bmarks.full', 'f9'),
+    ('gui/frame.c', '    u->fact.can_bookmark = u->view == UI_VIEW_FOLDER && !bmarks.full', '    u->fact.can_bookmark = !bmarks.full', 'f9'),
     ('gui/actions.c', '    view_changed();   // (a folder renamed: the results below it are gone)\n', '', 'f9'),
     ('gui/files.c', ' - view_bar_h() -', ' -', 'f6'),
     ('gui/folder.c', 'view == UI_VIEW_SEARCH ? app.search_root : dir);   // (not here_dir', 'here_dir());   // (not here_dir', 'f64'),
@@ -773,11 +773,11 @@ MUTANTS = [
     ('gui/actions.c', '    else if (editors.old && !editors.told) editors.told = true, set_status', '    else if (editors.old) editors.told = true, set_status', 'f9'),
     ('gui/actions.c', '    else if (editors.old && !editors.told) editors.told = true, set_status', '    else if (false) editors.told = true, set_status', 'f9'),
     ('gui/actions.c', '    editors.old = editors.user.n - mine;', '    editors.old = 0;', 'f9'),
-    ('gui/frame.c', '    u->sel_hit = e && e->hit;   // (F9 step 4: Open at Line)', '', 'f9'),
+    ('gui/frame.c', '    u->fact.sel_hit = e && e->hit;   // (F9 step 4: Open at Line)', '', 'f9'),
     # Drives at the top (2026-10-29): an open menu's entry over a menu title is the entry's
     ('gui/input.c', '        for (int m = 0; m < UI_MENUS && h.menu_title < 0 && h.menu_item < 0; m++)', '        for (int m = 0; m < UI_MENUS && h.menu_title < 0; m++)', 'f8'),
     # Tab on the folder shown's row (2026-10-29)
-    ('gui/frame.c', '    u->side_here = u->side_mode == SIDE_PLACES ? app.place_cur : ', '    u->side_here = u->side_mode == SIDE_PLACES ? -1 : ', 'f2'),
+    ('gui/frame.c', '    u->fact.side_here = u->side_mode == SIDE_PLACES ? app.place_cur : ', '    u->fact.side_here = u->side_mode == SIDE_PLACES ? -1 : ', 'f2'),
     ('gui/frame.c', ' : u->side_mode == SIDE_TREE ? tree_find_near(&tree, str_from_c(app.cwd)) : -1;', ' : -1;', 'f6'),
     ('gui/frame.c', ' : u->side_mode == SIDE_TREE ? tree_find_near(&tree, str_from_c(app.cwd)) : -1;', ' : u->side_mode == SIDE_TREE ? tree_find(&tree, str_from_c(app.cwd)) : -1;', 'f6'),
     # The Trash place's icon full or empty (2026-10-30). Not run: trash_state at the start (each

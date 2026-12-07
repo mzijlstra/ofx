@@ -406,9 +406,9 @@ static bool ui_line_active(Ui *u, UiLine *out)
     else if (on == UI_ON_LOGIN) l = ui_login_line(u, u->login_at);
     else if (on != UI_ON_NONE) return false;   // (a question, or a panel without a field)
     else if (u->focus == UI_FOCUS_EDIT) l = ui_edit_line(u);
-    else if (u->focus == UI_FOCUS_SEARCH && u->view == UI_VIEW_SEARCH) l = ui_search_line(u);
-    else if (u->focus == UI_FOCUS_INSIDE && u->view == UI_VIEW_SEARCH && u->search_inside) l = ui_inside_line(u);
-    else if (u->focus == UI_FOCUS_FIND && u->finding) l = ui_find_line(u);
+    else if (ui_field_has_keys(u, UI_FIELD_SEARCH)) l = ui_search_line(u);
+    else if (ui_field_has_keys(u, UI_FIELD_INSIDE)) l = ui_inside_line(u);
+    else if (ui_field_has_keys(u, UI_FIELD_FIND)) l = ui_find_line(u);
     else return false;
     if (out) *out = l;
     return true;

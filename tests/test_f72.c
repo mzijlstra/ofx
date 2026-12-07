@@ -320,7 +320,7 @@ static void test_props_keys(void)
     // Under the queue-full note and a quit question the panel's keys wait.
     props_keys(&u, 1, UK_PROPERTIES);
     u.quit_asking = true;
-    in = job_input(1, 1), in.ev[in.nev++] = ev_ch('n');
+    in = job_input(&u, 1, 1), in.ev[in.nev++] = ev_ch('n');
     ui_handle(&u, names, &in);
     CHECK(!u.quit_asking && u.panel == UI_PANEL_PROPS);
     // Alt+Enter: a terminal, as t; not in the trash view.

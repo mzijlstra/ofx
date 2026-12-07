@@ -123,12 +123,7 @@ static void ui_side_settle(Ui *u, int dir)
 // wheel, nor the pointer moving). A status message gives way to the status line then (F6).
 static bool ui_input_acts(const UiInput *in)
 {
-    return in->nev > 0 || in->click >= 0 || in->dclick >= 0 || in->side_click >= 0 || in->header >= 0 || in->bar != UB_NONE ||
-           in->tab_click >= 0 || in->tab_close >= 0 || in->mid_row >= 0 || in->mid_side >= 0 || in->mid_crumb >= 0 || in->modal > 0 ||
-           in->backs > 0 || in->forwards > 0 || in->job_x >= 0 || in->side_mode >= 0 || in->side_twisty >= 0 || in->side_eject >= 0 ||
-           in->zoom_wheel != 0 || in->zoom_to >= 0 || in->menu_title >= 0 || in->menu_item >= 0 || in->menu_away || in->ctx_row >= 0 || in->ctx_here || in->ctx_side >= 0 || in->ctx_crumb >= 0 || in->ctx_tab >= 0 || in->prop_box >= 0 ||
-           in->pick_row >= 0 || in->pick_drow >= 0 || in->pick_field || in->toggle > 0 || in->find_x || in->find_step || in->field >= 0 || in->inside_btn ||
-           in->bmp_row >= 0 || in->bmp_drow >= 0 || in->bmp_btn || in->login_field >= 0 || in->panel_wheel != 0;   // (a panel's wheel: Open With, Keyboard Shortcuts, the branches)
+    return in->nev > 0 || UI_PRESSES(UI_PRESS_SET, UI_PRESS_SET) false;   // (UI_PRESSES: a panel's wheel too, Open With's, Keyboard Shortcuts', the branches')
 }
 
 // Whether a status message gives way to the status line on input that acts (ui_input_acts): a

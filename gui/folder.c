@@ -500,7 +500,7 @@ static bool go_to_in(const char *dir, Str select, isize fallback, GoHow how)
         snprintf(app.search_pick, sizeof app.search_pick, "%.*s", STR_ARG(select));
     }
     ui_view_set(&app.ui, view, same, text, inside);
-    app.ui.can_write = view == UI_VIEW_FOLDER && (on_far ? app.far_can_write : access(dir, W_OK) == 0);   // the File menu's Create entries (F7.1); a far folder's lister says (F16)
+    app.ui.fact.can_write = view == UI_VIEW_FOLDER && (on_far ? app.far_can_write : access(dir, W_OK) == 0);   // the File menu's Create entries (F7.1); a far folder's lister says (F16)
     for (isize i = 0; i < l.n; i++) count[i] = COUNT_UNKNOWN;
     app.count = count;
     count_new_listing(), app.far_cgen++;

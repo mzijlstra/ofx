@@ -1467,6 +1467,12 @@ static void test_login_keys(void)
     CHECK(u.login_at == UI_LOGIN_DOMAIN);
     ui_login_event(&u, ev_key(UK_UP), STR_EMPTY);
     CHECK(u.login_at == UI_LOGIN_PASS);
+    // A whole frame of typing (ui_handle), no field pressed: the keys stay on the password (a
+    // frame's "no press" isn't the user's field, plan.md "After the line icons" step 3).
+    UiInput typed = chars("z");
+    isize pass_was = u.login_pass.len;
+    ui_handle(&u, (UiNames){ name_at, NULL, NULL }, &typed);
+    CHECK(u.login_at == UI_LOGIN_PASS && u.login_pass.len == pass_was + 1 && u.panel == UI_PANEL_LOGIN);
     // The answers, each closing the panel; Alt and another letter does nothing.
     UiEvent alt_f = { UK_MENU, 'f', UK_NONE }, alt_g = { UK_MENU, 'g', UK_NONE };
     CHECK(ui_login_event(&u, alt_f, STR_EMPTY).kind == UA_NONE && u.panel == UI_PANEL_LOGIN);
