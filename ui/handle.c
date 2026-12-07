@@ -209,10 +209,21 @@ static bool ui_handle_pointer(Ui *u, UiNames names, const UiInput *in, UiOnTop o
     if (clicked || u->fact.crumb_n <= 0) ui_unfocus(u, UI_FOCUS_CRUMBS);
     if (clicked) ui_unfocus(u, UI_FOCUS_JOBS);
     if (u->focus == UI_FOCUS_CRUMBS && u->crumb_at > u->fact.crumb_n - 1 + u->fact.branch_on) u->crumb_at = u->fact.crumb_n - 1 + u->fact.branch_on;   // (crumb_n: the branch button, F12 step 5c)
+    // A modal panel's buttons: as the keys they stand for.
+    if (on == UI_ON_CLASH && in->modal == UI_MODAL_ALL) u->ask_all = !u->ask_all;
+    if (on == UI_ON_CLASH && in->modal >= UI_MODAL_SKIP && in->modal <= UI_MODAL_CANCEL) {
+        static const int ANSWER[] = { UI_ANS_SKIP, UI_ANS_REPLACE, UI_ANS_KEEP, UI_ANS_CANCEL };
+        int a = ANSWER[in->modal - UI_MODAL_SKIP];
+        u->asking = false;
+        return *out = (UiAction){ UA_ANSWER, a, a != UI_ANS_CANCEL && u->ask_all }, true;
+    }
+    // Under a question or a panel the pointer does nothing else (the menu closed at ui_handle's
+    // start): one return here, not a guard on each case (step 10's code-health review).
+    if (prompt) return false;
     // The menu bar (F7.1): a title opens its menu or closes it; while a menu is open a press on one
     // of its entries picks it (one that can't be picked keeps the menu open), and a press anywhere
     // else only closes it.
-    if (!prompt && in->menu_title >= 0 && in->menu_title < UI_MENUS) {
+    if (in->menu_title >= 0 && in->menu_title < UI_MENUS) {
         if (u->menu_on && u->menu == in->menu_title) u->menu_on = false;
         else ui_menu_open(u, in->menu_title, false);
         return *out = UI_NONE, true;
@@ -228,70 +239,62 @@ static bool ui_handle_pointer(Ui *u, UiNames names, const UiInput *in, UiOnTop o
     // A right press (F8): on a row, its menu. An unmarked row becomes the only one (the marks clear,
     // as Nemo and GTK do); a marked one keeps them, the cursor on it. On the files' empty space, the
     // folder shown's menu, the marks cleared.
-    if (!prompt && in->ctx_row >= 0 && u->list.top + in->ctx_row < u->list.n) {
+    if (in->ctx_row >= 0 && u->list.top + in->ctx_row < u->list.n) {
         isize row = u->list.top + in->ctx_row;
         if (!ui_marked(u, row)) ui_mark_clear(u);
         u->list.sel = row;
         ui_ctx_open(u, UI_CTX_ENTRY, names, false);
         return *out = UI_NONE, true;
     }
-    if (!prompt && in->ctx_here) {
+    if (in->ctx_here) {
         ui_mark_clear(u);
         ui_ctx_open(u, UI_CTX_HERE, names, false);
         return *out = UI_NONE, true;
     }
     // On a sidebar row (not a heading) or a path button: that folder's menu; the sidebar's cursor
     // goes to its row.
-    if (!prompt && in->ctx_side >= 0 && u->side.top + in->ctx_side < u->side.n && !ui_side_head(u, u->side.top + in->ctx_side)) {
+    if (in->ctx_side >= 0 && u->side.top + in->ctx_side < u->side.n && !ui_side_head(u, u->side.top + in->ctx_side)) {
         u->side.sel = u->side.top + in->ctx_side;
         ui_folder_open(u, u->side.sel, -1, false);
         return *out = UI_NONE, true;
     }
-    if (!prompt && in->ctx_crumb >= 0 && in->ctx_crumb < u->fact.crumb_n) {
+    if (in->ctx_crumb >= 0 && in->ctx_crumb < u->fact.crumb_n) {
         ui_folder_open(u, -1, in->ctx_crumb, false);
         return *out = UI_NONE, true;
     }
     // On a tab: its menu, the tab shown (gui/ shows it; the menu acts on the current one).
-    if (!prompt && in->ctx_tab >= 0 && in->ctx_tab < u->fact.tab_n) {
+    if (in->ctx_tab >= 0 && in->ctx_tab < u->fact.tab_n) {
         ui_menu_open(u, UI_CTX_TAB, false);   // (it closes an edit line, as the bar's menus do)
         return *out = (UiAction){ UA_TAB_SHOW, in->ctx_tab, false }, true;
     }
-    if (!prompt && in->job_x >= 0 && in->job_x < u->fact.job_n) {
+    if (in->job_x >= 0 && in->job_x < u->fact.job_n) {
         u->cancel_asking = true, u->cancel_id = u->fact.job_id[in->job_x];
         return *out = UI_NONE, true;
     }
-    // A modal panel's buttons: as the keys they stand for.
-    if (on == UI_ON_CLASH && in->modal == UI_MODAL_ALL) u->ask_all = !u->ask_all;
-    if (on == UI_ON_CLASH && in->modal >= UI_MODAL_SKIP && in->modal <= UI_MODAL_CANCEL) {
-        static const int ANSWER[] = { UI_ANS_SKIP, UI_ANS_REPLACE, UI_ANS_KEEP, UI_ANS_CANCEL };
-        int a = ANSWER[in->modal - UI_MODAL_SKIP];
-        u->asking = false;
-        return *out = (UiAction){ UA_ANSWER, a, a != UI_ANS_CANCEL && u->ask_all }, true;
-    }
-    if (!prompt && in->wheel) ui_scroll(l, in->wheel);   // (not under a question or a panel: the group D review)
-    if (!prompt && in->zoom_to >= 0) return *out = ui_zoom(u, in->zoom_to), true;
-    if (!prompt && in->zoom_wheel) return *out = ui_zoom_by(u, in->zoom_wheel > 0 ? 1 : -1), true;
-    if (!prompt && in->header >= 0 && in->header < SORT_KEYS) {
+    if (in->wheel) ui_scroll(l, in->wheel);   // (not under a question or a panel: the group D review)
+    if (in->zoom_to >= 0) return *out = ui_zoom(u, in->zoom_to), true;
+    if (in->zoom_wheel) return *out = ui_zoom_by(u, in->zoom_wheel > 0 ? 1 : -1), true;
+    if (in->header >= 0 && in->header < SORT_KEYS) {
         u->sort = ui_sort_click(u->sort, (SortKey)in->header);
         return *out = (UiAction){ UA_SORT, 0, false }, true;
     }
-    if (!prompt && in->side_mode >= 0 && in->side_mode < SIDE_MODES) return *out = ui_side_mode(u, (SideMode)in->side_mode), true;
-    if (!prompt && in->side_eject >= 0 && u->side_mode == SIDE_PLACES && u->side.top + in->side_eject < u->side.n)
+    if (in->side_mode >= 0 && in->side_mode < SIDE_MODES) return *out = ui_side_mode(u, (SideMode)in->side_mode), true;
+    if (in->side_eject >= 0 && u->side_mode == SIDE_PLACES && u->side.top + in->side_eject < u->side.n)
         return *out = (UiAction){ UA_EJECT, u->side.top + in->side_eject, false }, true;
-    if (!prompt && in->side_twisty >= 0 && u->side_mode == SIDE_TREE && u->side.top + in->side_twisty < u->side.n)
+    if (in->side_twisty >= 0 && u->side_mode == SIDE_TREE && u->side.top + in->side_twisty < u->side.n)
         return *out = (ui_edit_close(u), (UiAction){ UA_TREE_TOGGLE, u->side.top + in->side_twisty, false }), true;
-    if (!prompt && in->side_click >= 0 && ui_side_head(u, u->side.top + in->side_click)) return *out = UI_NONE, true;
-    if (!prompt && in->side_click >= 0 && u->side.top + in->side_click < u->side.n) {
+    if (in->side_click >= 0 && ui_side_head(u, u->side.top + in->side_click)) return *out = UI_NONE, true;
+    if (in->side_click >= 0 && u->side.top + in->side_click < u->side.n) {
         u->side.sel = u->side.top + in->side_click;
         ui_edit_close(u);
         return *out = (UiAction){ UA_PLACE, u->side.sel, false }, true;
     }
-    if (!prompt && in->tab_close >= 0) return *out = (ui_edit_close(u), (UiAction){ UA_TAB_CLOSE, in->tab_close, false }), true;
-    if (!prompt && in->tab_click >= 0) return *out = (ui_edit_close(u), (UiAction){ UA_TAB_SHOW, in->tab_click, false }), true;
-    if (!prompt && in->mid_row >= 0 && l->top + in->mid_row < l->n) return *out = (UiAction){ UA_TAB_BG_ROW, l->top + in->mid_row, false }, true;
-    if (!prompt && in->mid_side >= 0 && u->side.top + in->mid_side < u->side.n && !ui_side_head(u, u->side.top + in->mid_side)) return *out = (UiAction){ UA_TAB_BG_PLACE, u->side.top + in->mid_side, false }, true;
-    if (!prompt && in->mid_crumb >= 0) return *out = (UiAction){ UA_TAB_BG_CRUMB, in->mid_crumb, false }, true;
-    if (!prompt && in->bar != UB_NONE) {
+    if (in->tab_close >= 0) return *out = (ui_edit_close(u), (UiAction){ UA_TAB_CLOSE, in->tab_close, false }), true;
+    if (in->tab_click >= 0) return *out = (ui_edit_close(u), (UiAction){ UA_TAB_SHOW, in->tab_click, false }), true;
+    if (in->mid_row >= 0 && l->top + in->mid_row < l->n) return *out = (UiAction){ UA_TAB_BG_ROW, l->top + in->mid_row, false }, true;
+    if (in->mid_side >= 0 && u->side.top + in->mid_side < u->side.n && !ui_side_head(u, u->side.top + in->mid_side)) return *out = (UiAction){ UA_TAB_BG_PLACE, u->side.top + in->mid_side, false }, true;
+    if (in->mid_crumb >= 0) return *out = (UiAction){ UA_TAB_BG_CRUMB, in->mid_crumb, false }, true;
+    if (in->bar != UB_NONE) {
         switch (in->bar) {
         case UB_BACK: ui_edit_close(u); return *out = (UiAction){ UA_BACK, 0, false }, true;
         case UB_FORWARD: ui_edit_close(u); return *out = (UiAction){ UA_FORWARD, 0, false }, true;
@@ -317,7 +320,7 @@ static bool ui_handle_pointer(Ui *u, UiNames names, const UiInput *in, UiOnTop o
         default: break;
         }
     }
-    if (!prompt && in->click >= 0 && l->top + in->click < l->n) {
+    if (in->click >= 0 && l->top + in->click < l->n) {
         isize row = l->top + in->click;
         ui_edit_close(u);
         // Shift+click: in add mode a range from the cursor joins the marks; in range mode the
@@ -333,13 +336,13 @@ static bool ui_handle_pointer(Ui *u, UiNames names, const UiInput *in, UiOnTop o
         l->sel = row, ui_unfocus(u, UI_FOCUS_SIDE), ui_unfocus(u, UI_FOCUS_FIND);   // (the find bar stays open; review, 2026-10-28)
         ui_show_sel(l);
     }
-    if (!prompt && in->dclick >= 0 && l->top + in->dclick < l->n) {
+    if (in->dclick >= 0 && l->top + in->dclick < l->n) {
         l->sel = l->top + in->dclick, ui_unfocus(u, UI_FOCUS_SIDE), ui_unfocus(u, UI_FOCUS_FIND);
         ui_edit_close(u);
         return *out = (UiAction){ UA_OPEN, l->sel, false }, true;
     }
-    if (!prompt && in->backs > 0) return *out = (UiAction){ UA_BACK, 0, false }, true;
-    if (!prompt && in->forwards > 0) return *out = (UiAction){ UA_FORWARD, 0, false }, true;
+    if (in->backs > 0) return *out = (UiAction){ UA_BACK, 0, false }, true;
+    if (in->forwards > 0) return *out = (UiAction){ UA_FORWARD, 0, false }, true;
     return false;
 }
 
