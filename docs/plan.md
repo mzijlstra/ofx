@@ -985,8 +985,26 @@ order is the recommendation, Michael's to change.
    of their own (`script_hold`, `script_keys`, `script_pointer`; the point-* commands' end is
    `script_point`). `act` is a switch of one-line calls, as long as the actions are many; the tabs'
    eleven (`tab_act`, as `bmp_act`) and the tree's (`tree_act`) moved out.
-6. **Carried from earlier reviews, still open:** one record framing for every far protocol;
-   `--trash`'s D lines for orphans only; the pointer chain's `!prompt` guards.
+6. **Done (2026-12-08, branch far-framing): what was carried from earlier reviews.** The pointer
+   chain's 26 `!prompt` guards are one early return (ui_handle_pointer). `--trash` sends an item's
+   paths once: its T says whether Empty Trash takes it, D only for the rest; on 1,000 items its
+   answer went from 587,367 to 392,581 bytes. The child takes as many as ofx's EMPTY_MAX (32,768),
+   and the parse takes what fits, by max or by its memory (reviewer-2's MEDIUM: a long trash on a
+   share could fill empty_mem and never empty), and says "more". Michael's pick (A, of three):
+   one record framing for every ofx-list mode, both ways (fs/farrec.c): `<letter> <numbers>
+   <lengths>\n<bytes>`, every answer ended by L, one reader that checks the framing, each mode its
+   own ranges. Five framings had grown (lengths on a line, a count then length lines, NUL-ended,
+   text to EOF, newline words), and they had gaps: a full buffer was taken for a whole answer (git
+   status lost its tail unseen, a switch's message came short, --df took junk), --dirs dropped a
+   cut name, --watch took any line (its error too) as "list again", --trash's error was refused as
+   malformed, an entry was checked twice with two sets of bounds (listing, search), and a newline
+   in a share's path or a branch broke --shares and the branches. The sizes barely moved (1,000
+   files: the listing the same, 51,993 bytes; a search 2 bytes less; a --do answer of three fields
+   7 more). Unit mutants on the protocols' code: the old framings' 117 went with it, 149 new, all
+   killed (about 20 new test cases, two checks found redundant and simplified); GUI mutants: 8, all
+   killed by f16. Left open (reviewer-2's LOW): a far trash the child couldn't read (X, only out of
+   memory there) shows as empty and Empty Trash says it finished; its reason belongs on the status
+   line.
 
 ## F16 design: network shares (2026-11-09; Michael's answers the same day)
 

@@ -3,14 +3,19 @@
 // src_max) and decoded, or its thumbnailer run (exec, the Exec line; kind TK_EXEC), and the PNG, or
 // the failure in fail/ofx/, written to the cache root. ofx never reads a far file itself: it reads
 // the preview back from the cache (the cache is the channel: Michael's pick, 2026-11-15), and kills
-// the child if it doesn't answer in its time. It writes "<ThumbGot>\n".
+// the child if it doesn't answer in its time. It writes "T <ThumbGot>" and the end (fs/farrec.c).
 // Included by fs.c after thumb.c.
 
-// The answer: how it went into *got. False when it isn't one.
+static const FarShape FAR_THUMB_SHAPES[] = { { 'T', 1, 0 }, { 'L', 0, 0 }, { 0 } };
+
+// The answer: how it went into *got. False when it isn't a whole one.
 static bool far_thumb_parse(Str in, ThumbGot *got)
 {
-    if (in.len != 2 || in.p[1] != '\n' || in.p[0] < '0' || in.p[0] > '0' + TG_CHANGED) return false;
-    *got = (ThumbGot)(in.p[0] - '0');
+    isize at = 0;
+    FarRec r, end;
+    if (far_rec_next(in, &at, FAR_THUMB_SHAPES, 0, &r) != 1 || r.t != 'T' || r.v[0] < 0 || r.v[0] > TG_CHANGED) return false;
+    if (far_rec_next(in, &at, FAR_THUMB_SHAPES, 0, &end) != 1 || end.t != 'L' || at != in.len) return false;
+    *got = (ThumbGot)r.v[0];
     return true;
 }
 
@@ -32,6 +37,6 @@ static int far_thumb_serve(FILE *o, int argc, char **argv, Arena *a)
     ThumbAsk q = { .path = argv[6], .mtime = v[1], .size = v[2], .kind = (ThumbKind)kind, .exec = argc == 8 ? argv[7] : NULL,
                    .make = true, .px = (int)v[0], .root = argv[5], .src_max = v[3] };
     Img out;
-    fprintf(o, "%d\n", (int)thumb_get(a, &q, &out));
+    far_rec_put(o, 'T', (i64[]){ thumb_get(a, &q, &out) }, 1, NULL, 0), far_rec_end(o);
     return fflush(o) == 0 ? 0 : 1;
 }

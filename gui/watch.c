@@ -292,8 +292,9 @@ static bool watch_gvfs_scan(void)
         return false;
     }
     close(c.pidfd);
-    if (n < 2 || memcmp(now + n - 2, ".\n", 2) != 0 || (n > 2 && now[n - 3] != '\n')) return false;   // (not its whole answer: the last list stands)
-    n -= 2;
+    isize lines = got < (isize)sizeof now - 1 ? gvfs_shares_parse(now, got) : -1;
+    if (lines < 0) return false;   // (not its whole answer: the last list stands)
+    n = (int)lines;
     pthread_mutex_lock(&gvfsw.mu);
     bool changed = n != gvfsw.len || memcmp(now, gvfsw.text, (size_t)n) != 0;
     if (changed) memcpy(gvfsw.text, now, (size_t)n), gvfsw.len = n;

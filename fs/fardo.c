@@ -6,11 +6,11 @@
 // in ofx (the guard's root comes with the environment).
 //
 // The request, on its input (step 10's code-health review: on the command line, exec's 2 MiB cap
-// made E2BIG of a big Restore or paste): "do <n>\n", then the action's name and its arguments as n
-// fields, each "<length>\n<bytes>" as the answer's. (Its arguments after --do still work, for a
+// made E2BIG of a big Restore or paste), in fs/farrec.c's records: the action's name and its
+// arguments, each a field "F <bytes>", then "L". (Its arguments after --do still work, for a
 // person's or a test's run.)
-// The answer, on stdout: "ok <n>\n" or "no <n>\n", then n fields, each "<length>\n<bytes>" (a path
-// may hold a newline). "no"'s first field is the reason.
+// The answer, on stdout: "A <1|0>" (done or not), then its fields, each "F <bytes>" (a path may hold
+// a newline), then "L". A refusal's first field is the reason.
 //
 //   rename <dir> <from> <to>                 op_rename
 //   mkdir|mkfile <dir> <name>                op_mkdir, op_mkfile: the name made
@@ -43,14 +43,14 @@ typedef struct {
     Str  f[FAR_DO_FIELDS];
 } FarReply;
 
+static const FarShape FAR_DO_SHAPES[] = { { 'A', 1, 0 }, { 'F', 0, 1 }, { 'L', 0, 0 }, { 0 } };
+
 // The answer written: ok or not, n fields.
 static void far_reply(FILE *out, bool ok, int n, const Str *f)
 {
-    fprintf(out, "%s %d\n", ok ? "ok" : "no", n);
-    for (int i = 0; i < n; i++) {
-        fprintf(out, "%td\n", f[i].len);
-        fwrite(f[i].p, 1, (size_t)f[i].len, out);
-    }
+    far_rec_put(out, 'A', (i64[]){ ok }, 1, NULL, 0);
+    for (int i = 0; i < n; i++) far_rec_put(out, 'F', NULL, 0, &f[i], 1);
+    far_rec_end(out);
     fflush(out);
 }
 
@@ -60,16 +60,22 @@ static void far_reply_err(FILE *out, const char *why)
     far_reply(out, false, 1, &f);
 }
 
-// A line of digits alone, at most hi, into *v.
-static bool far_len(Str line, i64 hi, i64 *v)
+enum {
+    FAR_REQ_FIELDS = 4 * 4096 + 8,   // (Restore's four paths an item, CLIP_PATHS_MAX of them, and its name)
+    FAR_REQ_MAX = MiB(32),           // its bytes: 4,096 items of four 2 KiB paths (touched only as used)
+};
+
+// The fields of b from *at to its L into f (at most max; pointing into b), how many; -1 when it
+// isn't whole, has more than max, or anything follows the L.
+static int far_fields(Str b, isize at, Str *f, int max)
 {
-    if (line.len < 1 || line.len > 18) return false;
-    i64 x = 0;
-    for (isize i = 0; i < line.len; i++) {
-        if (line.p[i] < '0' || line.p[i] > '9') return false;
-        x = x * 10 + (line.p[i] - '0');
+    FarRec r;
+    for (int n = 0;; n++) {
+        if (far_rec_next(b, &at, FAR_DO_SHAPES, FAR_REQ_MAX, &r) != 1 || r.t == 'A') return -1;
+        if (r.t == 'L') return at == b.len ? n : -1;
+        if (n == max) return -1;
+        f[n] = r.s[0];
     }
-    return x <= hi && (*v = x, true);
 }
 
 // b read as an answer into *r (its fields point into b). False when it isn't a whole one.
@@ -77,61 +83,42 @@ static bool far_reply_parse(Str b, FarReply *r)
 {
     *r = (FarReply){ 0 };
     isize at = 0;
-    Str line;
-    i64 v;
-    if (!next_line(b, &at, &line) || line.len < 4) return false;
-    bool ok = memcmp(line.p, "ok ", 3) == 0, no = memcmp(line.p, "no ", 3) == 0;
-    if ((!ok && !no) || !far_len((Str){ line.p + 3, line.len - 3 }, FAR_DO_FIELDS, &v)) return false;
-    if (no && v < 1) return false;   // (a refusal says why)
-    r->ok = ok, r->n = (int)v;
-    for (int i = 0; i < r->n; i++) {
-        if (!next_line(b, &at, &line) || !far_len(line, b.len - at, &v)) return false;
-        r->f[i] = (Str){ b.p + at, v };
-        at += v;
-    }
-    return at == b.len;
+    FarRec h;
+    if (far_rec_next(b, &at, FAR_DO_SHAPES, 0, &h) != 1 || h.t != 'A' || (h.v[0] != 0 && h.v[0] != 1)) return false;
+    int n = far_fields(b, at, r->f, FAR_DO_FIELDS);
+    if (n < 0 || (h.v[0] == 0 && n < 1)) return *r = (FarReply){ 0 }, false;   // (a refusal says why)
+    r->ok = h.v[0] == 1, r->n = n;
+    return true;
 }
-
-enum {
-    FAR_REQ_FIELDS = 4 * 4096 + 8,   // (Restore's four paths an item, CLIP_PATHS_MAX of them, and its name)
-    FAR_REQ_MAX = MiB(32),           // its bytes: 4,096 items of four 2 KiB paths (touched only as used)
-};
 
 // args (NULL ended: the action's name, then its arguments) written as a request into buf: its
 // length, or -1 when it doesn't fit (or has more than FAR_REQ_FIELDS fields).
 static isize far_request_put(char *buf, isize cap, const char *const *args)
 {
+    isize at = 0;
     int n = 0;
-    while (args[n]) n++;
-    if (n > FAR_REQ_FIELDS) return -1;
-    isize at = snprintf(buf, (size_t)cap, "do %d\n", n);
-    int i = 0;
-    for (; i < n && at < cap; i++) {
-        size_t k = strlen(args[i]);
-        at += snprintf(buf + at, (size_t)(cap - at), "%zu\n", k);
-        if (at + (isize)k > cap) return -1;
-        memcpy(buf + at, args[i], k), at += (isize)k;
+    for (; args[n]; n++) {
+        isize k = n < FAR_REQ_FIELDS ? far_rec_buf(buf + at, cap - at, 'F', NULL, 0, (Str[]){ str_from_c(args[n]) }, 1) : -1;
+        if (k < 0) return -1;
+        at += k;
     }
-    return i == n && at <= cap ? at : -1;   // (cap reached with fields left: doesn't fit either; reviewer-2's nit)
+    isize k = far_rec_buf(buf + at, cap - at, 'L', NULL, 0, NULL, 0);
+    return k < 0 ? -1 : at + k;
 }
 
 // b read as a request into argv (at most max, NULL ended after them; each field a C string in a):
 // how many, or -1 when it isn't a whole one (or a field holds a NUL, which no path does).
 static int far_request_parse(Arena *a, Str b, char **argv, int max)
 {
-    isize at = 0;
-    Str line;
-    i64 n, v;
-    if (!next_line(b, &at, &line) || line.len < 4 || memcmp(line.p, "do ", 3) != 0) return -1;
-    if (!far_len((Str){ line.p + 3, line.len - 3 }, max - 1, &n) || n < 1) return -1;
+    static Str f[FAR_REQ_FIELDS];
+    int n = far_fields(b, 0, f, max - 1 < FAR_REQ_FIELDS ? max - 1 : FAR_REQ_FIELDS);
+    if (n < 1) return -1;
     for (int i = 0; i < n; i++) {
-        if (!next_line(b, &at, &line) || !far_len(line, b.len - at, &v) || memchr(b.p + at, 0, (size_t)v)) return -1;
-        if (!(argv[i] = arena_try_push(a, v + 1, 1))) return -1;
-        memcpy(argv[i], b.p + at, (size_t)v), argv[i][v] = 0;
-        at += v;
+        if (memchr(f[i].p, 0, (size_t)f[i].len) || !(argv[i] = arena_try_push(a, f[i].len + 1, 1))) return -1;
+        memcpy(argv[i], f[i].p, (size_t)f[i].len), argv[i][f[i].len] = 0;
     }
     argv[n] = NULL;
-    return at == b.len ? (int)n : -1;
+    return n;
 }
 
 // The bytes of a struct as a field.

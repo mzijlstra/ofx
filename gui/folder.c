@@ -360,13 +360,13 @@ static bool far_poll(void)
     bool eof, full;
     far_said(&len, &eof, &full);
     Str b = { (char *)far_mem, len };
-    FarMsg m;
+    FarRec m;
     if (app.far_loading && !app.far_waiting) {
         int r;
         bool ended = false;
-        while (!ended && (r = far_next(b, &far_scan, &m)) == 1) ended = m.type == 'L' || m.type == 'X';
+        while (!ended && (r = far_next(b, &far_scan, &m)) == 1) ended = m.t == 'L' || m.t == 'X';
         if (ended || r < 0) {
-            int refused = ended && m.type == 'X' ? (int)m.v[0] : 0;
+            int refused = ended && m.t == 'X' ? (int)m.v[0] : 0;
             // A reload kept its listing on screen: the cursor where it is now when it was moved
             // meanwhile (step 2a review), else on the name asked (a rename's new one, step 3b).
             char keep[NAME_MAX + 1];
@@ -400,7 +400,7 @@ static bool far_poll(void)
     }
     bool any = false;
     while (far_next(b, &app.far_at, &m) == 1)
-        if (m.type == 'C' && m.v[0] == app.far_cgen && m.v[1] < app.list.n) app.count[m.v[1]] = m.v[2], any = true;
+        if (m.t == 'C' && m.v[0] == app.far_cgen && m.v[1] < app.list.n) app.count[m.v[1]] = m.v[2], any = true;
     return any;
 }
 

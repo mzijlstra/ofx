@@ -181,7 +181,7 @@ static ThumbGot thumb_far(int w, const ThumbReq *r, ThumbAsk *q, Arena *a, Img *
     snprintf(mtime, sizeof mtime, "%lld", (long long)r->mtime), snprintf(size, sizeof size, "%lld", (long long)r->size);
     snprintf(src_max, sizeof src_max, "%lld", (long long)r->src_max);
     const char *args[] = { "--thumb", kind, px, mtime, size, src_max, thumbs.root, r->path, r->exec, NULL };
-    char buf[8];
+    char buf[16];   // ("T <ThumbGot>" and the end)
     isize len;
     int ms = r->kind == TK_EXEC ? thumb_run_ms : thumb_run_ms < THUMB_FAR_DECODE_MS ? thumb_run_ms : THUMB_FAR_DECODE_MS;
     FarChildEnd end = far_child_run(thumbs.exe, r->path, args, buf, sizeof buf, &len, ms, 0, thumb_far_stop, &r->gen, false, &thumbs.far_runs, &thumbs.far_stops);

@@ -1,8 +1,9 @@
 // ofx-list --du <root>... (plan.md step 10 B4a): the Properties panel's deep count of paths on a far
 // drive, du_walk run in the child, never in ofx (a stat there can block for 90 s). It writes the sums
-// as they grow, at most every FAR_DU_TICK_MS, and once more at the end, then "D":
+// as they grow, at most every FAR_DU_TICK_MS, and once more at the end, then the end (fs/farrec.c's
+// records):
 //   S <files> <dirs> <bytes> <cut> <linked_names> <linked_files> <once_bytes> <once_over>
-//   D
+//   L
 // It ticks after every entry, so a line comes whenever the walk has got anywhere in the last
 // FAR_DU_TICK_MS: ofx takes FAR_DU_QUIET_MS without one as the drive not answering (Michael's pick,
 // 2026-11-15), however long a slow one's whole count takes.
@@ -10,23 +11,23 @@
 
 enum { FAR_DU_TICK_MS = 100, FAR_DU_QUIET_MS = 5000 };
 
-// The message at *at in b: 1 with *at past it (*end set for "D", else *s the sums); 0 when it hasn't
-// all come yet; -1 when it is malformed.
+static const FarShape FAR_DU_SHAPES[] = { { 'S', 8, 0 }, { 'L', 0, 0 }, { 0 } };
+
+// The message at *at in b: 1 with *at past it (*end set for the end, else *s the sums); 0 when it
+// hasn't all come yet; -1 when it is malformed.
 static int far_du_next(Str b, isize *at, DuSum *s, bool *end)
 {
-    isize st = *at, nl = st;
-    while (nl < b.len && b.p[nl] != '\n') nl++;
-    if (nl == b.len) return nl - st >= FAR_LINE_MAX ? -1 : 0;
-    Str line = { b.p + st, nl - st };
-    *end = false;
-    if (line.len == 1 && line.p[0] == 'D') *end = true;
-    else {
-        i64 v[8];
-        if (line.len < 1 || line.p[0] != 'S' || !far_nums(line, v, 8, 0, INT64_MAX) || v[3] > 1 || v[7] > 1) return -1;
-        *s = (DuSum){ .files = v[0], .dirs = v[1], .bytes = v[2], .cut = v[3], .linked_names = v[4], .linked_files = v[5],
-                      .once_bytes = v[6], .once_over = v[7] };
-    }
-    *at = nl + 1;
+    isize was = *at;
+    FarRec r;
+    int got = far_rec_next(b, at, FAR_DU_SHAPES, 0, &r);
+    if (got != 1) return got;
+    *end = r.t == 'L';
+    if (*end) return 1;
+    const i64 *v = r.v;
+    for (int k = 0; k < 8; k++)
+        if (v[k] < 0) return *at = was, -1;
+    if (v[3] > 1 || v[7] > 1) return *at = was, -1;
+    *s = (DuSum){ .files = v[0], .dirs = v[1], .bytes = v[2], .cut = v[3], .linked_names = v[4], .linked_files = v[5], .once_bytes = v[6], .once_over = v[7] };
     return 1;
 }
 
@@ -37,8 +38,7 @@ typedef struct {
 
 static void far_du_say(FILE *o, const DuSum *s)
 {
-    fprintf(o, "S %lld %lld %lld %d %lld %lld %lld %d\n", (long long)s->files, (long long)s->dirs, (long long)s->bytes, s->cut,
-            (long long)s->linked_names, (long long)s->linked_files, (long long)s->once_bytes, s->once_over);
+    far_rec_put(o, 'S', (i64[]){ s->files, s->dirs, s->bytes, s->cut, s->linked_names, s->linked_files, s->once_bytes, s->once_over }, 8, NULL, 0);
     fflush(o);
 }
 
@@ -65,6 +65,6 @@ static int far_du_serve(FILE *o, int argc, char **argv, const char *mi, DuInode 
     DuSum s;
     du_walk(&w, (const char *const *)argv, argc, &s);
     far_du_say(o, &s);
-    fprintf(o, "D\n");
+    far_rec_end(o);
     return fflush(o) == 0 ? 0 : 1;
 }

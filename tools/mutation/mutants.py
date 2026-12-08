@@ -2666,54 +2666,12 @@ MUTANTS += [
     ('fs/paths.c', "        if (k < 0 && errno == EINTR) continue;\n", ""),
     ('fs/paths.c', "        at += k;\n    }\n    return true;", "        return k == n;\n    }\n    return true;"),
     # ---- F16 step 2: a far folder's lister (fs/farlist.c), the tree, the footer, spawn_fds's input
-    ('fs/farlist.c', "if (line.len < 2 || line.len >= FAR_LINE_MAX || line.p[1] != ' ') return false;", 'if (line.len < 2 || line.len >= FAR_LINE_MAX) return false;'),
-    ('fs/farlist.c', "if (*p != '-' && (*p < '0' || *p > '9')) return false;", ''),
-    ('fs/farlist.c', 'if (errno || end == p || x < lo || x > hi) return false;', 'if (errno || end == p || x < lo) return false;'),
-    ('fs/farlist.c', 'if (errno || end == p || x < lo || x > hi) return false;', 'if (errno || end == p || x > hi) return false;'),
-    ('fs/farlist.c', "if (i < n - 1 && *p++ != ' ') return false;", 'if (i < n - 1) p++;'),
-    ('fs/farlist.c', '    return *p == 0;\n}', '    return true;\n}'),
-    ('fs/farlist.c', 'if (nl == b.len) return nl - s >= FAR_LINE_MAX ? -1 : 0;', 'if (nl == b.len) return 0;'),
-    ('fs/farlist.c', 'if (nl == b.len) return nl - s >= FAR_LINE_MAX ? -1 : 0;', 'if (nl == b.len) return nl - s > FAR_LINE_MAX ? -1 : 0;'),
-    ('fs/farlist.c', 'if (!far_nums(line, m->v, 1, 0, 1)) return -1;', ''),
-    ('fs/farlist.c', 'if (!far_nums(line, m->v, 1, 0, INT64_MAX)) return -1;', ''),
-    ('fs/farlist.c', 'if (line.len != 1) return -1;', ''),
-    ('fs/farlist.c', "        if (c + 2 >= line.len || line.p[c + 1] != ' ' || !far_nums((Str){ line.p, c }, m->v, 1, 1, 4095)) return -1;", "        if (c + 2 >= line.len || line.p[c + 1] != ' ' || !far_nums((Str){ line.p, c }, m->v, 1, 0, 4095)) return -1;"),   # (retargeted, step D review)
-    ('fs/farlist.c', 'if (!far_nums(line, m->v, 3, -1, INT64_MAX) || m->v[0] < 0 || m->v[1] < 0) return -1;', 'if (!far_nums(line, m->v, 3, -1, INT64_MAX)) return -1;'),
-    ('fs/farlist.c', 'if (!far_nums(line, m->v, 3, -1, INT64_MAX) || m->v[0] < 0 || m->v[1] < 0) return -1;', 'if (!far_nums(line, m->v, 3, -1, INT64_MAX) || m->v[0] < 0) return -1;'),
-    ('fs/farlist.c', 'if (!ok || v[0] > K_OTHER ||', 'if (!ok ||'),   # (retargeted, step 8 A)
-    ('fs/farlist.c', 'v[3] > UINT32_MAX || v[4] > UINT32_MAX', 'v[4] > UINT32_MAX'),
-    ('fs/farlist.c', 'v[6] < 1 || v[6] > NAME_MAX || v[7] >= PATH_MAX)', 'v[6] > NAME_MAX || v[7] >= PATH_MAX)'),
-    ('fs/farlist.c', 'v[6] < 1 || v[6] > NAME_MAX || v[7] >= PATH_MAX)', 'v[6] < 1 || v[7] >= PATH_MAX)'),
-    ('fs/farlist.c', 'v[6] < 1 || v[6] > NAME_MAX || v[7] >= PATH_MAX)', 'v[6] < 1 || v[6] > NAME_MAX || v[7] > PATH_MAX)'),
-    ('fs/farlist.c', 'if (b.len - next < v[6] + v[7]) return 0;', 'if (b.len - next < v[6]) return 0;'),
-    ('fs/farlist.c', 'm->target = (Str){ b.p + next + v[6], v[7] };', 'm->target = (Str){ b.p + next, v[7] };'),
-    ('fs/farlist.c', "if (memchr(m->name.p, '/', (size_t)m->name.len) || memchr(m->name.p, 0, (size_t)m->name.len)) return -1;", 'if (memchr(m->name.p, 0, (size_t)m->name.len)) return -1;'),
-    ('fs/farlist.c', "if (memchr(m->name.p, '/', (size_t)m->name.len) || memchr(m->name.p, 0, (size_t)m->name.len)) return -1;", "if (memchr(m->name.p, '/', (size_t)m->name.len)) return -1;"),
-    ('fs/farlist.c', '        next += v[6] + v[7];\n', '        next += v[6];\n'),
-    ('fs/farlist.c', '    *at = next;\n    return 1;', '    *at = nl + 1;\n    return 1;'),
     ('fs/farlist.c', '        if (r < 0) break;\n', ''),
-    ('fs/farlist.c', "        if (m.type == 'L' || m.type == 'X') {", "        if (m.type == 'L') {"),
     ('fs/farlist.c', 'if (at < b.len && far_next(b, &at, &m) < 0) return *ended = true,', 'if (false) return *ended = true,'),
-    ('fs/farlist.c', 'if (m.type == \'X\') return err_set(err, "%s: %.*s", dir, STR_ARG(m.text)), false;', ''),
-    ('fs/farlist.c', "for (; far_next(b, &at, &m) == 1 && m.type != 'L';) {", 'for (; far_next(b, &at, &m) == 1;) {'),
-    ('fs/farlist.c', "if (m.type == 'W') *can_write = m.v[0] == 1;", ''),
-    ('fs/farlist.c', "if (m.type == 'H') out->hidden = m.v[0];", ''),
     ('fs/farlist.c', '            memcpy(grown, e, (size_t)n * sizeof *e);\n            e = grown, cap *= 2;', '            e = grown, cap *= 2;'),
-    ('fs/farlist.c', '.target = target ? (Str){ target, m.target.len } : STR_EMPTY,', '.target = STR_EMPTY,'),
-    ('fs/farlist.c', '.mode = (u32)m.v[3], .uid = (u32)m.v[4], .gid = (u32)m.v[5],', '.mode = (u32)m.v[3], .uid = (u32)m.v[5], .gid = (u32)m.v[4],'),
     ('fs/farlist.c', '    out->e = e, out->n = n, *after = at;', '    out->e = e, out->n = n, *after = 0;'),
-    ('fs/farlist.c', '    fwrite(e->target.p, 1, (size_t)e->target.len, f);\n', ''),
     ('fs/farlist.c', '            dot++;\n', ''),
     ('fs/farlist.c', '            if (!hidden) continue;\n        }\n        ArenaMark', '        }\n        ArenaMark'),
-    ('fs/farlist.c', '    fprintf(out, "W %d\\n", access(dir, W_OK) == 0);', '    fprintf(out, "W %d\\n", 1);'),
-    ('fs/farlist.c', "|| line[used] != '\\n' || len < 1 || len > NAME_MAX) break;", '|| len < 1 || len > NAME_MAX) break;'),
-    ('fs/farlist.c', 'if (fread(name, 1, (size_t)len, in) != (size_t)len) break;', 'if (fread(name, 1, (size_t)len, in) != (size_t)len) {}'),
-    ('fs/farlist.c', "isize n = strlen(name) == (size_t)len && !strchr(name, '/') && snprintf", "isize n = !strchr(name, '/') && snprintf"),
-    ('fs/farlist.c', "isize n = strlen(name) == (size_t)len && !strchr(name, '/') && snprintf", 'isize n = strlen(name) == (size_t)len && snprintf'),
-    ('fs/farlist.c', '                      ? count_entries(path, hidden)', '                      ? count_entries(path, true)'),
-    ('fs/farlist.c', 'if (n < 0 || (size_t)n + (size_t)name.len > cap || name.len < 1 || name.len > NAME_MAX) return 0;', 'if (n < 0 || name.len < 1 || name.len > NAME_MAX) return 0;'),
-    ('fs/farlist.c', 'if (n < 0 || (size_t)n + (size_t)name.len > cap || name.len < 1 || name.len > NAME_MAX) return 0;', 'if (n < 0 || (size_t)n + (size_t)name.len > cap || name.len > NAME_MAX) return 0;'),
-    ('fs/farlist.c', 'if (n < 0 || (size_t)n + (size_t)name.len > cap || name.len < 1 || name.len > NAME_MAX) return 0;', 'if (n < 0 || (size_t)n + (size_t)name.len > cap || name.len < 1) return 0;'),
     ('fs/tree.c', '        if (!far || !t->far_dirs) return;\n        n = t->far_dirs(dir, hidden, a, &names);', '        n = tree_read(a, dir, real, &t->mounts, hidden, &names);'),   # (retargeted, step C; step 10 D: a far one read here)
     ('ui/helpers.c', '    if (in->opening) {\n        snprintf(buf, cap, in->rows == UI_ROWS_SERVERS ? "Searching the network\\xE2\\x80\\xA6" : "Opening\\xE2\\x80\\xA6");   // (Browse Network\'s: the last rows shown meanwhile)\n        return;\n    }\n', ''),   # (retargeted, 7e code-health C)
     ('fs/spawn.c', '    if (in >= 0) posix_spawn_file_actions_adddup2(&fa, in, 0);\n    else posix_spawn_file_actions_addopen', '    posix_spawn_file_actions_addopen'),
@@ -2761,14 +2719,6 @@ MUTANTS += [
     ('fs/search.c', '    SEARCH_PART(s->far, "network or removable folder", "network or removable folders")\n', ''),   # (retargeted, step 10 D)
     ('ui/helpers.c', '    *was = other[--*no];', '    *was = other[*no - 1];'),
     # ---- F16 step 3b: ofx-list --do (fs/fardo.c)
-    ('fs/fardo.c', '        fwrite(f[i].p, 1, (size_t)f[i].len, out);\n', ''),
-    ('fs/fardo.c', '    fprintf(out, "%s %d\\n", ok ? "ok" : "no", n);', '    fprintf(out, "%s %d\\n", "ok", n);'),
-    ('fs/fardo.c', '    if (line.len < 1 || line.len > 18) return false;', '    if (line.len > 18) return false;'),
-    ('fs/fardo.c', "        if (line.p[i] < '0' || line.p[i] > '9') return false;", ''),
-    ('fs/fardo.c', '    return x <= hi && (*v = x, true);', '    return (*v = x, true);'),
-    ('fs/fardo.c', '    if (!next_line(b, &at, &line) || line.len < 4) return false;', '    if (!next_line(b, &at, &line)) return false;'),
-    ('fs/fardo.c', '    if (no && v < 1) return false;   // (a refusal says why)', ''),
-    ('fs/fardo.c', '    return at == b.len;\n}', '    return true;\n}'),
     ('fs/fardo.c', '        if (!op_rename(argv[1], str_from_c(argv[2]), str_from_c(argv[3]), &err)) return far_reply_err(out, err.msg), 0;', '        if (!op_rename(argv[1], str_from_c(argv[2]), str_from_c(argv[3]), &err)) {}'),
     ('fs/fardo.c', "        bool ok = op[2] == 'd' ? op_mkdir(", "        bool ok = op[2] == 'f' ? op_mkdir("),
     ('fs/fardo.c', "bool ok = name_free(argv[i], str_from_c(argv[i + 2]), argv[i + 1][0] == '1', true, true, names[k], sizeof names[k]);", "bool ok = name_free(argv[i], str_from_c(argv[i + 2]), argv[i + 1][0] == '1', false, true, names[k], sizeof names[k]);"),
@@ -2820,7 +2770,6 @@ MUTANTS += [
     ('fs/connect.c', '    if (!colon || colon == n) return false;', '    if (!colon) return false;'),
     ('fs/connect.c', '        if (!mountinfo_line(line, mp, sizeof mp, &type, &src) || !str_eq(type, S("fuse.gvfsd-fuse"))) continue;', '        if (!mountinfo_line(line, mp, sizeof mp, &type, &src)) continue;'),
     ('fs/connect.c', '    qsort(line_of, (size_t)k, sizeof *line_of, gvfs_cmp);', ''),
-    ('fs/connect.c', '    fprintf(out, ".\\n");\n    return true;', '    return true;'),
     ('fs/connect.c', '    if (mi.len == 0) return false;\n    char *line_of', '    char *line_of'),
     # F16 step 4: Connect to Server's address and what gio says (fs/connect.c), the question's keys (ui/)
     ('fs/connect.c', '        if (tolower((unsigned char)a.p[i]) != (unsigned char)b[i]) return false;', '        if ((unsigned char)a.p[i] != (unsigned char)b[i]) return false;'),
@@ -2973,8 +2922,6 @@ MUTANTS += [
     # (dropped, step 7e: the symbolic SVGs are gone with Airplane Mode's icon (step 7e))
     # (dropped, step 7e: Airplane Mode and the found servers are gone (step 7e))
     # The milestone's code-health cleanup, step A
-    ('fs/farlist.c', '        for (int k = 0; ok && k < 8; k++) ok = k == 2 || v[k] >= 0;\n', ''),
-    ('fs/farlist.c', 'ok = k == 2 || v[k] >= 0;', 'ok = v[k] >= 0;'),
     ('fs/props.c', '        if (w->pts_len && du_mount_point(w, e->d_name)) {', '        if (false) {'),
     ('fs/props.c', 'strcmp(b + base + 1, name) == 0) return true;', 'true) return true;'),
     ('fs/props.c', '        if (!realpath(roots[i], w->path)) snprintf(w->path, sizeof w->path, "%s", roots[i]);', '        snprintf(w->path, sizeof w->path, "%s", roots[i]);'),
@@ -2989,13 +2936,9 @@ MUTANTS += [
     ('fs/paths.c', 'e[n++] = (MountEnt){ p, k, mount_far_type(type), str_eq(type, S("fuse.gvfsd-fuse")), ', 'e[n++] = (MountEnt){ p, k, mount_far_type(type), false, '),   # (retargeted, step 10 D)
     ('fs/paths.c', 'e[n++] = (MountEnt){ p, k, mount_far_type(type), str_eq', 'e[n++] = (MountEnt){ p, k, false, str_eq'),
     # The milestone's code-health cleanup, step D: the lister's refusal carries its errno
-    ('fs/farlist.c', 'fprintf(out, "X %d: %s\\n", errno, strerror(errno))', 'fprintf(out, "X %d: %s\\n", 1, strerror(errno))'),   # (retargeted, step D review)
-    ('fs/farlist.c', '        m->text = (Str){ line.p + c + 2, line.len - c - 2 };', '        m->text = (Str){ line.p + 2, line.len - 2 };'),   # (retargeted, step D review)
-    ('fs/farlist.c', "        if (c + 2 >= line.len || line.p[c + 1] != ' ' ||", "        if (c + 2 > line.len || line.p[c + 1] != ' ' ||"),   # (retargeted, step D review)
     # The step C review: the mount list's text in an arena of its own
     ('fs/paths.c', '    arena_restore(tmp, m);\n    return ms;', '    return ms;'),
     ('fs/paths.c', '    Mounts ms = mounts_parse(a, read_file(tmp, path));', '    Mounts ms = mounts_parse(a, read_file(a, path));'),
-    ('fs/farlist.c', "        if (c + 2 >= line.len || line.p[c + 1] != ' ' ||", "        if (c + 2 >= line.len ||"),
     # The milestone's code-health cleanup, step E: the pickers' table, ui_login_open
     # (dropped, F16 7e part 3: UI_PANEL_SHARES is gone)
     ('ui/panels.c', '    return u->login_kind == UI_LOGIN_SHARE;', '    return true;'),
@@ -3062,31 +3005,16 @@ MUTANTS += [
     ('fs/farwatch.c', '                if (e->mask & (IN_DELETE_SELF | IN_MOVE_SELF | IN_IGNORED)) *gone = true;\n                else *changed = true;', '                *changed = true;'),   # (step 10 B1; retargeted B2)
     ('fs/farwatch.c', '            if (read(p[1].fd, &c, 1) <= 0) return 0;', '            if (read(p[1].fd, &c, 1) <= 0) return 1;'),   # (step 10 B1)
     ('fs/farwatch.c', '            nanosleep(&t, NULL);\n            far_watch_drain(fd, wd, gwd', '            far_watch_drain(fd, wd, gwd'),   # (step 10 B1; retargeted B2)
-    ('fs/farwatch.c', '    if (wd < 0) return fprintf(out, "error\\n")', '    if (fd < 0) return fprintf(out, "error\\n")'),   # (step 10 B1; retargeted B2)
     ('fs/farwatch.c', '        if (fflush(out) != 0 || gone) return 0;', '        if (fflush(out) != 0) return 0;'),   # (step 10 B1)
     ('fs/farwatch.c', '    i64 slow = took_ms > 0 ? took_ms * 10 : 0;', '    i64 slow = took_ms > 0 ? took_ms : 0;'),   # (step 10 B1 review)
     ('fs/farwatch.c', '    return slow > base_ms ? slow : base_ms;', '    return base_ms;'),   # (step 10 B1 review)
     ('fs/farwatch.c', '            if (e->wd == dir) {', '            if (true) {'),   # (step 10 B2: the git folder's events aren't the folder's)
     ('fs/farwatch.c', ' && (strcmp(e->name, "index") == 0 || strcmp(e->name, "HEAD") == 0)) *gitted = true;', ') *gitted = true;'),   # (step 10 B2)
-    ('fs/farwatch.c', '            if (changed) fprintf(out, "changed\\n");\n', ''),   # (step 10 B2)
-    ('fs/farwatch.c', '            if (gitted) fprintf(out, "git\\n");\n', ''),   # (step 10 B2)
-    ('fs/fargit.c', '        if (e == in.len || e == at || (size_t)(e - at) >= cap) return false;', '        if (e == in.len || (size_t)(e - at) >= cap) return false;'),   # (step 10 B2)
     ('fs/fargit.c', '    return raw->len > 0;', '    return true;'),   # (step 10 B2)
-    ('fs/fargit.c', ' || cur < -1 || cur >= n || total < n) return false;', ' || cur < -1 || total < n) return false;'),   # (step 10 B2)
-    ('fs/fargit.c', ' || cur < -1 || cur >= n || total < n) return false;', ' || cur < -1 || cur >= n) return false;'),   # (step 10 B2)
-    ('fs/fargit.c', '        if (le == in.len) return false;', '        if (le == in.len) break;'),   # (step 10 B2)
-    ('fs/fargit.c', '        if (sp == 0 || sp + 1 >= l.len', '        if (sp + 1 >= l.len'),   # (step 10 B2)
-    ('fs/fargit.c', '    b->n = n, b->total = total, b->cur = cur, b->more = more != 0;', '    b->n = n, b->total = total, b->cur = cur, b->more = false;'),   # (step 10 B2)
-    ('fs/fargit.c', "    if (in.len < 2 || in.p[1] != '\\n' || in.p[0] < '0' || in.p[0] > '0' + GSW_GOING) return false;", "    if (in.len < 2 || in.p[0] < '0' || in.p[0] > '0' + GSW_GOING) return false;"),   # (step 10 B2)
-    ('fs/fargit.c', "    if (in.len < 2 || in.p[1] != '\\n' || in.p[0] < '0' || in.p[0] > '0' + GSW_GOING) return false;", "    if (in.len < 2 || in.p[1] != '\\n' || in.p[0] < '0') return false;"),   # (step 10 B2)
     ('fs/fargit.c', '    if (argc < 2 || argv[1][0] != \'/\') return 2;', '    if (argc < 2) return 2;'),   # (step 10 B2)
-    ('fs/fargit.c', '        git_gitdir(top, gitdir, sizeof gitdir);\n        fprintf(o, "%s%c%s%c%s%c"', '        if (len == 0) return 0;\n        git_gitdir(top, gitdir, sizeof gitdir);\n        fprintf(o, "%s%c%s%c%s%c"'),   # (step 10 B2 review: git out of time answers the paths alone, not nothing)
-    ('fs/fargit.c', '        if (!repo || !git_branches("git", real, top, b)) return 0;', '        if (!git_branches("git", real, top, b)) return 0;'),   # (step 10 B2)
     ('fs/fargit.c', 'GitSwitch got = repo ? git_switch(', 'GitSwitch got = true ? git_switch('),   # (step 10 B2)
     ('fs/fargit.c', '    if (strcmp(mode, "switch") == 0 && argc == 3) {', '    if (strcmp(mode, "switch") == 0) {'),   # (step 10 B2)
     # plan.md step 10 B3: ofx-list --thumb.
-    ('fs/farthumb.c', "in.p[0] > '0' + TG_CHANGED) return false;", "in.p[0] > '0' + TG_LATE) return false;"),
-    ('fs/farthumb.c', "if (in.len != 2 || in.p[1]", "if (in.len < 2 || in.p[1]"),
     ('fs/farthumb.c', "kind <= TK_NONE || ", ""),
     ('fs/farthumb.c', " || kind > TK_EXEC", ""),
     ('fs/farthumb.c', " || (kind == TK_EXEC) != (argc == 8)", ""),
@@ -3098,16 +3026,10 @@ MUTANTS += [
     ('fs/farthumb.c', " || argv[6][0] != '/') return 2;", ") return 2;"),
     ('fs/farthumb.c', ".make = true, .px", ".make = false, .px"),
     # plan.md step 10 B4a: ofx-list --du.
-    ('fs/fardu.c', "if (line.len == 1 && line.p[0] == 'D') *end = true;", "if (line.p[0] == 'D') *end = true;"),
-    ('fs/fardu.c', "line.p[0] != 'S' || ", ""),
-    ('fs/fardu.c', " || v[3] > 1", ""),
     ('fs/fardu.c', " || v[7] > 1", ""),
-    ('fs/fardu.c', "if (nl == b.len) return nl - st >= FAR_LINE_MAX ? -1 : 0;", "if (nl == b.len) return 0;"),
-    ('fs/fardu.c', "    *at = nl + 1;\n    return 1;", "    *at = nl;\n    return 1;"),
     ('fs/fardu.c', "    if (now - d->said < FAR_DU_TICK_MS) return;\n", ""),
     ('fs/fardu.c', "    if (argc < 1) return 2;\n", ""),
     ('fs/fardu.c', "        if (argv[i][0] != '/') return 2;", "        if (false) return 2;"),
-    ('fs/fardu.c', "    far_du_say(o, &s);\n    fprintf(o, \"D\\n\");", "    fprintf(o, \"D\\n\");"),
     ('fs/fardu.c', ".mounts = mounts_read(&mia, &mta, mi)", ".mounts = (Mounts){ 0 }"),
     ('fs/fardu.c', ".inodes = inodes, ", ""),
     ('fs/props.c', "if (++w->seen % (w->every > 0 ? w->every : DU_TICK) == 0", "if (++w->seen % DU_TICK == 0"),
@@ -3116,24 +3038,8 @@ MUTANTS += [
     ('fs/farsearch.c', " || !argv[1][0]) return false;", ") return false;"),
     ('fs/farsearch.c', "            if (!b || *b) return false;", "            if (!b) return false;"),
     ('fs/farsearch.c', "        if (!argv[i][0] || strlen(argv[i]) >= CONF_NAME_MAX) return false;", "        if (strlen(argv[i]) >= CONF_NAME_MAX) return false;"),
-    ('fs/farsearch.c', " || v[0] != skips || v[n - 1] > 1) return -1;", " || v[n - 1] > 1) return -1;"),
-    ('fs/farsearch.c', " || v[0] != skips || v[n - 1] > 1) return -1;", " || v[0] != skips) return -1;"),
-    ('fs/farsearch.c', "if (nl == b.len) return nl - st >= FAR_LINE_MAX ? -1 : 0;", "if (nl == b.len) return 0;"),
-    ('fs/farsearch.c', "dlen < 0 || dlen >= PATH_MAX || nlen < 1 ||", "dlen < 0 || dlen >= PATH_MAX ||"),
-    ('fs/farsearch.c', " || v[1] < 0 || v[1] > K_OTHER", ""),
-    ('fs/farsearch.c', "            || v[2] < 0 || v[4] < 0", "            || v[4] < 0"),
-    ('fs/farsearch.c', "            || (v[9] != 0 && v[9] != 1) ||", "            ||"),
-    ('fs/farsearch.c', " || (v[9] == 0 && (hlen || v[10] || v[11] || v[12] || v[13] || v[14] || v[15]))", ""),
-    ('fs/farsearch.c', "(v[10] < 1 || ", "("),
-    ('fs/farsearch.c', " || v[13] + v[14] > hlen", ""),
-    ('fs/farsearch.c', " || v[15] < 0 || v[15] > 1)))", ")))"),
-    ('fs/farsearch.c', "        if (b.len - next < dlen + nlen + tlen + hlen) return 0;", "        if (b.len - next < dlen + nlen) return 0;"),
-    ('fs/farsearch.c', "        if (memchr(m->e.name.p, '/', (size_t)nlen) || ", "        if ("),
-    ('fs/farsearch.c', "                        .uid = (u32)v[5], .gid = (u32)v[6], .target = { p + dlen + nlen, tlen }, .far = true };", "                        .uid = (u32)v[5], .gid = (u32)v[6], .target = { p + dlen + nlen, tlen } };"),
     ('fs/farsearch.c', "    if (now_ms() - f->said >= FAR_DU_TICK_MS) far_search_say(f);", "    far_search_say(f);"),
-    ('fs/farsearch.c', "    far_search_say(&f);\n    fprintf(o, \"D\\n\");", "    fprintf(o, \"D\\n\");"),
     ('fs/farsearch.c', "    if (line) w.line = far_search_line, w.buf = buf;", "    if (line) w.buf = buf;"),
-    ('fs/farsearch.c', "            m->hit = (SearchHit){ .line = v[10], .col = v[11], .more = v[12], .at = v[13], .len = v[14], .cut = v[15], .text = { p + dlen + nlen + tlen, hlen } };", "            m->hit = (SearchHit){ .line = v[10], .col = v[11], .more = v[12], .at = v[13], .len = v[14], .cut = v[15], .text = { p + dlen + nlen, hlen } };"),
     ('fs/search.c', "        if (w->every == 1 && w->tick) w->tick(w->ctx, &w->s);   // (a big file", "        if (false) w->tick(w->ctx, &w->s);   // (a big file"),
 ]
 
@@ -3162,29 +3068,16 @@ MUTANTS += [
 
 # plan.md step 10 D: a far drive's trash (fs/trash.c's trash_far_serve, trash_far_parse) and restore (fs/fardo.c)
 MUTANTS += [
-    ('fs/trash.c', '        if (m.name.p[0] == \'.\') {\n            hidden++;', '        if (0) {\n            hidden++;'),
     ('fs/trash.c', ' && *nd < max ? trash_far_cstr(', ' && *nd <= max ? trash_far_cstr('),   # (retargeted twice: what fits taken, item 6; the arena's room too)
-    ('fs/trash.c', '        if (have || far_next(b, &at, &m) != 1 || m.type != \'E\') goto bad;', '        if (far_next(b, &at, &m) != 1 || m.type != \'E\') goto bad;'),
-    ('fs/trash.c', "                *files = v[0], *more = t == 'M' || full;", '                *files = v[0], *more = false;'),
-    ('fs/trash.c', "                *files = v[0], *more = t == 'M' || full;", "                *files = v[0], *more = t == 'M';"),
-    ('fs/trash.c', '                if (p) doomed[(*nd)++] = (TrashDoomed){ p, v[0] == 1 }, took = true;', '                if (p) doomed[(*nd)++] = (TrashDoomed){ p, false }, took = true;'),
     # item 6 of plan.md's "After the line icons": a T says its item is doomed; D only for the rest
-    ('fs/trash.c', '        if (!sent[i]) fprintf(o, "D %d', '        if (1) fprintf(o, "D %d'),
     ('fs/trash.c', '        if (hit) mine[*hit] = sent[i] = sent[i + 1] = true, i++;', '        if (hit) sent[i] = sent[i + 1] = true, i++;'),
     ('fs/trash.c', '        if (hit) mine[*hit] = sent[i] = sent[i + 1] = true, i++;', '        if (hit) mine[*hit] = sent[i] = true, i++;'),
     ('fs/trash.c', '        if (hit) mine[*hit] = sent[i] = sent[i + 1] = true, i++;', ''),
     # Not a mutant: `doomed[i + 1].after_ok ?` before the bsearch: false only when an item's
     # .trashinfo went between trash_list and trash_empty_items (a race no test makes).
-    ('fs/trash.c', ' || v[4] > 1 ||', ' ||'),
-    ('fs/trash.c', '            if (doomed && v[4] && !full && max - *nd < 2) full = true;', ''),
-    ('fs/trash.c', '            if (doomed && v[4] && !full && max - *nd < 2) full = true;', '            if (doomed && v[4] && !full && max - *nd < 1) full = true;'),
-    ('fs/trash.c', '                    if (v[0] == 1 && took) (*nd)--;', ''),
     # item 6 review: the arena out of room is "more" like max, never the whole drive refused
-    ('fs/trash.c', '                if (doomed && !full && !p) {', '                if (doomed && !p) {'),
-    ('fs/trash.c', '                if (doomed && !full && !p) {', '                if (0) {'),
     ('fs/trash.c', '                if (!i) arena_restore(a, pair), full = true;', '                if (!i) full = true;'),
     ('fs/trash.c', '                if (!i) arena_restore(a, pair), full = true;', '                if (!i) arena_restore(a, pair);'),
-    ('fs/trash.c', '*i = f ? trash_far_cstr(a, (Str){ b.p + at + v[0], v[1] }) : NULL;', '*i = trash_far_cstr(a, (Str){ b.p + at + v[0], v[1] });'),
     ('fs/trash.c', '            took = false;   // (a D after this pair', '            // (a D after this pair'),
     ('fs/trash.c', 'doomed[(*nd)++] = (TrashDoomed){ f, false }, doomed[(*nd)++] = (TrashDoomed){ i, true };', 'doomed[(*nd)++] = (TrashDoomed){ f, false }, doomed[(*nd)++] = (TrashDoomed){ i, false };'),
     ('fs/trash.c', '        for (struct dirent *e; dir && (e = readdir(dir));) n += strcmp(e->d_name, ".") != 0 && strcmp(e->d_name, "..") != 0;', ''),   # (retargeted: trash_files_count)
@@ -3192,7 +3085,6 @@ MUTANTS += [
     ('fs/trash.c', '    if (!trash_list(a, &d, true, (Sort){ 0 }, &l, &err))', '    if (!trash_list(a, &d, false, (Sort){ 0 }, &l, &err))'),
     ('fs/trash.c', '        if (e.name.len < 1 || e.name.len > NAME_MAX) e.name = path_base(str_from_c(t->file));', ''),   # (step 10's code-health review: an odd Path= hid the drive's trash)
     ('fs/trash.c', '        if (e.name.len < 1 || e.name.len > NAME_MAX) e.name', '        if (e.name.len < 1) e.name'),
-    ('fs/trash.c', ' || v[2] < 1 || v[3] < 1 || v[0] >= PATH_MAX', ' || v[2] < 1 || v[0] >= PATH_MAX'),
 ]
 
 # plan.md step 10 D: removable drives far (the flip), ofx-clean still judging them
@@ -3221,15 +3113,6 @@ MUTANTS += [
     ('fs/farcache.c', '        if (want || e->asked) i++;', '        if (want) i++;'),
     ('fs/farcache.c', '        e->gone = !want;', '        e->gone = false;'),
     # fs/fardo.c: --do's request on its input (step 10's code-health review)
-    ('fs/fardo.c', '    if (n > FAR_REQ_FIELDS) return -1;', ''),
-    ('fs/fardo.c', '        if (at + (isize)k > cap) return -1;', ''),
-    ('fs/fardo.c', '    return i == n && at <= cap ? at : -1;', '    return at;'),
-    ('fs/fardo.c', '    return i == n && at <= cap ? at : -1;', '    return at <= cap ? at : -1;'),
-    ('fs/fardo.c', '|| line.len < 4 || memcmp(line.p, "do ", 3) != 0) return -1;', '|| line.len < 4) return -1;'),
-    ('fs/fardo.c', 'max - 1, &n) || n < 1) return -1;', 'max, &n) || n < 1) return -1;'),
-    ('fs/fardo.c', 'max - 1, &n) || n < 1) return -1;', 'max - 1, &n)) return -1;'),
-    ('fs/fardo.c', ' || memchr(b.p + at, 0, (size_t)v)) return -1;', ') return -1;'),
-    ('fs/fardo.c', '    return at == b.len ? (int)n : -1;', '    return (int)n;'),
     # (not one for '    int argc = n < (isize)sizeof req ?': a request filling FAR_REQ_MAX's 32 MiB, which the window
     # refuses to write, cut there at a field's end; no unit test writes 32 MiB through a pipe)
     # fs/glyphs.c: the line glyphs, which file gets which (2026-12-06)
@@ -3386,4 +3269,171 @@ MUTANTS += [
     ('ui/handle.c', '        if (in->panel_wheel && !u->bmp_naming) ui_scroll(&u->bmp_list, in->panel_wheel);', ''),
     ('ui/handle.c', '        if (in->panel_wheel && !u->bmp_naming) ui_scroll(&u->bmp_list, in->panel_wheel);', '        if (in->panel_wheel && !u->bmp_naming) ui_scroll(&u->keys_list, in->panel_wheel);'),
     ('ui/handle.c', '        if (in->panel_wheel && !u->bmp_naming) ui_scroll', '        if (in->panel_wheel) ui_scroll'),   # (the step 4 review's LOW)
+]
+
+# item 6 of plan.md's "After the line icons": every ofx-list protocol on one record framing
+# (fs/farrec.c), each keeping only its range checks; the old framings' mutants went with their code
+MUTANTS += [
+    # item 6 of plan.md's "After the line icons": one record framing (fs/farrec.c)
+    ('fs/farrec.c', "    bool neg = p < end && *p == '-';", '    bool neg = false;'),
+    ('fs/farrec.c', '        if (k == 19) return NULL;\n', ''),
+    ('fs/farrec.c', '    if (x > (u64)INT64_MAX + neg) return NULL;', '    if (x > (u64)INT64_MAX) return NULL;'),
+    ('fs/farrec.c', '    if (x > (u64)INT64_MAX + neg) return NULL;\n', ''),
+    ('fs/farrec.c', '    if (nl - s >= FAR_LINE_MAX) return -1;\n', ''),
+    ('fs/farrec.c', "        if (*p++ != ' ' || n == FAR_NUMS || ", "        if (*p++ != ' ' || "),
+    ('fs/farrec.c', "        if (*p++ != ' ' || n == FAR_NUMS || ", "        if (*p++ == 0 || n == FAR_NUMS || "),
+    ('fs/farrec.c', '    if (n < sh->ns || (sh->nv >= 0 && n != sh->nv + sh->ns)) return -1;', '    if (sh->nv >= 0 && n != sh->nv + sh->ns) return -1;'),
+    ('fs/farrec.c', '    if (n < sh->ns || (sh->nv >= 0 && n != sh->nv + sh->ns)) return -1;', '    if (n < sh->ns) return -1;'),
+    ('fs/farrec.c', '        if (v[r->nv + k] < 0 || v[r->nv + k] > max) return -1;', '        if (v[r->nv + k] > max) return -1;'),
+    ('fs/farrec.c', '        if (v[r->nv + k] < 0 || v[r->nv + k] > max) return -1;', '        if (v[r->nv + k] < 0) return -1;'),
+    ('fs/farrec.c', '        if (b.len - next < len) return 0;', '        if (b.len - next < 0) return 0;'),
+    ('fs/farrec.c', '    if (cap < 1) return -1;\n', ''),
+    ('fs/farrec.c', '    if (at >= cap) return -1;\n', ''),
+    ('fs/farrec.c', '        if (cap - at < s[k].len) return -1;\n', ''),
+    ('fs/farrec.c', '    fputs("L\\n", f);', '    fputs("L", f);'),
+    ('fs/farrec.c', "r.t != 'F' || r.v[0] < 0 || r.v[1] < 0) return false;", "r.t != 'F' || r.v[0] < 0) return false;"),
+    ('fs/farrec.c', "r.t != 'F' || r.v[0] < 0 || r.v[1] < 0) return false;", "r.t != 'F' || r.v[1] < 0) return false;"),
+    ('fs/farrec.c', "    if (far_rec_next(in, &at, shapes, 0, &end) != 1 || end.t != 'L' || at != in.len) return false;\n    *size", "    if (far_rec_next(in, &at, shapes, 0, &end) != 1 || end.t != 'L') return false;\n    *size"),
+    ('fs/farrec.c', "    if (far_rec_next(in, &at, shapes, 0, &end) != 1 || end.t != 'L' || at != in.len) return false;\n    *size", "    *size"),
+    # the listing's E and its checks (fs/farlist.c)
+    ('fs/farlist.c', '    if (v[0] < 0 || v[0] > K_OTHER || v[1] < 0 ||', '    if (v[0] > K_OTHER || v[1] < 0 ||'),
+    ('fs/farlist.c', '    if (v[0] < 0 || v[0] > K_OTHER || v[1] < 0 ||', '    if (v[0] < 0 || v[1] < 0 ||'),
+    ('fs/farlist.c', '    if (v[0] < 0 || v[0] > K_OTHER || v[1] < 0 ||', '    if (v[0] < 0 || v[0] > K_OTHER ||'),
+    ('fs/farlist.c', ' || v[3] < 0 || v[3] > UINT32_MAX || v[4] < 0', ' || v[3] < 0 || v[4] < 0'),
+    ('fs/farlist.c', ' || v[3] < 0 || v[3] > UINT32_MAX || v[4] < 0', ' || v[3] > UINT32_MAX || v[4] < 0'),
+    ('fs/farlist.c', ' || v[4] < 0 || v[4] > UINT32_MAX || v[5] < 0 ||', ' || v[4] > UINT32_MAX || v[5] < 0 ||'),
+    ('fs/farlist.c', ' || v[4] < 0 || v[4] > UINT32_MAX || v[5] < 0 ||', ' || v[4] < 0 || v[5] < 0 ||'),
+    ('fs/farlist.c', ' || v[5] < 0 ||\n        v[5] > UINT32_MAX || name.len < 1', ' ||\n        v[5] > UINT32_MAX || name.len < 1'),
+    ('fs/farlist.c', '        v[5] > UINT32_MAX || name.len < 1 || name.len > NAME_MAX', '        name.len < 1 || name.len > NAME_MAX'),
+    ('fs/farlist.c', '        v[5] > UINT32_MAX || name.len < 1 || name.len > NAME_MAX', '        v[5] > UINT32_MAX || name.len > NAME_MAX'),
+    ('fs/farlist.c', ' || name.len > NAME_MAX || target.len >= PATH_MAX ||', ' || target.len >= PATH_MAX ||'),
+    ('fs/farlist.c', ' || name.len > NAME_MAX || target.len >= PATH_MAX ||', ' || name.len > NAME_MAX ||'),
+    ('fs/farlist.c', "        memchr(name.p, '/', (size_t)name.len) || memchr(name.p, 0, (size_t)name.len))\n        return false;", "        memchr(name.p, 0, (size_t)name.len))\n        return false;"),
+    ('fs/farlist.c', "        memchr(name.p, '/', (size_t)name.len) || memchr(name.p, 0, (size_t)name.len))\n        return false;", "        memchr(name.p, '/', (size_t)name.len))\n        return false;"),
+    ('fs/farlist.c', '    for (int k = 0; k < nmore; k++) v[6 + k] = more[k];', ''),
+    ('fs/farlist.c', '    for (int k = 0; k < nextra; k++) s[2 + k] = extra[k];', ''),
+    ('fs/farlist.c', "    if (got == 1 && r->t == 'E' && !far_entry_get(r, &e)) return *at = was, -1;", ''),
+    ('fs/farlist.c', "    if (got == 1 && r->t == 'E' && !far_entry_get(r, &e)) return *at = was, -1;", "    if (got == 1 && r->t == 'E' && !far_entry_get(r, &e)) return -1;"),
+    ('fs/farlist.c', "    if (got == 1 && r->t == 'W' && r->v[0] != 0 && r->v[0] != 1) return *at = was, -1;", ''),
+    ('fs/farlist.c', "    if (got == 1 && r->t == 'H' && r->v[0] < 0) return *at = was, -1;", ''),
+    ('fs/farlist.c', "(r->v[0] < 0 || r->v[1] < 0 || r->v[2] < -1)) return *at = was, -1;", "(r->v[1] < 0 || r->v[2] < -1)) return *at = was, -1;"),
+    ('fs/farlist.c', "(r->v[0] < 0 || r->v[1] < 0 || r->v[2] < -1)) return *at = was, -1;", "(r->v[0] < 0 || r->v[2] < -1)) return *at = was, -1;"),
+    ('fs/farlist.c', "(r->v[0] < 0 || r->v[1] < 0 || r->v[2] < -1)) return *at = was, -1;", "(r->v[0] < 0 || r->v[1] < 0)) return *at = was, -1;"),
+    ('fs/farlist.c', "(r->v[0] < 1 || r->v[0] > 4095 || r->s[0].len < 1)) return *at = was, -1;", "(r->v[0] > 4095 || r->s[0].len < 1)) return *at = was, -1;"),
+    ('fs/farlist.c', "(r->v[0] < 1 || r->v[0] > 4095 || r->s[0].len < 1)) return *at = was, -1;", "(r->v[0] < 1 || r->s[0].len < 1)) return *at = was, -1;"),
+    ('fs/farlist.c', "(r->v[0] < 1 || r->v[0] > 4095 || r->s[0].len < 1)) return *at = was, -1;", "(r->v[0] < 1 || r->v[0] > 4095)) return *at = was, -1;"),
+    ('fs/farlist.c', "    if (m.t == 'X') return err_set(err, \"%s: %.*s\", dir, STR_ARG(m.s[0])), false;", ''),
+    ('fs/farlist.c', '            if (nm.len >= 1 && !memchr(nm.p, 0, (size_t)nm.len) && !memchr(nm.p, \'/\', (size_t)nm.len)) {', '            if (nm.len >= 1 && !memchr(nm.p, \'/\', (size_t)nm.len)) {'),
+    ('fs/farlist.c', '            if (nm.len >= 1 && !memchr(nm.p, 0, (size_t)nm.len) && !memchr(nm.p, \'/\', (size_t)nm.len)) {', '            if (nm.len >= 1 && !memchr(nm.p, 0, (size_t)nm.len)) {'),
+    ('fs/farlist.c', '            if (r.v[0] < 0 || r.v[1] < 0) return 0;\n', ''),
+    ('fs/connect.c', " || memchr(p.p, 0, (size_t)p.len)) continue;", ") continue;"),
+    ('fs/farlist.c', '        if (got < 0) return 0;   // (a malformed question: the end)\n', ''),
+    ('fs/farlist.c', '        memmove(q, q + at, (size_t)(len - at)), len -= at;', '        len -= at;'),
+    ('fs/farlist.c', '    if (name.len < 1 || name.len > NAME_MAX) return 0;\n    isize n = far_rec_buf', '    isize n = far_rec_buf'),
+    ('fs/farlist.c', '    return n > 0 ? n : 0;', '    return n;'),
+    # --do (fs/fardo.c)
+    ('fs/fardo.c', "        if (far_rec_next(b, &at, FAR_DO_SHAPES, FAR_REQ_MAX, &r) != 1 || r.t == 'A') return -1;", "        if (far_rec_next(b, &at, FAR_DO_SHAPES, FAR_REQ_MAX, &r) != 1) return -1;"),
+    ('fs/fardo.c', "        if (r.t == 'L') return at == b.len ? n : -1;", "        if (r.t == 'L') return n;"),
+    ('fs/fardo.c', '        if (n == max) return -1;\n', ''),
+    ('fs/fardo.c', "h.t != 'A' || (h.v[0] != 0 && h.v[0] != 1)) return false;", "h.t != 'A') return false;"),
+    ('fs/fardo.c', "    if (n < 0 || (h.v[0] == 0 && n < 1)) return", "    if (n < 0) return"),
+    ('fs/fardo.c', '        isize k = n < FAR_REQ_FIELDS ? far_rec_buf(', '        isize k = 1 ? far_rec_buf('),
+    ('fs/fardo.c', '    return k < 0 ? -1 : at + k;', '    return at + k;'),
+    ('fs/fardo.c', "        if (memchr(f[i].p, 0, (size_t)f[i].len) || !(argv[i]", "        if (!(argv[i]"),
+    ('fs/fardo.c', '    int n = far_fields(b, 0, f, max - 1 < FAR_REQ_FIELDS ? max - 1 : FAR_REQ_FIELDS);', '    int n = far_fields(b, 0, f, FAR_REQ_FIELDS);'),
+    ('fs/fardo.c', '    if (n < 1) return -1;\n    for (int i = 0; i < n; i++) {', '    if (n < 0) return -1;\n    for (int i = 0; i < n; i++) {'),
+    # --watch (fs/farwatch.c)
+    ('fs/farwatch.c', "            if (changed) far_rec_put(out, 'C', NULL, 0, NULL, 0);\n", ''),
+    ('fs/farwatch.c', "            if (gitted) far_rec_put(out, 'G', NULL, 0, NULL, 0);\n", ''),
+    ('fs/farwatch.c', "        if (gone) far_rec_put(out, 'Z', NULL, 0, NULL, 0);", "        if (gone) far_rec_put(out, 'C', NULL, 0, NULL, 0);"),
+    ('fs/farwatch.c', '    if (wd < 0) return far_rec_err(out, errno, strerror(errno)), fflush(out), 1;', "    if (wd < 0) return far_rec_put(out, 'R', NULL, 0, NULL, 0), fflush(out), 1;"),
+    # --git (fs/fargit.c)
+    ('fs/fargit.c', '    return str_eq(in, S("L\\n"));', '    return in.len == 0 || str_eq(in, S("L\\n"));'),
+    ('fs/fargit.c', "    if (far_rec_next(in, &at, FAR_GIT_SHAPES, 0, &end) != 1 || end.t != 'L' || at != in.len) return false;\n    char *dst", "    char *dst"),
+    ('fs/fargit.c', "    if (far_rec_next(in, &at, FAR_GIT_SHAPES, 0, &end) != 1 || end.t != 'L' || at != in.len) return false;\n    char *dst", "    if (far_rec_next(in, &at, FAR_GIT_SHAPES, 0, &end) != 1 || end.t != 'L') return false;\n    char *dst"),
+    ('fs/fargit.c', '        if (p.len < 1 || (size_t)p.len >= cap || memchr(p.p, 0, (size_t)p.len)) return false;', '        if ((size_t)p.len >= cap || memchr(p.p, 0, (size_t)p.len)) return false;'),
+    ('fs/fargit.c', '    return raw->len > 0;', '    return true;'),
+    ('fs/fargit.c', "        if (r.t != 'B' || n == GIT_BRANCHES_MAX || nm.len < 1 ||", "        if (r.t != 'B' || nm.len < 1 ||"),
+    ('fs/fargit.c', "        if (r.t != 'B' || n == GIT_BRANCHES_MAX || nm.len < 1 ||", "        if (r.t != 'B' || n == GIT_BRANCHES_MAX ||"),
+    ('fs/fargit.c', " || memchr(nm.p, '\\n', (size_t)nm.len))\n            return b->n = 0, false;", ")\n            return b->n = 0, false;"),
+    ('fs/fargit.c', "    if (at != in.len || h.v[1] < -1 || h.v[1] >= n || h.v[0] < n", "    if (h.v[1] < -1 || h.v[1] >= n || h.v[0] < n"),
+    ('fs/fargit.c', "    if (at != in.len || h.v[1] < -1 || h.v[1] >= n || h.v[0] < n", "    if (at != in.len || h.v[1] < -1 || h.v[0] < n"),
+    ('fs/fargit.c', "    if (at != in.len || h.v[1] < -1 || h.v[1] >= n || h.v[0] < n", "    if (at != in.len || h.v[1] < -1 || h.v[1] >= n"),
+    ('fs/fargit.c', " || (h.v[2] != 0 && h.v[2] != 1)) return false;", ") return false;"),
+    ('fs/fargit.c', "r.t != 'S' || r.v[0] < 0 || r.v[0] > GSW_GOING) return false;", "r.t != 'S' || r.v[0] > GSW_GOING) return false;"),
+    ('fs/fargit.c', "r.t != 'S' || r.v[0] < 0 || r.v[0] > GSW_GOING) return false;", "r.t != 'S' || r.v[0] < 0) return false;"),
+    ('fs/fargit.c', "    if (far_rec_next(in, &at, FAR_GIT_SHAPES, 0, &end) != 1 || end.t != 'L' || at != in.len) return false;\n    *got", "    *got"),
+    ('fs/fargit.c', '        far_rec_end(o);\n        return fflush(o) == 0 ? 0 : 1;\n    }\n    if (strcmp(mode, "branches")', '        return fflush(o) == 0 ? 0 : 1;\n    }\n    if (strcmp(mode, "branches")'),
+    # --thumb (fs/farthumb.c)
+    ('fs/farthumb.c', "r.t != 'T' || r.v[0] < 0 || r.v[0] > TG_CHANGED) return false;", "r.t != 'T' || r.v[0] > TG_CHANGED) return false;"),
+    ('fs/farthumb.c', "r.t != 'T' || r.v[0] < 0 || r.v[0] > TG_CHANGED) return false;", "r.t != 'T' || r.v[0] < 0) return false;"),
+    ('fs/farthumb.c', "    if (far_rec_next(in, &at, FAR_THUMB_SHAPES, 0, &end) != 1 || end.t != 'L' || at != in.len) return false;", "    if (far_rec_next(in, &at, FAR_THUMB_SHAPES, 0, &end) != 1 || end.t != 'L') return false;"),
+    ('fs/farthumb.c', "    if (far_rec_next(in, &at, FAR_THUMB_SHAPES, 0, &end) != 1 || end.t != 'L' || at != in.len) return false;", ''),
+    # --du (fs/fardu.c)
+    ('fs/fardu.c', '        if (v[k] < 0) return *at = was, -1;', ''),
+    ('fs/fardu.c', '    if (v[3] > 1 || v[7] > 1) return *at = was, -1;', '    if (v[7] > 1) return *at = was, -1;'),
+    ('fs/fardu.c', '    if (v[3] > 1 || v[7] > 1) return *at = was, -1;', '    if (v[3] > 1) return *at = was, -1;'),
+    ('fs/fardu.c', "    *end = r.t == 'L';", '    *end = false;'),
+    ('fs/fardu.c', '    far_du_say(o, &s);\n    far_rec_end(o);', '    far_du_say(o, &s);'),
+    # --search (fs/farsearch.c)
+    ('fs/farsearch.c', ' || r.nv != FAR_SEARCH_SKIPS + skips) return *at = was, -1;', ') return *at = was, -1;'),
+    ('fs/farsearch.c', '            if (v[i] < 0) return *at = was, -1;', ''),
+    ('fs/farsearch.c', '        if (v[11] > 1) return *at = was, -1;', ''),
+    ('fs/farsearch.c', '        for (int i = 0; i < skips; i++) m->s.skip[i] = v[FAR_SEARCH_SKIPS + i];', ''),
+    ('fs/farsearch.c', '        if (!far_entry_get(&r, &m->e) || (v[6] != 0 && v[6] != 1) || hl.len > SEARCH_SNIP ||', '        if (!far_entry_get(&r, &m->e) || hl.len > SEARCH_SNIP ||'),
+    ('fs/farsearch.c', '        if (!far_entry_get(&r, &m->e) || (v[6] != 0 && v[6] != 1) || hl.len > SEARCH_SNIP ||', '        if ((v[6] != 0 && v[6] != 1) || hl.len > SEARCH_SNIP ||'),
+    ('fs/farsearch.c', '            (v[6] == 0 && (hl.len || v[7] || v[8] || v[9] || v[10] || v[11] || v[12])) ||', ''),
+    ('fs/farsearch.c', '(v[7] < 1 || v[8] < 1 || ', '(v[8] < 1 || '),
+    ('fs/farsearch.c', ' || v[10] + v[11] > hl.len || ', ' || '),
+    ('fs/farsearch.c', ' || v[12] < 0 || v[12] > 1)))', ' || v[12] < 0)))'),
+    ('fs/farsearch.c', '        m->e.dir = r.s[2], m->e.far = true;', '        m->e.dir = r.s[2];'),
+    ('fs/farsearch.c', "    far_entry_put(f->o, 'R', &e, (i64[]){ hit != NULL, h.line", "    far_entry_put(f->o, 'R', &e, (i64[]){ 0, h.line"),
+    ('fs/farsearch.c', '    for (int i = 0; i < n; i++) v[FAR_SEARCH_SKIPS + i] = s->skip[i];', ''),
+    ('fs/farsearch.c', '    far_search_say(&f);\n    far_rec_end(o);', '    far_search_say(&f);'),
+    # --trash (fs/trash.c), retargeted onto the records
+    ('fs/trash.c', "        if (got.name.p[0] == '.') {\n            hidden++;", "        if (0) {\n            hidden++;"),
+    ('fs/trash.c', "        if (told != (r.t == 'L') || (have && r.t != 'T')) goto bad;", "        if (have && r.t != 'T') goto bad;"),
+    ('fs/trash.c', "        if (told != (r.t == 'L') || (have && r.t != 'T')) goto bad;", "        if (told != (r.t == 'L')) goto bad;"),
+    ('fs/trash.c', "            *files = v[0], *more = r.t == 'M' || full, told = true;", "            *files = v[0], *more = false, told = true;"),
+    ('fs/trash.c', "            *files = v[0], *more = r.t == 'M' || full, told = true;", "            *files = v[0], *more = r.t == 'M', told = true;"),
+    ('fs/trash.c', '            if (v[0] < 0) goto bad;\n            *files', '            *files'),
+    ('fs/trash.c', '            if (p) doomed[(*nd)++] = (TrashDoomed){ p, v[0] == 1 }, took = true;', '            if (p) doomed[(*nd)++] = (TrashDoomed){ p, false }, took = true;'),
+    ('fs/trash.c', '            if (v[0] < 0 || v[0] > 1 || path.len < 1) goto bad;', '            if (v[0] < 0 || path.len < 1) goto bad;'),
+    ('fs/trash.c', '            if (v[0] < 0 || v[0] > 1 || path.len < 1) goto bad;', '            if (v[0] < 0 || v[0] > 1) goto bad;'),
+    ('fs/trash.c', ' && *nd < max ? trash_far_cstr(', ' && *nd <= max ? trash_far_cstr('),
+    ('fs/trash.c', '            if (doomed && !full && !p) {', '            if (doomed && !p) {'),
+    ('fs/trash.c', '            if (doomed && !full && !p) {', '            if (0) {'),
+    ('fs/trash.c', '                if (v[0] == 1 && took) (*nd)--;', ''),
+    ('fs/trash.c', '            if (!have || v[0] < 0 || v[0] > 1 || r.s[0].len < 1', '            if (v[0] < 0 || v[0] > 1 || r.s[0].len < 1'),
+    ('fs/trash.c', '            if (!have || v[0] < 0 || v[0] > 1 || r.s[0].len < 1', '            if (!have || v[0] < 0 || r.s[0].len < 1'),
+    ('fs/trash.c', ' || r.s[1].len < 1 || r.s[2].len < 1 || r.s[3].len < 1) goto bad;', ' || r.s[1].len < 1 || r.s[2].len < 1) goto bad;'),
+    ('fs/trash.c', '            took = false;   // (a D after this pair', '            // (a D after this pair'),
+    ('fs/trash.c', '            if (doomed && v[0] && !full && max - *nd < 2) full = true;', ''),
+    ('fs/trash.c', '            if (doomed && v[0] && !full && max - *nd < 2) full = true;', '            if (doomed && v[0] && !full && max - *nd < 1) full = true;'),
+    ('fs/trash.c', '                if (!i) arena_restore(a, pair), full = true;', '                if (!i) full = true;'),
+    ('fs/trash.c', '                if (!i) arena_restore(a, pair), full = true;', '                if (!i) arena_restore(a, pair);'),
+    ('fs/trash.c', '*i = f ? trash_far_cstr(a, r.s[1]) : NULL;', '*i = trash_far_cstr(a, r.s[1]);'),
+    ('fs/trash.c', 'doomed[(*nd)++] = (TrashDoomed){ f, false }, doomed[(*nd)++] = (TrashDoomed){ i, true };', 'doomed[(*nd)++] = (TrashDoomed){ f, false }, doomed[(*nd)++] = (TrashDoomed){ i, false };'),
+    ('fs/trash.c', "            if (far_rec_next(b, &at, TRASH_FAR_SHAPES, PATH_MAX - 1, &r) != 1 || r.t != 'L') goto bad;\n            return true;", '            return true;'),
+    ('fs/trash.c', '            *files = 0, *nd = 0, *more = false;\n            arena_restore(a, mark);', '            arena_restore(a, mark);'),
+    ('fs/trash.c', '        if (!far_entry_get(&r, &got)) goto bad;', '        far_entry_get(&r, &got);'),
+    ('fs/trash.c', "        if (!sent[i]) far_rec_put(o, 'D'", "        if (1) far_rec_put(o, 'D'"),
+    ('fs/trash.c', '        if (hit) mine[*hit] = sent[i] = sent[i + 1] = true, i++;', '        if (hit) sent[i] = sent[i + 1] = true, i++;'),
+    ('fs/trash.c', '        if (hit) mine[*hit] = sent[i] = sent[i + 1] = true, i++;', '        if (hit) mine[*hit] = sent[i] = true, i++;'),
+    ('fs/trash.c', '        if (hit) mine[*hit] = sent[i] = sent[i + 1] = true, i++;', ''),
+    # Not a mutant: `doomed[i + 1].after_ok ?` before the bsearch: false only when an item's
+    # .trashinfo went between trash_list and trash_empty_items (a race no test makes).
+    # --dirs (fs/tree.c) and --shares (fs/connect.c): read back in place
+    ('fs/tree.c', '                if (at != len) return -1;\n                if (pass) return put;', '                if (pass) return put;'),
+    ('fs/tree.c', '            if (nm.len < 1 || memchr(nm.p, \'/\', (size_t)nm.len) || memchr(nm.p, 0, (size_t)nm.len)) return -1;', '            if (nm.len < 1 || memchr(nm.p, 0, (size_t)nm.len)) return -1;'),
+    ('fs/tree.c', '            if (nm.len < 1 || memchr(nm.p, \'/\', (size_t)nm.len) || memchr(nm.p, 0, (size_t)nm.len)) return -1;', '            if (nm.len < 1 || memchr(nm.p, \'/\', (size_t)nm.len)) return -1;'),
+    ('fs/tree.c', '            if (nm.len < 1 || memchr(nm.p, \'/\', (size_t)nm.len) || memchr(nm.p, 0, (size_t)nm.len)) return -1;', '            if (memchr(nm.p, \'/\', (size_t)nm.len) || memchr(nm.p, 0, (size_t)nm.len)) return -1;'),
+    ('fs/tree.c', '            if (r.t == \'X\') {\n                put = 0;', '            if (r.t == \'X\') {'),
+    ('fs/tree.c', '    for (int pass = 0; pass < 2; pass++) {   // (checked whole first: b left as it was when it isn\'t one)\n        isize at = 0, put = 0;\n        for (FarRec r;;) {\n            if (far_rec_next((Str){ b, len }, &at, shapes, NAME_MAX', '    for (int pass = 1; pass < 2; pass++) {   // (checked whole first: b left as it was when it isn\'t one)\n        isize at = 0, put = 0;\n        for (FarRec r;;) {\n            if (far_rec_next((Str){ b, len }, &at, shapes, NAME_MAX'),
+    ('fs/tree.c', '    if (!d) return far_rec_err(o, errno, strerror(errno)), far_rec_end(o), fflush(o), 1;', '    if (!d) return far_rec_end(o), fflush(o), 1;'),
+    ('fs/connect.c', " || p.p[0] != '/' || memchr(p.p, '\\n', (size_t)p.len) || memchr", " || p.p[0] != '/' || memchr"),
+    ('fs/connect.c', "            if (p.len < 1 || p.p[0] != '/' || memchr(p.p, '\\n'", "            if (p.len < 1 || memchr(p.p, '\\n'"),
+    ('fs/connect.c', '                if (at != len) return -1;\n                if (pass) return put;\n                break;\n            }\n            Str p', '                if (pass) return put;\n                break;\n            }\n            Str p'),
+    ('fs/connect.c', '    for (int pass = 0; pass < 2; pass++) {   // (checked whole first: b left as it was when it isn\'t one)\n        isize at = 0, put = 0;\n        for (FarRec r;;) {\n            if (far_rec_next((Str){ b, len }, &at, shapes, PATH_MAX', '    for (int pass = 1; pass < 2; pass++) {   // (checked whole first: b left as it was when it isn\'t one)\n        isize at = 0, put = 0;\n        for (FarRec r;;) {\n            if (far_rec_next((Str){ b, len }, &at, shapes, PATH_MAX'),
+    ('fs/connect.c', '    far_rec_end(out);\n    return true;\n}', '    return true;\n}'),
 ]

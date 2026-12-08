@@ -455,16 +455,18 @@ static bool trash_empty_items(Arena *a, const TrashDirs *d, TrashDoomed *out, is
 // ---- a far drive's trash (plan.md step 10 D) ---------------------------------------------------
 //
 // A far drive's trash (Michael's code card is far since step 10 D, its trash where he trashes most)
-// is read by `ofx-list --trash <mount point>`, never by ofx: each item as a folder listing's E line
-// (far_put_entry), its name the one it is shown by, then
-//   T <flen> <ilen> <frlen> <tlen> <doomed>\n<file><info><from><top>      where it is (TrashItem)
+// is read by `ofx-list --trash <mount point>`, never by ofx. Its answer, in fs/farrec.c's records:
+// each item as a folder listing's E (far_entry_put), its name the one it is shown by, then
+//   T <doomed> <file> <info> <from> <top>      where it is (TrashItem)
 // <doomed> 1 when Empty Trash deletes it there: its file, then its .trashinfo after it. Then the rest
 // of what Empty Trash deletes (trash_empty_items: the items without a .trashinfo or with one that
 // doesn't read, the .trashinfo files without an item, a cache), each
-//   D <after_ok> <len>\n<path>
-// then `N <items in its files/>` (or `M <items>`: more than Empty Trash takes at once) and `L`.
-// (Every item's paths were sent twice, as T and D, before item 6 of plan.md's "After the line
-// icons": ~40% of the answer.)
+//   D <after_ok> <path>
+// then `N <items in its files/>` (or `M <items>`: more than Empty Trash takes at once) and `L`; or
+// `X <errno> <reason>` and `L` when it can't be read. (Every item's paths were sent twice, as T and
+// D, before item 6 of plan.md's "After the line icons": ~40% of the answer.)
+
+static const FarShape TRASH_FAR_SHAPES[] = { { 'E', 6, 2 }, { 'T', 1, 4 }, { 'D', 1, 1 }, { 'N', 1, 0 }, { 'M', 1, 0 }, { 'L', 0, 0 }, { 'X', 1, 1 }, { 0 } };
 
 // The items in d's files/ folders, each a trash's (what Empty Trash shows it deletes: orphans too).
 static isize trash_files_count(const TrashDirs *d)
@@ -505,14 +507,14 @@ static int trash_far_serve(FILE *o, Arena *a, const char *mount)
     trash_dirs_mount(&d, mount);
     Listing l;
     Err err;
-    if (!trash_list(a, &d, true, (Sort){ 0 }, &l, &err)) return fprintf(o, "X 12: %s\n", err.msg), 1;
+    if (!trash_list(a, &d, true, (Sort){ 0 }, &l, &err)) return far_rec_err(o, ENOMEM, err.msg), far_rec_end(o), fflush(o), 1;
     isize n;
     bool all = trash_empty_items(a, &d, doomed, TRASH_FAR_DOOMED, &n);
     // An item whose file and then its .trashinfo are in what Empty Trash deletes: its T says so
     // (mine) and no D carries them (sent). Found by file, the items' indices sorted by it.
     isize *by = arena_try_new(a, isize, l.n + 1);
     bool *mine = arena_try_new(a, bool, l.n + 1), *sent = arena_try_new(a, bool, n + 1);
-    if (!by || !mine || !sent) return fprintf(o, "X 12: the trash: too many items for memory\n"), 1;
+    if (!by || !mine || !sent) return far_rec_err(o, ENOMEM, "the trash: too many items for memory"), far_rec_end(o), fflush(o), 1;
     for (isize i = 0; i < l.n; i++) by[i] = i, mine[i] = false;
     for (isize i = 0; i < n; i++) sent[i] = false;
     trash_far_l = &l, trash_far_key = doomed;
@@ -531,14 +533,12 @@ static int trash_far_serve(FILE *o, Arena *a, const char *mount)
         // trash (step 10's code-health review). Its name in files/ then, as Nemo shows it.
         Entry e = l.e[i];
         if (e.name.len < 1 || e.name.len > NAME_MAX) e.name = path_base(str_from_c(t->file));
-        far_put_entry(o, &e);
-        fprintf(o, "T %zu %zu %zu %zu %d\n", strlen(t->file), strlen(t->info), strlen(t->from), strlen(t->top), mine[i]);
-        fputs(t->file, o), fputs(t->info, o), fputs(t->from, o), fputs(t->top, o);
+        far_entry_put(o, 'E', &e, NULL, 0, NULL, 0);
+        far_rec_put(o, 'T', (i64[]){ mine[i] }, 1, (Str[]){ str_from_c(t->file), str_from_c(t->info), str_from_c(t->from), str_from_c(t->top) }, 4);
     }
     for (isize i = 0; i < n; i++)
-        if (!sent[i]) fprintf(o, "D %d %zu\n%s", doomed[i].after_ok, strlen(doomed[i].path), doomed[i].path);
-    isize files = trash_files_count(&d);
-    fprintf(o, "%c %td\nL\n", all ? 'N' : 'M', files);
+        if (!sent[i]) far_rec_put(o, 'D', (i64[]){ doomed[i].after_ok }, 1, (Str[]){ str_from_c(doomed[i].path) }, 1);
+    far_rec_put(o, all ? 'N' : 'M', (i64[]){ trash_files_count(&d) }, 1, NULL, 0), far_rec_end(o);
     return fflush(o) == 0 ? 0 : 1;
 }
 
@@ -554,8 +554,9 @@ static char *trash_far_cstr(Arena *a, Str s)
 // its TrashItem; dot-named ones counted in hidden and left out unless show_hidden), what Empty Trash
 // deletes into doomed (at most max, never an item without its .trashinfo after it; NULL: not wanted)
 // and *nd, the items in its files/ into *files, *more when Empty Trash can't take them all (the child
-// said so, or max was too few: Empty Trash again for the rest). False when b isn't all there or is
-// malformed, or a is full (then nothing is kept).
+// said so, or max was too few: Empty Trash again for the rest). An X (the child couldn't read it):
+// true, with nothing. False when b isn't all there or is malformed, or a is full (then nothing is
+// kept).
 static bool trash_far_parse(Arena *a, Str b, bool show_hidden, Listing *items, TrashDoomed *doomed, isize max, isize *nd, isize *files, bool *more)
 {
     ArenaMark mark = arena_mark(a);
@@ -565,67 +566,65 @@ static bool trash_far_parse(Arena *a, Str b, bool show_hidden, Listing *items, T
     if (items && !e) return false;
     bool have = false, shown = false;   // (an E waits for its T; the last E is shown)
     bool full = false, took = false;    // (doomed: max reached, nothing more taken; a D taken: the last before it)
+    bool told = false;                  // (N or M came: L next)
     for (;;) {
-        if (at >= b.len) goto bad;
-        char t = b.p[at];
-        if (t == 'T' || t == 'D' || t == 'N' || t == 'M') {
-            isize nl = at;
-            while (nl < b.len && b.p[nl] != '\n') nl++;
-            if (nl == b.len) goto bad;
-            Str line = { b.p + at, nl - at };
-            i64 v[5];
-            int nv = t == 'T' ? 5 : t == 'D' ? 2 : 1;
-            if (!far_nums(line, v, nv, 0, INT64_MAX)) goto bad;
-            at = nl + 1;
-            if (t == 'N' || t == 'M') {
-                *files = v[0], *more = t == 'M' || full;
-                if (at < b.len && b.p[at] == 'L' && at + 1 < b.len && b.p[at + 1] == '\n') break;
-                goto bad;
+        FarRec r;
+        if (far_rec_next(b, &at, TRASH_FAR_SHAPES, PATH_MAX - 1, &r) != 1) goto bad;
+        const i64 *v = r.v;
+        if (told != (r.t == 'L') || (have && r.t != 'T')) goto bad;   // (an E without its T, an end not after N or M)
+        if (r.t == 'L') break;
+        if (r.t == 'X') {   // (it couldn't read the drive's trash: nothing there to show or delete)
+            *files = 0, *nd = 0, *more = false;
+            arena_restore(a, mark);
+            if (items) *items = (Listing){ 0 };
+            if (far_rec_next(b, &at, TRASH_FAR_SHAPES, PATH_MAX - 1, &r) != 1 || r.t != 'L') goto bad;
+            return true;
+        }
+        if (r.t == 'N' || r.t == 'M') {
+            if (v[0] < 0) goto bad;
+            *files = v[0], *more = r.t == 'M' || full, told = true;
+            continue;
+        }
+        if (r.t == 'D') {
+            Str path = r.s[0];
+            if (v[0] < 0 || v[0] > 1 || path.len < 1) goto bad;
+            // (max reached, or the arena out of room for the path: what fits is taken, the rest
+            // waits for Empty Trash again; failing the whole drive would never empty it)
+            char *p = doomed && !full && *nd < max ? trash_far_cstr(a, path) : NULL;
+            if (doomed && !full && !p) {
+                full = true;
+                if (v[0] == 1 && took) (*nd)--;   // (its item taken last: it waits with it)
             }
-            if (t == 'D') {
-                if (v[0] > 1 || v[1] < 1 || v[1] >= PATH_MAX || b.len - at < v[1]) goto bad;
-                // (max reached, or the arena out of room for the path: what fits is taken, the rest
-                // waits for Empty Trash again; failing the whole drive would never empty it)
-                char *p = doomed && !full && *nd < max ? trash_far_cstr(a, (Str){ b.p + at, v[1] }) : NULL;
-                if (doomed && !full && !p) {
-                    full = true;
-                    if (v[0] == 1 && took) (*nd)--;   // (its item taken last: it waits with it)
-                }
-                if (p) doomed[(*nd)++] = (TrashDoomed){ p, v[0] == 1 }, took = true;
-                at += v[1];
-                continue;
-            }
-            isize sum = v[0] + v[1] + v[2] + v[3];
-            if (!have || v[0] < 1 || v[1] < 1 || v[2] < 1 || v[3] < 1 || v[0] >= PATH_MAX || v[1] >= PATH_MAX || v[2] >= PATH_MAX || v[3] >= PATH_MAX || v[4] > 1 ||
-                b.len - at < sum)
-                goto bad;
+            if (p) doomed[(*nd)++] = (TrashDoomed){ p, v[0] == 1 }, took = true;
+            continue;
+        }
+        if (r.t == 'T') {
+            if (!have || v[0] < 0 || v[0] > 1 || r.s[0].len < 1 || r.s[1].len < 1 || r.s[2].len < 1 || r.s[3].len < 1) goto bad;
             have = false;
             took = false;   // (a D after this pair has no item of its own taken)
-            if (doomed && v[4] && !full && max - *nd < 2) full = true;
-            if (doomed && v[4] && !full) {   // (its file, then its .trashinfo: Empty Trash's pair, both or neither)
+            if (doomed && v[0] && !full && max - *nd < 2) full = true;
+            if (doomed && v[0] && !full) {   // (its file, then its .trashinfo: Empty Trash's pair, both or neither)
                 ArenaMark pair = arena_mark(a);
-                char *f = trash_far_cstr(a, (Str){ b.p + at, v[0] }), *i = f ? trash_far_cstr(a, (Str){ b.p + at + v[0], v[1] }) : NULL;
+                char *f = trash_far_cstr(a, r.s[0]), *i = f ? trash_far_cstr(a, r.s[1]) : NULL;
                 if (!i) arena_restore(a, pair), full = true;
                 else doomed[(*nd)++] = (TrashDoomed){ f, false }, doomed[(*nd)++] = (TrashDoomed){ i, true };
             }
             if (shown && items) {
                 TrashItem *ti = arena_try_new(a, TrashItem, 1);
                 if (!ti) goto bad;
-                const char *p = b.p + at;
                 const char *f[4];
-                for (int k = 0; k < 4; k++) f[k] = trash_far_cstr(a, (Str){ p, v[k] }), p += v[k];
+                for (int k = 0; k < 4; k++) f[k] = trash_far_cstr(a, r.s[k]);
                 if (!f[0] || !f[1] || !f[2] || !f[3]) goto bad;
                 *ti = (TrashItem){ f[0], f[1], f[2], f[3] };
                 e[n - 1].trash = ti;
             }
-            at += sum;
             continue;
         }
-        FarMsg m;
-        if (have || far_next(b, &at, &m) != 1 || m.type != 'E') goto bad;   // (an E without its T)
+        Entry got;   // (an E)
+        if (!far_entry_get(&r, &got)) goto bad;
         have = true, shown = false;
         if (!items) continue;
-        if (m.name.p[0] == '.') {
+        if (got.name.p[0] == '.') {
             hidden++;
             if (!show_hidden) continue;
         }
@@ -635,13 +634,12 @@ static bool trash_far_parse(Arena *a, Str b, bool show_hidden, Listing *items, T
             memcpy(grown, e, sizeof *e * (size_t)n);
             e = grown, cap *= 2;
         }
-        char *name = trash_far_cstr(a, m.name), *target = m.target.len ? trash_far_cstr(a, m.target) : NULL;
-        if (!name || (m.target.len && !target)) goto bad;
-        e[n++] = (Entry){ .name = { name, m.name.len }, .kind = (Kind)m.v[0], .size = m.v[1], .mtime = m.v[2], .mode = (u32)m.v[3],
-                          .uid = (u32)m.v[4], .gid = (u32)m.v[5], .target = target ? (Str){ target, m.target.len } : STR_EMPTY };
+        char *name = trash_far_cstr(a, got.name), *target = got.target.len ? trash_far_cstr(a, got.target) : NULL;
+        if (!name || (got.target.len && !target)) goto bad;
+        got.name.p = name, got.target = target ? (Str){ target, got.target.len } : STR_EMPTY;
+        e[n++] = got;
         shown = true;
     }
-    if (have) goto bad;
     if (items) *items = (Listing){ .e = e, .n = n, .hidden = hidden };
     return true;
 bad:

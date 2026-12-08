@@ -580,15 +580,15 @@ for f in slow quiet bad many long; do
     { cat <<'FAKE'
 #!/bin/sh
 if [ "$1" = --search ]; then
-n=$(($# - 5)); k="K $n"; i=0; while [ $i -lt $n ]; do k="$k 0"; i=$((i + 1)); done
+n=$(($# - 5)); z=""; i=0; while [ $i -lt $n ]; do z="$z 0"; i=$((i + 1)); done
 FAKE
       case $f in
-      slow) printf '%s\n' 'for i in 1 2 3 4; do sleep 3; echo "$k 0 0 0 0 0 1 0 0 0 0 0 0"; done' \
-                          'printf "R 0 0 4 1 33188 0 0 4 0 0 0 0 0 0 0 0 0\nslow"; echo "$k 0 0 0 0 0 1 0 0 0 0 0 0"; echo D; exit 0' ;;
-      quiet) printf '%s\n' 'printf "R 0 0 5 1 33188 0 0 5 0 0 0 0 0 0 0 0 0\nfirst"; echo "$k 0 0 0 0 0 1 0 0 0 0 0 0"; exec sleep 30' ;;
-      bad) printf '%s\n' 'printf "R 0 0 3 1 33188 0 0 3 0 0 0 0 0 0 0 0 0\nbad"; echo junk; echo "$k 0 0 0 0 0 1 0 0 0 0 0 0"; echo D; exit 0' ;;
-      many) printf '%s\n' 'awk -v k="$k 0 0 0 0 0 1 0 0 0 0 0 1" '"'"'BEGIN { d = sprintf("%0100d", 0); for (i = 0; i < 10000; i++) printf "R 100 0 1 1 33188 0 0 1 0 0 0 0 0 0 0 0 0\n%sx", d; print k; print "D" }'"'"'; exit 0' ;;
-      long) printf '%s\n' 'awk -v k="$k 0 0 0 0 0 1 0 0 0 0 0 0" '"'"'BEGIN { p = sprintf("%1990s", ""); gsub(/ /, "a", p); for (i = 0; i < 4200; i++) printf "R 1996 0 1 1 33188 0 0 1 0 0 0 0 0 0 0 0 0\n%06d%sx", i, p; printf "R 0 0 1 1 33188 0 0 1 0 0 0 0 0 0 0 0 0\nz"; print k; print "D" }'"'"'; exit 0' ;;
+      slow) printf '%s\n' 'for i in 1 2 3 4; do sleep 3; echo "K 0 0 0 0 0 1 0 0 0 0 0 0$z"; done' \
+                          'printf "R 0 4 1 33188 0 0 0 0 0 0 0 0 0 4 0 0 0\nslow"; echo "K 0 0 0 0 0 1 0 0 0 0 0 0$z"; echo L; exit 0' ;;
+      quiet) printf '%s\n' 'printf "R 0 5 1 33188 0 0 0 0 0 0 0 0 0 5 0 0 0\nfirst"; echo "K 0 0 0 0 0 1 0 0 0 0 0 0$z"; exec sleep 30' ;;
+      bad) printf '%s\n' 'printf "R 0 3 1 33188 0 0 0 0 0 0 0 0 0 3 0 0 0\nbad"; echo junk; echo "K 0 0 0 0 0 1 0 0 0 0 0 0$z"; echo L; exit 0' ;;
+      many) printf '%s\n' 'awk -v k="K 0 0 0 0 0 1 0 0 0 0 0 1$z" '"'"'BEGIN { d = sprintf("%0100d", 0); for (i = 0; i < 10000; i++) printf "R 0 1 1 33188 0 0 0 0 0 0 0 0 0 1 0 100 0\nx%s", d; print k; print "L" }'"'"'; exit 0' ;;
+      long) printf '%s\n' 'awk -v k="K 0 0 0 0 0 1 0 0 0 0 0 0$z" '"'"'BEGIN { p = sprintf("%1990s", ""); gsub(/ /, "a", p); for (i = 0; i < 4200; i++) printf "R 0 1 1 33188 0 0 0 0 0 0 0 0 0 1 0 1996 0\nx%06d%s", i, p; printf "R 0 1 1 33188 0 0 0 0 0 0 0 0 0 1 0 0 0\nz"; print k; print "L" }'"'"'; exit 0' ;;
       esac
       printf '%s\n' fi 'exec "$(dirname "$0")/ofx-list.real" "$@"'; } > "$T/fake-$f"
     chmod +x "$T/fake-$f"

@@ -3,19 +3,22 @@
 // 90 s; Michael's pick, 2026-11-15: only a search started there walks one, a local one still skips
 // the far drives below it). flags: letters, h hidden files searched, c w r the name's case, whole
 // word and regular expression, C W R the same inside files; "-" for none. inside "" searches by
-// name. The skip list's names follow. It writes, each a line, the byte fields after it counted:
-//   R <dlen> <kind> <size> <mtime> <mode> <uid> <gid> <nlen> <tlen> <hit> <line> <col> <more> <at> <len> <cut> <hlen>
-//     \n<dir><name><target><hit text>          a match: its folder below the root, its entry, where
-//                                              it matched inside (hit 0: by name, the six zero)
-//   K <skip n> <skip...> <hidden> <drives> <links> <unread> <far> <folders> <files> <binary> <big>
-//     <file_links> <unread_files> <full>       what it left out so far, at most every FAR_DU_TICK_MS
-//   D                                          the end, after a last K
+// name. The skip list's names follow. It writes, in fs/farrec.c's records:
+//   R <kind> <size> <mtime> <mode> <uid> <gid> <hit> <line> <col> <more> <at> <len> <cut>
+//     <name> <target> <dir> <hit text>         a match: its entry (as a listing's E), where it
+//                                              matched inside (hit 0: by name, the six zero), its
+//                                              folder below the root
+//   K <hidden> <drives> <links> <unread> <far> <folders> <files> <binary> <big> <file_links>
+//     <unread_files> <full> <skip...>          what it left out so far, at most every FAR_DU_TICK_MS
+//   L                                          the end, after a last K
 // It ticks every entry and every piece of a file read, so a line comes whenever the walk got
 // anywhere in the last FAR_DU_TICK_MS; ofx takes FAR_DU_QUIET_MS without one as the drive not
 // answering, as the deep count's.
 // Included by fs.c after search.c and fardu.c.
 
-enum { FAR_SEARCH_NUMS = 17, FAR_SEARCH_SKIPS = 12 };
+enum { FAR_SEARCH_SKIPS = 12 };
+
+static const FarShape FAR_SEARCH_SHAPES[] = { { 'R', 13, 4 }, { 'K', -1, 0 }, { 'L', 0, 0 }, { 0 } };
 
 // What the call asks for: argv parsed (pointing into it).
 typedef struct {
@@ -48,7 +51,7 @@ static bool far_search_args(int argc, char **argv, FarSearchAsk *q)
 
 // A message of the child's, parsed.
 typedef struct {
-    char        type;          // 'R', 'K' or 'D'
+    char        type;          // 'R', 'K' or 'L'
     Entry       e;             // R: its fields (name, dir, target in the buffer read)
     SearchHit   hit;           // R: where it matched inside (text in the buffer read), when has_hit
     bool        has_hit;
@@ -59,44 +62,30 @@ typedef struct {
 // is malformed (what follows can't be trusted). skips: the skip list's length the child was given.
 static int far_search_next(Str b, isize *at, int skips, FarSearchMsg *m)
 {
-    isize st = *at, nl = st;
-    while (nl < b.len && b.p[nl] != '\n') nl++;
-    if (nl == b.len) return nl - st >= FAR_LINE_MAX ? -1 : 0;
-    Str line = { b.p + st, nl - st };
-    *m = (FarSearchMsg){ .type = line.len ? line.p[0] : 0 };
-    isize next = nl + 1;
-    if (m->type == 'D') {
-        if (line.len != 1) return -1;
-    } else if (m->type == 'K') {
-        i64 v[CONF_SKIP_MAX + 1 + FAR_SEARCH_SKIPS];
-        int n = 1 + skips + FAR_SEARCH_SKIPS;
-        if (skips < 0 || skips > CONF_SKIP_MAX || !far_nums(line, v, n, 0, INT64_MAX) || v[0] != skips || v[n - 1] > 1) return -1;
-        for (int i = 0; i < skips; i++) m->s.skip[i] = v[1 + i];
-        i64 *r = v + 1 + skips;
-        m->s.hidden = r[0], m->s.drives = r[1], m->s.links = r[2], m->s.unread = r[3], m->s.far = r[4], m->s.folders = r[5];
-        m->s.files = r[6], m->s.binary = r[7], m->s.big = r[8], m->s.file_links = r[9], m->s.unread_files = r[10], m->s.full = r[11];
-    } else if (m->type == 'R') {
-        i64 v[FAR_SEARCH_NUMS];
-        if (!far_nums(line, v, FAR_SEARCH_NUMS, -INT64_MAX, INT64_MAX)) return -1;
-        i64 dlen = v[0], nlen = v[7], tlen = v[8], hlen = v[16];
-        if (dlen < 0 || dlen >= PATH_MAX || nlen < 1 || nlen > NAME_MAX || tlen < 0 || tlen >= PATH_MAX || v[1] < 0 || v[1] > K_OTHER
-            || v[2] < 0 || v[4] < 0 || v[4] > UINT32_MAX || v[5] < 0 || v[5] > UINT32_MAX || v[6] < 0 || v[6] > UINT32_MAX
-            || (v[9] != 0 && v[9] != 1) || hlen < 0 || hlen > SEARCH_SNIP || (v[9] == 0 && (hlen || v[10] || v[11] || v[12] || v[13] || v[14] || v[15]))
-            || (v[9] == 1 && (v[10] < 1 || v[11] < 1 || v[12] < 0 || v[13] < 0 || v[14] < 0 || v[13] + v[14] > hlen || v[15] < 0 || v[15] > 1)))
-            return -1;
-        if (b.len - next < dlen + nlen + tlen + hlen) return 0;
-        const char *p = b.p + next;
-        m->e = (Entry){ .dir = { p, dlen }, .name = { p + dlen, nlen }, .kind = (Kind)v[1], .size = v[2], .mtime = v[3], .mode = (u32)v[4],
-                        .uid = (u32)v[5], .gid = (u32)v[6], .target = { p + dlen + nlen, tlen }, .far = true };
-        if (memchr(m->e.name.p, '/', (size_t)nlen) || memchr(m->e.name.p, 0, (size_t)nlen)) return -1;
-        m->has_hit = v[9] == 1;
-        if (m->has_hit)
-            m->hit = (SearchHit){ .line = v[10], .col = v[11], .more = v[12], .at = v[13], .len = v[14], .cut = v[15], .text = { p + dlen + nlen + tlen, hlen } };
-        next += dlen + nlen + tlen + hlen;
-    } else {
-        return -1;
+    isize was = *at;
+    FarRec r;
+    int got = far_rec_next(b, at, FAR_SEARCH_SHAPES, PATH_MAX - 1, &r);
+    if (got != 1) return got;
+    const i64 *v = r.v;
+    *m = (FarSearchMsg){ .type = r.t };
+    if (r.t == 'K') {
+        if (skips < 0 || skips > CONF_SKIP_MAX || r.nv != FAR_SEARCH_SKIPS + skips) return *at = was, -1;
+        for (int i = 0; i < r.nv; i++)
+            if (v[i] < 0) return *at = was, -1;
+        if (v[11] > 1) return *at = was, -1;
+        m->s.hidden = v[0], m->s.drives = v[1], m->s.links = v[2], m->s.unread = v[3], m->s.far = v[4], m->s.folders = v[5];
+        m->s.files = v[6], m->s.binary = v[7], m->s.big = v[8], m->s.file_links = v[9], m->s.unread_files = v[10], m->s.full = v[11];
+        for (int i = 0; i < skips; i++) m->s.skip[i] = v[FAR_SEARCH_SKIPS + i];
+    } else if (r.t == 'R') {
+        Str hl = r.s[3];
+        if (!far_entry_get(&r, &m->e) || (v[6] != 0 && v[6] != 1) || hl.len > SEARCH_SNIP ||
+            (v[6] == 0 && (hl.len || v[7] || v[8] || v[9] || v[10] || v[11] || v[12])) ||
+            (v[6] == 1 && (v[7] < 1 || v[8] < 1 || v[9] < 0 || v[10] < 0 || v[11] < 0 || v[10] + v[11] > hl.len || v[12] < 0 || v[12] > 1)))
+            return *at = was, -1;
+        m->e.dir = r.s[2], m->e.far = true;
+        m->has_hit = v[6] == 1;
+        if (m->has_hit) m->hit = (SearchHit){ .line = v[7], .col = v[8], .more = v[9], .at = v[10], .len = v[11], .cut = v[12], .text = hl };
     }
-    *at = next;
     return 1;
 }
 
@@ -117,11 +106,10 @@ static void far_search_say(FarSearch *f)
 {
     const SearchSkips *s = &f->w->s;
     int n = f->w->skips->n;
-    fprintf(f->o, "K %d", n);
-    for (int i = 0; i < n; i++) fprintf(f->o, " %lld", (long long)s->skip[i]);
-    fprintf(f->o, " %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %d\n", (long long)s->hidden, (long long)s->drives, (long long)s->links,
-            (long long)s->unread, (long long)s->far, (long long)s->folders, (long long)s->files, (long long)s->binary, (long long)s->big,
-            (long long)s->file_links, (long long)s->unread_files, s->full);
+    i64 v[FAR_SEARCH_SKIPS + CONF_SKIP_MAX] = { s->hidden, s->drives, s->links, s->unread, s->far, s->folders, s->files, s->binary, s->big,
+                                                 s->file_links, s->unread_files, s->full };
+    for (int i = 0; i < n; i++) v[FAR_SEARCH_SKIPS + i] = s->skip[i];
+    far_rec_put(f->o, 'K', v, FAR_SEARCH_SKIPS + n, NULL, 0);
     fflush(f->o);
     f->said = now_ms();
 }
@@ -158,11 +146,7 @@ static bool far_search_found(void *ctx, Str dir, Str name, int fd, const SearchH
     Entry e;
     if (!entry_read(f->a, fd, nm, &e)) return true;   // (an arena too small for its link's target: left out)
     SearchHit h = hit ? *hit : (SearchHit){ 0 };
-    fprintf(f->o, "R %td %d %lld %lld %u %u %u %td %td %d %lld %lld %lld %td %td %d %td\n", dir.len, (int)e.kind, (long long)e.size,
-            (long long)e.mtime, e.mode, e.uid, e.gid, e.name.len, e.target.len, hit != NULL, (long long)h.line, (long long)h.col,
-            (long long)h.more, h.at, h.len, h.cut, h.text.len);
-    fwrite(dir.p, 1, (size_t)dir.len, f->o), fwrite(e.name.p, 1, (size_t)e.name.len, f->o);
-    fwrite(e.target.p, 1, (size_t)e.target.len, f->o), fwrite(h.text.p, 1, (size_t)h.text.len, f->o);
+    far_entry_put(f->o, 'R', &e, (i64[]){ hit != NULL, h.line, h.col, h.more, h.at, h.len, h.cut }, 7, (Str[]){ dir, h.text }, 2);
     f->n++;
     far_search_tick(f, &f->w->s);
     return true;
@@ -182,6 +166,6 @@ static int far_search_serve(FILE *o, const FarSearchAsk *q, bool (*match)(void *
     if (line) w.line = far_search_line, w.buf = buf;
     search_walk(&w, q->root);
     far_search_say(&f);
-    fprintf(o, "D\n");
+    far_rec_end(o);
     return fflush(o) == 0 ? 0 : 1;
 }

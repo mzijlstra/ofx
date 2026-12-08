@@ -10,10 +10,11 @@
 // ofx-list --du <root>...: the deep count of paths there (step 10 B4a, fs/fardu.c).
 // ofx-list --search <root> <flags> <text> <inside> [<skip>...]: a search started in a far folder
 // (step 10 B4b, fs/farsearch.c).
-// ofx-list --df <path>...: each path's drive's size and free space, "<size> <avail>" a line (0 0: not
-// read), as the sidebar shows them (plan.md step 10 D: statvfs on a far drive, never in ofx).
-// ofx-list --dirs <folder> [--hidden]: its subfolders for the sidebar tree, sorted, NUL-ended (step
-// 10 D, fs/tree.c).
+// ofx-list --df <path>...: each path's drive's size and free space, "F <size> <avail>" a record (0 0:
+// not read), then the end (fs/farrec.c), as the sidebar shows them (plan.md step 10 D: statvfs on a
+// far drive, never in ofx; fs/farrec.c's far_df_parse reads it).
+// ofx-list --dirs <folder> [--hidden]: its subfolders for the sidebar tree, sorted (step 10 D,
+// fs/tree.c).
 // ofx-list --trash <mount point>: a far drive's trash, for the trash view and Empty Trash (step
 // 10 D, fs/trash.c).
 // ofx-list --shares: the shares gvfs has mounted, as gvfs's FUSE folders show them (step 5,
@@ -72,8 +73,9 @@ int main(int argc, char **argv)
         for (int i = 2; i < argc; i++) {
             i64 size, avail;
             fs_space(argv[i], &size, &avail);
-            printf("%lld %lld\n", (long long)size, (long long)avail);
+            far_rec_put(stdout, 'F', (i64[]){ size, avail }, 2, NULL, 0);
         }
+        far_rec_end(stdout);
         return fflush(stdout) == 0 ? 0 : 1;
     }
     if (argc >= 2 && strcmp(argv[1], "--git") == 0) return far_git_serve(stdout, argc - 2, argv + 2, git_out, sizeof git_out, &git_br);

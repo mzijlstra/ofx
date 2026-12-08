@@ -46,7 +46,7 @@ static void walk_tick(void *ctx, const DuSum *s)
 }
 
 // A far walk's output (the walk thread's): its complete lines taken, the sums published (walk_tick),
-// the rest moved down. walk_far_end: "D" came; walk_far_bad: a line that wasn't one (the rest dropped).
+// the rest moved down. walk_far_end: the end (L) came; walk_far_bad: a line that wasn't one (the rest dropped).
 static bool walk_far_end, walk_far_bad;
 static char walk_far_buf[KiB(16)];
 

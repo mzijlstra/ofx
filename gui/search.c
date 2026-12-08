@@ -142,7 +142,7 @@ static void search_far_took(SearchWalk *w, char *buf, isize *len)
             search_far_bad = true;
             break;
         }
-        if (m.type == 'D') search_far_end = true;
+        if (m.type == 'L') search_far_end = true;
         else if (m.type == 'K') w->s = m.s, w->s.full |= search_far_full;   // (the child's counts; full ofx's too: B4b review)
         else if (search_wrote < SEARCH_MAX && !search_far_full) {   // (full: the first N kept, as a local walk's)
             bool ok = true;

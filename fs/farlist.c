@@ -6,101 +6,59 @@
 // its window's Wayland connection with it; a child ofx doesn't wait for holds nothing
 // (spawn_init's SA_NOCLDWAIT: the kernel reaps it whenever it ends).
 //
-// What ofx-list says, on its output, each message a line; an entry's name and link target follow
-// its line, their bytes counted (a name can hold a newline):
+// What ofx-list says, on its output, in fs/farrec.c's records:
 //   W <0|1>                                            the folder can be written (Can Write)
-//   E <kind> <size> <mtime> <mode> <uid> <gid> <nlen> <tlen>\n<name><target>
+//   E <kind> <size> <mtime> <mode> <uid> <gid> <name> <target>    an entry
 //   H <hidden>                                         dot-files in the folder, then the end:
 //   L
-//   X <errno>: <reason>                                it can't be read (then ofx-list ends); the errno
+//   X <errno> <reason>                                 it can't be read (then ofx-list ends); the errno
 //                                                      for ofx to act on (ENOENT, ENOTDIR), the reason to say
-//                                                      (": " before it: a window started before the errno
-//                                                      came still finds the reason at its status's end)
 //   C <gen> <idx> <n>                                  a count asked for (n -1: unreadable)
-// What ofx asks on its input, for the rows on screen: "C <gen> <idx> <nlen>\n<name>". Its input's
-// end is ofx-list's.
+// What ofx asks on its input, for the rows on screen: "C <gen> <idx> <name>". Its input's end is
+// ofx-list's.
 
-enum { FAR_LINE_MAX = 512 };
+static const FarShape FAR_LIST_SHAPES[] = { { 'W', 1, 0 }, { 'E', 6, 2 }, { 'H', 1, 0 }, { 'L', 0, 0 }, { 'X', 1, 1 }, { 'C', 3, 0 }, { 0 } };
+static const FarShape FAR_ASK_SHAPES[] = { { 'C', 2, 1 }, { 0 } };
 
-typedef struct {
-    char type;          // 'W', 'E', 'H', 'L', 'X' or 'C'
-    i64  v[6];          // W: v[0]; E: kind, size, mtime, mode, uid, gid; H: v[0]; C: gen, idx, n
-    Str  name, target;  // E: in the buffer read
-    Str  text;          // X: the reason, in the buffer read (its errno in v[0])
-} FarMsg;
-
-// The numbers of line (after its type letter and a space) into v, n of them, each within
-// [lo, hi]; false when one isn't there, isn't a number, is out of range, or more follow.
-static bool far_nums(Str line, i64 *v, int n, i64 lo, i64 hi)
+// An entry's record (E, a search's R: its six numbers and two strings first) into *e, its name and
+// target pointing into the bytes read; false when one is out of range. The mtime may be before 1970
+// (a file's date as an archive kept it; the F16 code-health review: one such file made the whole
+// folder malformed); the rest can't be negative.
+static bool far_entry_get(const FarRec *r, Entry *e)
 {
-    char buf[FAR_LINE_MAX];
-    if (line.len < 2 || line.len >= FAR_LINE_MAX || line.p[1] != ' ') return false;
-    memcpy(buf, line.p + 2, (size_t)line.len - 2), buf[line.len - 2] = 0;
-    char *p = buf;
-    for (int i = 0; i < n; i++) {
-        if (*p != '-' && (*p < '0' || *p > '9')) return false;
-        char *end;
-        errno = 0;
-        long long x = strtoll(p, &end, 10);
-        if (errno || end == p || x < lo || x > hi) return false;
-        v[i] = x, p = end;
-        if (i < n - 1 && *p++ != ' ') return false;
-    }
-    return *p == 0;
+    const i64 *v = r->v;
+    Str name = r->s[0], target = r->s[1];
+    if (v[0] < 0 || v[0] > K_OTHER || v[1] < 0 || v[3] < 0 || v[3] > UINT32_MAX || v[4] < 0 || v[4] > UINT32_MAX || v[5] < 0 ||
+        v[5] > UINT32_MAX || name.len < 1 || name.len > NAME_MAX || target.len >= PATH_MAX ||
+        memchr(name.p, '/', (size_t)name.len) || memchr(name.p, 0, (size_t)name.len))
+        return false;
+    *e = (Entry){ .name = name, .kind = (Kind)v[0], .size = v[1], .mtime = v[2], .mode = (u32)v[3], .uid = (u32)v[4], .gid = (u32)v[5], .target = target };
+    return true;
 }
 
-// The message at *at in b: 1 with *at past it; 0 when it hasn't all come yet (*at kept); -1 when
-// it is malformed (what follows can't be trusted: the reader stops there).
-static int far_next(Str b, isize *at, FarMsg *m)
+// An entry's record, type t: its six numbers, then more's (nmore), its name and target, then
+// extra's strings (nextra).
+static void far_entry_put(FILE *f, char t, const Entry *e, const i64 *more, int nmore, const Str *extra, int nextra)
 {
-    isize s = *at, nl = s;
-    while (nl < b.len && b.p[nl] != '\n') nl++;
-    if (nl == b.len) return nl - s >= FAR_LINE_MAX ? -1 : 0;
-    Str line = { b.p + s, nl - s };
-    *m = (FarMsg){ .type = line.len ? line.p[0] : 0 };
-    isize next = nl + 1;
-    switch (m->type) {
-    case 'W':
-        if (!far_nums(line, m->v, 1, 0, 1)) return -1;
-        break;
-    case 'H':
-        if (!far_nums(line, m->v, 1, 0, INT64_MAX)) return -1;
-        break;
-    case 'L':
-        if (line.len != 1) return -1;
-        break;
-    case 'X': {
-        isize c = 2;   // (the errno, 1 to 4095, ": ", then the reason, not empty)
-        while (c < line.len && line.p[c] != ':') c++;
-        if (c + 2 >= line.len || line.p[c + 1] != ' ' || !far_nums((Str){ line.p, c }, m->v, 1, 1, 4095)) return -1;
-        m->text = (Str){ line.p + c + 2, line.len - c - 2 };
-        break;
-    }
-    case 'C':
-        if (!far_nums(line, m->v, 3, -1, INT64_MAX) || m->v[0] < 0 || m->v[1] < 0) return -1;
-        break;
-    case 'E': {
-        i64 v[8];
-        // (the mtime, v[2], may be before 1970: a file's date as an archive kept it; the rest can't
-        // be negative. The F16 code-health review: one such file made the whole folder malformed.)
-        bool ok = far_nums(line, v, 8, INT64_MIN, INT64_MAX);
-        for (int k = 0; ok && k < 8; k++) ok = k == 2 || v[k] >= 0;
-        if (!ok || v[0] > K_OTHER || v[3] > UINT32_MAX || v[4] > UINT32_MAX || v[5] > UINT32_MAX ||
-            v[6] < 1 || v[6] > NAME_MAX || v[7] >= PATH_MAX)
-            return -1;
-        if (b.len - next < v[6] + v[7]) return 0;
-        memcpy(m->v, v, sizeof m->v);
-        m->name = (Str){ b.p + next, v[6] };
-        m->target = (Str){ b.p + next + v[6], v[7] };
-        if (memchr(m->name.p, '/', (size_t)m->name.len) || memchr(m->name.p, 0, (size_t)m->name.len)) return -1;
-        next += v[6] + v[7];
-        break;
-    }
-    default:
-        return -1;
-    }
-    *at = next;
-    return 1;
+    i64 v[FAR_NUMS] = { (i64)e->kind, e->size, e->mtime, e->mode, e->uid, e->gid };
+    Str s[FAR_STRS] = { e->name, e->target };
+    for (int k = 0; k < nmore; k++) v[6 + k] = more[k];
+    for (int k = 0; k < nextra; k++) s[2 + k] = extra[k];
+    far_rec_put(f, t, v, 6 + nmore, s, 2 + nextra);
+}
+
+// The listing's next record at *at in b: as far_rec_next, an E's numbers checked too.
+static int far_next(Str b, isize *at, FarRec *r)
+{
+    isize was = *at;
+    int got = far_rec_next(b, at, FAR_LIST_SHAPES, PATH_MAX, r);
+    Entry e;
+    if (got == 1 && r->t == 'E' && !far_entry_get(r, &e)) return *at = was, -1;
+    if (got == 1 && r->t == 'W' && r->v[0] != 0 && r->v[0] != 1) return *at = was, -1;
+    if (got == 1 && r->t == 'H' && r->v[0] < 0) return *at = was, -1;
+    if (got == 1 && r->t == 'C' && (r->v[0] < 0 || r->v[1] < 0 || r->v[2] < -1)) return *at = was, -1;
+    if (got == 1 && r->t == 'X' && (r->v[0] < 1 || r->v[0] > 4095 || r->s[0].len < 1)) return *at = was, -1;
+    return got;
 }
 
 // The listing in b, from its start to its L, into out (names and targets copied into a; unsorted),
@@ -111,10 +69,10 @@ static bool far_listing(Arena *a, Str b, const char *dir, Listing *out, bool *ca
 {
     *out = (Listing){ 0 }, *can_write = false, *ended = false;
     isize at = 0, cap = 256, n = 0;
-    FarMsg m;
+    FarRec m;
     for (int r; (r = far_next(b, &at, &m)) != 0;) {   // (first: has it all come?)
         if (r < 0) break;
-        if (m.type == 'L' || m.type == 'X') {
+        if (m.t == 'L' || m.t == 'X') {
             *ended = true;
             break;
         }
@@ -123,39 +81,27 @@ static bool far_listing(Arena *a, Str b, const char *dir, Listing *out, bool *ca
         if (at < b.len && far_next(b, &at, &m) < 0) return *ended = true, err_set(err, "%s: the lister said something malformed", dir), false;
         return false;
     }
-    if (m.type == 'X') return err_set(err, "%s: %.*s", dir, STR_ARG(m.text)), false;
+    if (m.t == 'X') return err_set(err, "%s: %.*s", dir, STR_ARG(m.s[0])), false;
     Entry *e = arena_try_new(a, Entry, cap);
     if (!e) return err_set(err, "%s: too many entries for memory", dir), false;
     at = 0;
-    for (; far_next(b, &at, &m) == 1 && m.type != 'L';) {
-        if (m.type == 'W') *can_write = m.v[0] == 1;
-        if (m.type == 'H') out->hidden = m.v[0];
-        if (m.type != 'E') continue;
+    for (Entry got; far_next(b, &at, &m) == 1 && m.t != 'L';) {
+        if (m.t == 'W') *can_write = m.v[0] == 1;
+        if (m.t == 'H') out->hidden = m.v[0];
+        if (m.t != 'E') continue;
+        far_entry_get(&m, &got);   // (true: far_next checked it)
         if (n == cap) {
             Entry *grown = arena_try_new(a, Entry, cap * 2);
             if (!grown) return err_set(err, "%s: too many entries for memory", dir), false;
             memcpy(grown, e, (size_t)n * sizeof *e);
             e = grown, cap *= 2;
         }
-        char *name = arena_cstr(a, m.name);   // (aborts when full: as fs_list's names, checked below)
-        char *target = m.target.len ? arena_cstr(a, m.target) : NULL;
-        e[n++] = (Entry){
-            .name = { name, m.name.len }, .kind = (Kind)m.v[0], .size = m.v[1], .mtime = m.v[2],
-            .mode = (u32)m.v[3], .uid = (u32)m.v[4], .gid = (u32)m.v[5],
-            .target = target ? (Str){ target, m.target.len } : STR_EMPTY,
-        };
+        char *name = arena_cstr(a, got.name);   // (aborts when full: as fs_list's names, checked below)
+        got.name.p = name, got.target = got.target.len ? (Str){ arena_cstr(a, got.target), got.target.len } : STR_EMPTY;
+        e[n++] = got;
     }
     out->e = e, out->n = n, *after = at;
     return true;
-}
-
-// An entry as E says it.
-static void far_put_entry(FILE *f, const Entry *e)
-{
-    fprintf(f, "E %d %lld %lld %u %u %u %td %td\n", (int)e->kind, (long long)e->size, (long long)e->mtime, e->mode, e->uid, e->gid,
-            e->name.len, e->target.len);
-    fwrite(e->name.p, 1, (size_t)e->name.len, f);
-    fwrite(e->target.p, 1, (size_t)e->target.len, f);
 }
 
 // ofx-list's work: dir listed onto out (dot-files only when hidden), then the counts asked on in
@@ -164,10 +110,10 @@ static int far_serve(FILE *in, FILE *out, Arena *a, const char *dir, bool hidden
 {
     DIR *d = opendir(dir);
     if (!d) {
-        fprintf(out, "X %d: %s\n", errno, strerror(errno)), fflush(out);
+        far_rec_err(out, errno, strerror(errno)), fflush(out);
         return 1;
     }
-    fprintf(out, "W %d\n", access(dir, W_OK) == 0);
+    far_rec_put(out, 'W', (i64[]){ access(dir, W_OK) == 0 }, 1, NULL, 0);
     isize dot = 0;
     for (struct dirent *de; (de = readdir(d));) {
         const char *nm = de->d_name;
@@ -178,31 +124,41 @@ static int far_serve(FILE *in, FILE *out, Arena *a, const char *dir, bool hidden
         }
         ArenaMark mk = arena_mark(a);
         Entry e;
-        if (entry_read(a, dirfd(d), nm, &e)) far_put_entry(out, &e);
+        if (entry_read(a, dirfd(d), nm, &e)) far_entry_put(out, 'E', &e, NULL, 0, NULL, 0);
         arena_restore(a, mk);
     }
     closedir(d);
-    fprintf(out, "H %td\nL\n", dot), fflush(out);
-    char line[FAR_LINE_MAX], name[NAME_MAX + 1], path[PATH_MAX];
-    while (fgets(line, sizeof line, in)) {
-        long long gen, idx, len;
-        int used = 0;
-        if (sscanf(line, "C %lld %lld %lld%n", &gen, &idx, &len, &used) != 3 || line[used] != '\n' || len < 1 || len > NAME_MAX) break;
-        if (fread(name, 1, (size_t)len, in) != (size_t)len) break;
-        name[len] = 0;
-        isize n = strlen(name) == (size_t)len && !strchr(name, '/') && snprintf(path, sizeof path, "%s/%s", dir, name) < (int)sizeof path
-                      ? count_entries(path, hidden)
-                      : -1;
-        fprintf(out, "C %lld %lld %td\n", gen, idx, n), fflush(out);
+    far_rec_put(out, 'H', (i64[]){ dot }, 1, NULL, 0), far_rec_end(out), fflush(out);
+    static char q[FAR_LINE_MAX + NAME_MAX];   // (one question at a time; what follows it kept)
+    isize len = 0;
+    for (;;) {
+        isize at = 0;
+        FarRec r;
+        int got;
+        while ((got = far_rec_next((Str){ q, len }, &at, FAR_ASK_SHAPES, NAME_MAX, &r)) == 1) {
+            char name[NAME_MAX + 1], path[PATH_MAX];
+            Str nm = r.s[0];
+            isize n = -1;
+            if (r.v[0] < 0 || r.v[1] < 0) return 0;
+            if (nm.len >= 1 && !memchr(nm.p, 0, (size_t)nm.len) && !memchr(nm.p, '/', (size_t)nm.len)) {
+                memcpy(name, nm.p, (size_t)nm.len), name[nm.len] = 0;
+                if (snprintf(path, sizeof path, "%s/%s", dir, name) < (int)sizeof path) n = count_entries(path, hidden);
+            }
+            far_rec_put(out, 'C', (i64[]){ r.v[0], r.v[1], n }, 3, NULL, 0), fflush(out);
+        }
+        if (got < 0) return 0;   // (a malformed question: the end)
+        memmove(q, q + at, (size_t)(len - at)), len -= at;
+        ssize_t k = read(fileno(in), q + len, sizeof q - (size_t)len);
+        if (k < 0 && errno == EINTR) continue;
+        if (k <= 0) return 0;
+        len += k;
     }
-    return 0;
 }
 
 // A count's question, as ofx-list reads it, into buf; its length, or 0 when it doesn't fit.
 static isize far_count_ask(char *buf, size_t cap, u32 gen, isize idx, Str name)
 {
-    int n = snprintf(buf, cap, "C %u %td %td\n", gen, idx, name.len);
-    if (n < 0 || (size_t)n + (size_t)name.len > cap || name.len < 1 || name.len > NAME_MAX) return 0;
-    memcpy(buf + n, name.p, (size_t)name.len);
-    return n + name.len;
+    if (name.len < 1 || name.len > NAME_MAX) return 0;
+    isize n = far_rec_buf(buf, (isize)cap, 'C', (i64[]){ gen, idx }, 2, &name, 1);
+    return n > 0 ? n : 0;
 }

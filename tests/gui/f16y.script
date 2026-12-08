@@ -26,7 +26,7 @@ key esc
 wait-for 2000 marked=0
 # A drive slow but answering: a line every 3 s, 12 s in all, is counted to its end (quiet counts from
 # the last line: 5 s, and 2 s for the child's start).
-sh cp "$OFX_ROOT/fakes/ofx-list" "$OFX_ROOT/fakes/ofx-list.real" && printf '#!/bin/sh\nif [ "$1" = --du ]; then for i in 1 2 3 4; do sleep 3; echo "S $i 1 10 0 0 0 10 0"; done; echo D; exit 0; fi\nexec "%s/fakes/ofx-list.real" "$@"\n' "$OFX_ROOT" > "$OFX_ROOT/fakes/slow" && chmod +x "$OFX_ROOT/fakes/slow" && mv "$OFX_ROOT/fakes/slow" "$OFX_ROOT/fakes/ofx-list"
+sh cp "$OFX_ROOT/fakes/ofx-list" "$OFX_ROOT/fakes/ofx-list.real" && printf '#!/bin/sh\nif [ "$1" = --du ]; then for i in 1 2 3 4; do sleep 3; echo "S $i 1 10 0 0 0 10 0"; done; echo L; exit 0; fi\nexec "%s/fakes/ofx-list.real" "$@"\n' "$OFX_ROOT" > "$OFX_ROOT/fakes/slow" && chmod +x "$OFX_ROOT/fakes/slow" && mv "$OFX_ROOT/fakes/slow" "$OFX_ROOT/fakes/ofx-list"
 key home
 key ctrl-i
 wait-for 2000 props=1 propname=sub propcount=1
@@ -49,7 +49,7 @@ char c
 wait-for 3000 propfar=5 propdone=0 propcount=0
 key esc
 wait-for 3000 props=0 propfarstops=2
-# A child that ends without its "D" (it died), and one that writes what isn't a line of it: what came,
+# A child that ends without its "L" (it died), and one that writes what isn't a line of it: what came,
 # cut, not stopped.
 sh printf '#!/bin/sh\nif [ "$1" = --du ]; then echo "S 1 1 5 0 0 0 5 0"; exit 0; fi\nexec "%s/fakes/ofx-list.real" "$@"\n' "$OFX_ROOT" > "$OFX_ROOT/fakes/slow" && chmod +x "$OFX_ROOT/fakes/slow" && mv "$OFX_ROOT/fakes/slow" "$OFX_ROOT/fakes/ofx-list"
 key ctrl-i
@@ -57,7 +57,7 @@ wait-for 2000 props=1 propcount=1
 char c
 wait-for 5000 propdone=1 propfiles=1 propcut=1 proplate=0 propfar=6
 key esc
-sh printf '#!/bin/sh\nif [ "$1" = --du ]; then echo "S 3 1 5 0 0 0 5 0"; echo junk; echo "S 9 1 5 0 0 0 5 0"; echo D; exit 0; fi\nexec "%s/fakes/ofx-list.real" "$@"\n' "$OFX_ROOT" > "$OFX_ROOT/fakes/slow" && chmod +x "$OFX_ROOT/fakes/slow" && mv "$OFX_ROOT/fakes/slow" "$OFX_ROOT/fakes/ofx-list"
+sh printf '#!/bin/sh\nif [ "$1" = --du ]; then echo "S 3 1 5 0 0 0 5 0"; echo junk; echo "S 9 1 5 0 0 0 5 0"; echo L; exit 0; fi\nexec "%s/fakes/ofx-list.real" "$@"\n' "$OFX_ROOT" > "$OFX_ROOT/fakes/slow" && chmod +x "$OFX_ROOT/fakes/slow" && mv "$OFX_ROOT/fakes/slow" "$OFX_ROOT/fakes/ofx-list"
 key ctrl-i
 wait-for 2000 props=1 propcount=1
 char c

@@ -602,19 +602,21 @@ static void *far_watch_read(void *arg)
     uintptr_t a = (uintptr_t)arg;
     int out = (int)(a & 0xffffffffu);
     u32 gen = (u32)(a >> 32);
-    char buf[256], line[16];
-    size_t ln = 0;
-    ssize_t n;
-    while ((n = read(out, buf, sizeof buf)) > 0)
-        for (ssize_t i = 0; i < n; i++) {
-            if (buf[i] != '\n') {
-                if (ln + 1 < sizeof line) line[ln++] = buf[i];
-                continue;
-            }
-            line[ln] = 0, ln = 0;
-            // ("git": the repository's index or HEAD, asked again as watch_git's; step 10 B2)
-            atomic_store(strcmp(line, "git") == 0 ? &watch.git_ready : &watch.list_ready, true), wake_main();
-        }
+    char buf[FAR_LINE_MAX + 256];
+    isize len = 0;
+    bool bad = false;
+    for (ssize_t n; !bad && (n = read(out, buf + len, sizeof buf - (size_t)len)) > 0;) {
+        len += n;
+        isize at = 0;
+        FarRec r;
+        int got;
+        // (ready, changed, gone or an error: listed again; G: the repository's index or HEAD, asked
+        // again as watch_git's, step 10 B2; anything malformed: the watch ends, the timer relists)
+        while ((got = far_rec_next((Str){ buf, len }, &at, FAR_WATCH_SHAPES, 255, &r)) == 1)
+            atomic_store(r.t == 'G' ? &watch.git_ready : &watch.list_ready, true), wake_main();
+        bad = got < 0;
+        memmove(buf, buf + at, (size_t)(len - at)), len -= at;
+    }
     close(out);
     // (the highest number wins: an older watch's child, held in the kernel, may end after a newer
     // one's and must not hide it; step 10 B1 confirm)

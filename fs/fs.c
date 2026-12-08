@@ -6,6 +6,7 @@
 // build: included once by each binary, after base.
 #include "paths.c"
 #include "guard.c"    // (first after paths.c: every write and program after it asks it)
+#include "farrec.c"   // (the far children's record framing, item 6: before every protocol)
 #include "list.c"
 #include "farlist.c"   // (after list.c: entry_read, count_entries; F16)
 #include "farcache.c"   // (what far children last said, for gui/fartree.c and fartrash.c; step 10's code-health review)

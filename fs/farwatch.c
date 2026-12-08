@@ -1,15 +1,19 @@
 // ofx-list --watch <folder> (plan.md step 10 B1; Michael, 2026-11-13: a removable drive's watch is
 // inotify in a child): the folder shown on a far drive watched for ofx, which never adds a watch
-// there itself (the add looks the folder up, which a dying drive can hold for good). Writes "ready"
-// once watching, then "changed" a quarter second after the first change of a burst (one line a
-// burst, as ofx relists for it), "gone" when the folder itself went (and ends), "error" when it
-// can't watch. Ends when its input ends (ofx gone, or the folder left). With --git (step 10 B2), the
-// folder's repository's git folder too, as ofx's own watch_git: "git" when its index or HEAD changed
-// (a commit, an add, a switch from a terminal), which asks git status again. Included by fs.c.
+// there itself (the add looks the folder up, which a dying drive can hold for good). It writes, in
+// fs/farrec.c's records (a stream, not an answer: no L; it ends when ofx's input does): "R" once
+// watching, then "C" a quarter second after the first change of a burst (one record a burst, as ofx
+// relists for it), "Z" when the folder itself went (and ends), "X <errno> <reason>" when it can't
+// watch (and ends). Ends when its input ends (ofx gone, or the folder left). With --git (step 10
+// B2), the folder's repository's git folder too, as ofx's own watch_git: "G" when its index or HEAD
+// changed (a commit, an add, a switch from a terminal), which asks git status again. Included by
+// fs.c.
 
 #include <sys/inotify.h>
 
 enum { FAR_WATCH_SETTLE_MS = 250 };
+
+static const FarShape FAR_WATCH_SHAPES[] = { { 'R', 0, 0 }, { 'C', 0, 0 }, { 'G', 0, 0 }, { 'Z', 0, 0 }, { 'X', 1, 1 }, { 0 } };
 
 static const u32 FAR_WATCH_MASK = IN_CREATE | IN_DELETE | IN_MOVED_FROM | IN_MOVED_TO | IN_CLOSE_WRITE | IN_MODIFY | IN_ATTRIB |
                                   IN_DELETE_SELF | IN_MOVE_SELF | IN_ONLYDIR;
@@ -44,9 +48,9 @@ static int far_watch_serve(FILE *in, FILE *out, const char *dir, const char *git
 {
     int fd = inotify_init1(IN_CLOEXEC | IN_NONBLOCK);
     int wd = fd >= 0 ? inotify_add_watch(fd, dir, FAR_WATCH_MASK) : -1;
-    if (wd < 0) return fprintf(out, "error\n"), fflush(out), 1;
+    if (wd < 0) return far_rec_err(out, errno, strerror(errno)), fflush(out), 1;
     int gwd = gitdir ? inotify_add_watch(fd, gitdir, FAR_WATCH_GIT_MASK) : -1;
-    fprintf(out, "ready\n"), fflush(out);
+    far_rec_put(out, 'R', NULL, 0, NULL, 0), fflush(out);
     struct pollfd p[2] = { { .fd = fd, .events = POLLIN }, { .fd = fileno(in), .events = POLLIN } };
     for (;;) {
         if (poll(p, 2, -1) < 0) {
@@ -65,10 +69,10 @@ static int far_watch_serve(FILE *in, FILE *out, const char *dir, const char *git
             nanosleep(&t, NULL);
             far_watch_drain(fd, wd, gwd, &changed, &gitted, &gone);
         }
-        if (gone) fprintf(out, "gone\n");
+        if (gone) far_rec_put(out, 'Z', NULL, 0, NULL, 0);
         else {
-            if (changed) fprintf(out, "changed\n");
-            if (gitted) fprintf(out, "git\n");
+            if (changed) far_rec_put(out, 'C', NULL, 0, NULL, 0);
+            if (gitted) far_rec_put(out, 'G', NULL, 0, NULL, 0);
         }
         if (fflush(out) != 0 || gone) return 0;
     }

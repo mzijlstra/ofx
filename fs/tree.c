@@ -183,16 +183,46 @@ static void tree_children(Arena *a, Tree *t, Str path, int depth, bool hidden)
 }
 
 // ofx-list --dirs <folder> [--hidden]: the tree's subfolders of a folder on a far drive, read in the
-// child (step 10 D), sorted, each name ended by a NUL. 1 when it can't be read.
+// child (step 10 D), sorted: "N <name>" each, then the end (fs/farrec.c's records); X and the end
+// when it can't be read (then 1).
 static int tree_dirs_serve(FILE *o, Arena *a, const char *dir, bool hidden)
 {
     DIR *d = opendir(dir);
-    if (!d) return 1;
+    if (!d) return far_rec_err(o, errno, strerror(errno)), far_rec_end(o), fflush(o), 1;
     closedir(d);
     Str *names;
     isize n = tree_read(a, dir, dir, NULL, hidden, &names);
-    for (isize i = 0; i < n; i++) fwrite(names[i].p, 1, (size_t)names[i].len, o), fputc(0, o);
+    for (isize i = 0; i < n; i++) far_rec_put(o, 'N', NULL, 0, &names[i], 1);
+    far_rec_end(o);
     return fflush(o) == 0 ? 0 : 1;
+}
+
+// tree_dirs_serve's answer in b turned, in place, into its names each ended by a NUL (as the tree's
+// cache keeps them): their bytes' length, or -1 (b untouched) when it isn't a whole answer or a name
+// isn't one. An X (the folder can't be read): no names.
+static isize tree_dirs_parse(char *b, isize len)
+{
+    static const FarShape shapes[] = { { 'N', 0, 1 }, { 'X', 1, 1 }, { 'L', 0, 0 }, { 0 } };
+    for (int pass = 0; pass < 2; pass++) {   // (checked whole first: b left as it was when it isn't one)
+        isize at = 0, put = 0;
+        for (FarRec r;;) {
+            if (far_rec_next((Str){ b, len }, &at, shapes, NAME_MAX, &r) != 1) return -1;
+            if (r.t == 'L') {
+                if (at != len) return -1;
+                if (pass) return put;
+                break;
+            }
+            if (r.t == 'X') {
+                put = 0;
+                continue;
+            }
+            Str nm = r.s[0];
+            if (nm.len < 1 || memchr(nm.p, '/', (size_t)nm.len) || memchr(nm.p, 0, (size_t)nm.len)) return -1;
+            if (pass) memmove(b + put, nm.p, (size_t)nm.len), b[put + nm.len] = 0;   // (put stays behind at: each record is longer than its name)
+            put += nm.len + 1;
+        }
+    }
+    return -1;
 }
 
 static void tree_add(Arena *a, Tree *t, Str path, int depth, bool hidden)

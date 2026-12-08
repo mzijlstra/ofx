@@ -461,10 +461,10 @@ static int gvfs_cmp(const void *x, const void *y)
 
 enum { GVFS_SHARES_MAX = 64 };   // (as many as the sidebar has places)
 
-// `ofx-list --shares` (F16 step 5): the shares gvfs has mounted, a folder a line, sorted: every
-// fuse.gvfsd-fuse mount of the mount list mi, its folders named as gvfs names a share. Then a line
-// "." (a cut-off answer, or one from a lister that failed, isn't taken for every share gone). False,
-// writing nothing, when mi is empty (a read that failed).
+// `ofx-list --shares` (F16 step 5): the shares gvfs has mounted, sorted, each "S <folder>": every
+// fuse.gvfsd-fuse mount of the mount list mi, its folders named as gvfs names a share. Then the end
+// (fs/farrec.c's records: a cut-off answer, or one from a lister that failed, isn't taken for every
+// share gone). False, writing nothing, when mi is empty (a read that failed).
 static bool gvfs_shares(FILE *out, Arena *a, Str mi)
 {
     if (mi.len == 0) return false;
@@ -481,9 +481,33 @@ static bool gvfs_shares(FILE *out, Arena *a, Str mi)
         if (d) closedir(d);
     }
     qsort(line_of, (size_t)k, sizeof *line_of, gvfs_cmp);   // (by name, whatever order the folder gives)
-    for (int i = 0; i < k; i++) fprintf(out, "%s\n", line_of[i]);
-    fprintf(out, ".\n");
+    for (int i = 0; i < k; i++) far_rec_put(out, 'S', NULL, 0, (Str[]){ str_from_c(line_of[i]) }, 1);
+    far_rec_end(out);
     return true;
+}
+
+// gvfs_shares' answer in b turned, in place, into its folders a line each (as the places read them):
+// their bytes' length, or -1 (b untouched) when it isn't a whole answer. A folder that isn't
+// absolute, or can't be a line (a newline or a NUL in it), is left out.
+static isize gvfs_shares_parse(char *b, isize len)
+{
+    static const FarShape shapes[] = { { 'S', 0, 1 }, { 'L', 0, 0 }, { 0 } };
+    for (int pass = 0; pass < 2; pass++) {   // (checked whole first: b left as it was when it isn't one)
+        isize at = 0, put = 0;
+        for (FarRec r;;) {
+            if (far_rec_next((Str){ b, len }, &at, shapes, PATH_MAX - 1, &r) != 1) return -1;
+            if (r.t == 'L') {
+                if (at != len) return -1;
+                if (pass) return put;
+                break;
+            }
+            Str p = r.s[0];
+            if (p.len < 1 || p.p[0] != '/' || memchr(p.p, '\n', (size_t)p.len) || memchr(p.p, 0, (size_t)p.len)) continue;
+            if (pass) memmove(b + put, p.p, (size_t)p.len), b[put + p.len] = '\n';   // (put stays behind at: each record is longer than its line)
+            put += p.len + 1;
+        }
+    }
+    return -1;
 }
 
 // The wait before the next listing of gvfs's shares (F16 step 7d, Michael 2026-11-10), after one that

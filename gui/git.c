@@ -91,7 +91,7 @@ static bool git_far_run(const char *op, const char *dir, const char *name, char 
 static void git_branches_run(void)
 {
     static GitBranches b;
-    static char out[GIT_BRANCHES_MAX * (GIT_HEAD_MAX + 24) + 64];   // (ofx-list's answer, a far folder's: n lines of a time and a name)
+    static char out[GIT_BRANCHES_MAX * (GIT_HEAD_MAX + 48) + FAR_LINE_MAX];   // (ofx-list's answer, a far folder's: a record a branch, its time and name)
     char dir[PATH_MAX], top[PATH_MAX], real[PATH_MAX];
     u32 gen = git.br_gen;
     bool on_far = git.br_far;
@@ -109,7 +109,7 @@ static void git_branches_run(void)
 // The switch asked for, run as git_branches_run is (git.mu held as it is taken and as it returns).
 static void git_switch_run(void)
 {
-    char dir[PATH_MAX], name[GIT_HEAD_MAX], top[PATH_MAX], msg[sizeof git.sw_msg], out[sizeof git.sw_msg + 8];
+    char dir[PATH_MAX], name[GIT_HEAD_MAX], top[PATH_MAX], msg[sizeof git.sw_msg], out[sizeof git.sw_msg + 64];
     snprintf(dir, sizeof dir, "%s", git.sw_dir), snprintf(name, sizeof name, "%s", git.sw_name);
     bool on_far = git.sw_far;
     git.sw_asked = false;
@@ -154,12 +154,12 @@ static void *git_loop(void *arg)
             g->repo = git_top(g->dir, top, sizeof top) && realpath(g->dir, real) && git_status(&g->a, "git", real, top, &g->g);
             if (g->repo) git_gitdir(top, g->gitdir, sizeof g->gitdir);
         } else {   // (ofx-list's answer: the paths, then git's output; step 10 B2)
-            isize cap = GIT_OUT_MAX + 3 * PATH_MAX + 1, len;
+            isize cap = GIT_OUT_MAX + 3 * PATH_MAX + FAR_LINE_MAX, len;
             char *out = arena_try_push(&g->a, cap, 1);
             Str raw;
             g->answered = out && git_far_run("status", g->dir, NULL, out, cap, &len, git_run_ms, &git.gen, gen);
             g->repo = g->answered && far_git_status_split((Str){ out, len }, top, real, g->gitdir, PATH_MAX, &raw) && git_status_parse(&g->a, raw.p, raw.len, &g->g);
-            g->none = g->answered && len == 0;
+            g->none = g->answered && far_git_none((Str){ out, len });
         }
         if (g->repo) {
             size_t tn = strlen(top);

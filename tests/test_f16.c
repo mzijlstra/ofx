@@ -8,8 +8,10 @@ static Str far_said_of(const char *dir, bool hidden, const char *questions, isiz
     static size_t len;
     free(buf), buf = NULL, len = 0;
     FILE *out = open_memstream(&buf, &len);
-    FILE *in = fmemopen((void *)(asks_len ? questions : " "), asks_len ? (size_t)asks_len : 1, "r");
-    if (!asks_len) fgetc(in);   // (an empty input: at its end at once)
+    int pf[2];   // (a pipe, as ofx's: far_serve reads its questions with read())
+    CHECK(pipe(pf) == 0 && write(pf[1], questions, (size_t)asks_len) == asks_len);
+    close(pf[1]);
+    FILE *in = fdopen(pf[0], "r");
     static u8 mem[KiB(64)];
     Arena a;
     arena_init(&a, "far_serve", mem, sizeof mem);
@@ -57,9 +59,9 @@ static void test_far_serve(void)
     isize after;
     Err err;
     CHECK(far_listing(&ta, b, at("far/d"), &l, &w, &after, &ended, &err) && ended);
-    FarMsg m;
+    FarRec m;
     i64 want[][3] = { { 7, 2, 2 }, { 7, 4, -1 }, { 8, 0, -1 } };
-    for (int i = 0; i < 3; i++) CHECK(far_next(b, &after, &m) == 1 && m.type == 'C' && m.v[0] == want[i][0] && m.v[1] == want[i][1] && m.v[2] == want[i][2]);
+    for (int i = 0; i < 3; i++) CHECK(far_next(b, &after, &m) == 1 && m.t == 'C' && m.v[0] == want[i][0] && m.v[1] == want[i][1] && m.v[2] == want[i][2]);
     CHECK(after == b.len);
     // A question it can't take: a NUL or a '/' in the name (-1, not sub's count), and the count
     // without dot-files unless hidden.
@@ -71,22 +73,54 @@ static void test_far_serve(void)
         b = far_said_of(at("far/d"), hidden, questions, n);
         CHECK(far_listing(&ta, b, at("far/d"), &l, &w, &after, &ended, &err) && ended);
         i64 got[][3] = { { 1, 0, -1 }, { 1, 1, -1 }, { 1, 2, 2 + hidden } };
-        for (int i = 0; i < 3; i++) CHECK(far_next(b, &after, &m) == 1 && m.type == 'C' && m.v[1] == got[i][1] && m.v[2] == got[i][2]);
+        for (int i = 0; i < 3; i++) CHECK(far_next(b, &after, &m) == 1 && m.t == 'C' && m.v[1] == got[i][1] && m.v[2] == got[i][2]);
         CHECK(after == b.len);
     }
     // A question with more on its line, or cut short at the input's end: not answered, and none
     // after it.
-    const char *cut[] = { "C 1 2 3 9\nsubC 1 3 3\nsub", "C 1 2 5\nab" };
+    const char *cut[] = { "C 1 2 3 9\nsubC 1 3 3\nsub", "C 1 2 5\nab", "C -1 2 3\nsubC 1 3 3\nsub" };
     for (int i = 0; i < COUNT(cut); i++) {
         b = far_said_of(at("far/d"), false, cut[i], (isize)strlen(cut[i]));
         CHECK(far_listing(&ta, b, at("far/d"), &l, &w, &after, &ended, &err) && after == b.len);
+    }
+    // More questions than one read takes: each answered, one cut between reads included.
+    {
+        static char qs[300 * 16];
+        isize qn = 0;
+        for (int i = 0; i < 300; i++) qn += far_count_ask(qs + qn, sizeof qs - (size_t)qn, 5, i, S("sub"));
+        b = far_said_of(at("far/d"), false, qs, qn);
+        CHECK(far_listing(&ta, b, at("far/d"), &l, &w, &after, &ended, &err) && ended);
+        int answered = 0;
+        while (far_next(b, &after, &m) == 1 && m.t == 'C' && m.v[1] == answered && m.v[2] == 2) answered++;
+        CHECK(answered == 300 && after == b.len);
+    }
+    // A malformed question ends it, its input still open (ofx's while the folder is shown).
+    {
+        int qp[2], op[2];
+        CHECK(pipe(qp) == 0 && pipe(op) == 0 && write(qp[1], "C 1 2 x\nsub", 11) == 11);
+        pid_t kid = fork();
+        if (kid == 0) {
+            static u8 kmem[KiB(64)];
+            Arena ka;
+            arena_init(&ka, "far_serve", kmem, sizeof kmem);
+            close(qp[1]), close(op[0]);
+            FILE *ki = fdopen(qp[0], "r"), *ko = fdopen(op[1], "w");
+            _exit(ki && ko && far_serve(ki, ko, &ka, at("far/d"), false) == 0 ? 0 : 1);
+        }
+        close(qp[0]), close(op[1]);
+        int st = 0;
+        pid_t got = 0;
+        for (int i = 0; i < 200 && (got = waitpid(kid, &st, WNOHANG)) == 0; i++) usleep(10000);
+        CHECK(got == kid && WIFEXITED(st) && WEXITSTATUS(st) == 0);
+        if (got != kid) kill(kid, SIGKILL), waitpid(kid, &st, 0);
+        close(qp[1]), close(op[0]);
     }
     // A malformed question ends it: nothing more is answered.
     b = far_said_of(at("far/d"), false, "C 1 2 x\nsub", 11);
     CHECK(far_listing(&ta, b, at("far/d"), &l, &w, &after, &ended, &err) && after == b.len);
     // A folder it can't read: X with the errno and the reason, and far_listing says it.
     b = far_said_of(at("far/none"), false, "", 0);
-    CHECK(str_eq(b, S("X 2: No such file or directory\n")));
+    CHECK(str_eq(b, S("X 2 25\nNo such file or directory")));
     CHECK(!far_listing(&ta, b, at("far/none"), &l, &w, &after, &ended, &err) && ended);
     CHECK(strstr(err.msg, "far/none: No such file or directory") != NULL);
     // A folder that can't be written: W 0.
@@ -117,21 +151,21 @@ static void test_far_many(void)
 // Each message parsed, a part come and a malformed one told apart.
 static void test_far_next(void)
 {
-    FarMsg m;
+    FarRec m;
     isize at = 0;
-    Str ok = S("W 1\nE 1 0 5 16877 1 2 3 0\nsubH 2\nL\nC 3 4 -1\nX 20: gone away\n");
-    CHECK(far_next(ok, &at, &m) == 1 && m.type == 'W' && m.v[0] == 1);
-    CHECK(far_next(ok, &at, &m) == 1 && m.type == 'E' && m.v[0] == K_DIR && m.v[2] == 5 && m.v[3] == 16877 && m.v[4] == 1 && m.v[5] == 2 &&
-          str_eq(m.name, S("sub")) && m.target.len == 0);
-    CHECK(far_next(ok, &at, &m) == 1 && m.type == 'H' && m.v[0] == 2);
-    CHECK(far_next(ok, &at, &m) == 1 && m.type == 'L');
-    CHECK(far_next(ok, &at, &m) == 1 && m.type == 'C' && m.v[0] == 3 && m.v[1] == 4 && m.v[2] == -1);
-    CHECK(far_next(ok, &at, &m) == 1 && m.type == 'X' && m.v[0] == ENOTDIR && str_eq(m.text, S("gone away")));
+    Str ok = S("W 1\nE 1 0 5 16877 1 2 3 0\nsubH 2\nL\nC 3 4 -1\nX 20 9\ngone away");
+    CHECK(far_next(ok, &at, &m) == 1 && m.t == 'W' && m.v[0] == 1);
+    CHECK(far_next(ok, &at, &m) == 1 && m.t == 'E' && m.v[0] == K_DIR && m.v[2] == 5 && m.v[3] == 16877 && m.v[4] == 1 && m.v[5] == 2 &&
+          str_eq(m.s[0], S("sub")) && m.s[1].len == 0);
+    CHECK(far_next(ok, &at, &m) == 1 && m.t == 'H' && m.v[0] == 2);
+    CHECK(far_next(ok, &at, &m) == 1 && m.t == 'L');
+    CHECK(far_next(ok, &at, &m) == 1 && m.t == 'C' && m.v[0] == 3 && m.v[1] == 4 && m.v[2] == -1);
+    CHECK(far_next(ok, &at, &m) == 1 && m.t == 'X' && m.v[0] == ENOTDIR && str_eq(m.s[0], S("gone away")));
     CHECK(at == ok.len && far_next(ok, &at, &m) == 0);
     // A file from before 1970: its mtime negative, the rest as any (the F16 code-health review).
     Str old = S("E 0 3 -86400 33188 1 2 1 0\na");
     at = 0;
-    CHECK(far_next(old, &at, &m) == 1 && m.type == 'E' && m.v[1] == 3 && m.v[2] == -86400 && m.v[3] == 33188 && str_eq(m.name, S("a")));
+    CHECK(far_next(old, &at, &m) == 1 && m.t == 'E' && m.v[1] == 3 && m.v[2] == -86400 && m.v[3] == 33188 && str_eq(m.s[0], S("a")));
     // Not all come yet: 0, and *at kept.
     const char *part[] = { "W 1", "E 0 1 2 3 4 5 3 2\nab", "E 0 1 2 3 4 5 3 2\nabcd" };
     for (int i = 0; i < COUNT(part); i++) {
@@ -140,13 +174,12 @@ static void test_far_next(void)
     }
     // Malformed: -1.
     const char *bad[] = {
-        "W 2\n", "W\n", "W 1 1\n", "W x\n", "W_1\n", "W  1\n", "W +1\n", "Q 1\n", "\n", "L 1\n", "X\n", "X \n", "X 2\n", "X 2:\n", "X 2: \n", "X 2 y\n", "X 2:y\n", "X 2:yz\n", "X x: y\n", "X 0: y\n", "X 4096: y\n", "X -2: y\n", "X  2: y\n", "H -1\n",
-        "C -1 0 1\n", "C 1 -1 1\n", "C 1 2\n",
+        "W 2\n", "W\n", "W 1 1\n", "W x\n", "W_1\n", "W  1\n", "W +1\n", "Q 1\n", "\n", "L 1\n", "X\n", "X \n", "X 2\n", "X 2 0\n", "X 2 y\n", "X 2: 1\ny", "X x 1\ny", "X 0 1\ny", "X 4096 1\ny", "X -2 1\ny", "X  2 1\ny", "X 2 -1\ny", "X 2 1 1\ny", "H -1\n",
+        "C -1 0 1\n", "C 1 -1 1\n", "C 1 2\n", "C 1 2 -2\n",
         "E 6 0 0 0 0 0 1 0\na",                 // a kind past K_OTHER
         "E 0 0 0 0 0 0 0 0\n",                  // no name
-        "E 0 0 0 0 0 0 256 0\n",                // a name past NAME_MAX
-        "E 0 0 0 0 0 0 1 4096\na",              // a target past PATH_MAX - 1
         "E 0 0 0 4294967296 0 0 1 0\na",        // a mode past 32 bits
+        "E 0 0 0 0 4294967296 0 1 0\na", "E 0 0 0 0 0 4294967296 1 0\na",   // a uid, a gid past 32 bits
         "E 0 0 0 0 0 0 3 0\na/b",               // a '/' in a name
         "E 0 0 0 0 0 0 1\na",                   // a number missing
         "E 0 -1 0 0 0 0 1 0\na",                // a negative size
@@ -161,6 +194,49 @@ static void test_far_next(void)
     }
     at = 0;
     CHECK(far_next((Str){ "E 0 0 0 0 0 0 1 0\n\0", 19 }, &at, &m) == -1);   // a NUL in a name
+    {   // (a name past NAME_MAX, a target past PATH_MAX - 1: malformed once their bytes come)
+        static char big[64 + PATH_MAX];
+        int k = snprintf(big, sizeof big, "E 0 0 0 0 0 0 %d 0\n", NAME_MAX + 1);
+        memset(big + k, 'n', NAME_MAX + 1), at = 0;
+        CHECK(far_next((Str){ big, k + NAME_MAX }, &at, &m) == 0 && far_next((Str){ big, k + NAME_MAX + 1 }, &at, &m) == -1);
+        k = snprintf(big, sizeof big, "E 0 0 0 0 0 0 1 %d\n", PATH_MAX);
+        memset(big + k, 't', 1 + PATH_MAX), at = 0;
+        CHECK(far_next((Str){ big, k + 1 + PATH_MAX }, &at, &m) == -1 && at == 0);
+        k = snprintf(big, sizeof big, "E 0 0 0 0 0 0 1 %d\n", PATH_MAX + 1), at = 0;
+        CHECK(far_next((Str){ big, k }, &at, &m) == -1);   // (a length past any string's: not waited for)
+    }
+    // ofx-list --df's answer (tools/list.c): one path's size and free space, then the end.
+    i64 dsz, dav;
+    CHECK(far_df_parse(S("F 10 4\nL\n"), &dsz, &dav) && dsz == 10 && dav == 4);
+    CHECK(!far_df_parse(S("F 10 4\n"), &dsz, &dav) && !far_df_parse(S("F -1 0\nL\n"), &dsz, &dav) && !far_df_parse(S("F 1 -2\nL\n"), &dsz, &dav));
+    CHECK(!far_df_parse(S("F 1 2\nL\nx"), &dsz, &dav) && !far_df_parse(S("L\n"), &dsz, &dav) && !far_df_parse(S("F 1\nL\n"), &dsz, &dav));
+    // The framing itself: a number past 64 bits, a sign alone, a string's length past the max.
+    FarRec fr;
+    static const FarShape one[] = { { 'N', 1, 0 }, { 'S', 0, 1 }, { 0 } };
+    at = 0;
+    CHECK(far_rec_next(S("N 9223372036854775807\n"), &at, one, 9, &fr) == 1 && fr.v[0] == INT64_MAX);
+    at = 0;
+    CHECK(far_rec_next(S("N -9223372036854775808\n"), &at, one, 9, &fr) == 1 && fr.v[0] == INT64_MIN);
+    const char *nbad[] = { "N 9223372036854775808\n", "N -9223372036854775809\n", "N 99999999999999999999\n", "N -\n", "N 1 \n", "S 10\n", "S -1\n", "S\n" };
+    for (int i = 0; i < COUNT(nbad); i++) {
+        at = 0;
+        CHECK(far_rec_next(str_from_c(nbad[i]), &at, one, 9, &fr) == -1);
+    }
+    static const FarShape var[] = { { 'V', -1, 1 }, { 'K', -1, 0 }, { 0 } };
+    at = 0;
+    CHECK(far_rec_next(S("V\n"), &at, var, 9, &fr) == -1 && far_rec_next(S("V 1 0\n"), &at, var, 9, &fr) == 1 && fr.nv == 1);
+    static char many[4 * FAR_NUMS + 8];
+    int mk = snprintf(many, sizeof many, "K");
+    for (int i = 0; i < FAR_NUMS; i++) mk += snprintf(many + mk, sizeof many - (size_t)mk, " 1");
+    many[mk] = '\n', at = 0;
+    CHECK(far_rec_next((Str){ many, mk + 1 }, &at, var, 9, &fr) == 1 && fr.nv == FAR_NUMS);
+    memcpy(many + mk, " 1\n", 3), at = 0;   // (one past what a line holds: not written past v)
+    CHECK(far_rec_next((Str){ many, mk + 3 }, &at, var, 9, &fr) == -1);
+    char rb[32];
+    memset(rb, 'Z', sizeof rb);
+    CHECK(far_rec_buf(rb, 0, 'L', NULL, 0, NULL, 0) == -1 && rb[0] == 'Z');
+    CHECK(far_rec_buf(rb, sizeof rb, 'S', NULL, 0, (Str[]){ S("ab\ncd") }, 1) == 9 && memcmp(rb, "S 5\nab\ncd", 9) == 0);
+    CHECK(far_rec_buf(rb, 8, 'S', NULL, 0, (Str[]){ S("ab\ncd") }, 1) == -1 && far_rec_buf(rb, 3, 'N', (i64[]){ 12 }, 1, NULL, 0) == -1);
     // A line that never ends, past FAR_LINE_MAX: malformed, not waited for.
     static char line[FAR_LINE_MAX + 8];
     memset(line, '9', sizeof line);
@@ -634,8 +710,8 @@ static void fw_line(int out, char *line, size_t cap, int ms)
     }
 }
 
-// The watch child: ready, one "changed" a burst, "gone" when the folder goes, an end when its
-// input ends, "error" for a folder that isn't there.
+// The watch child: R (ready), one C (changed) a burst, Z when the folder goes, an end when its
+// input ends, X for a folder that isn't there.
 static void test_far_watch(void)
 {
     char line[64];
@@ -645,25 +721,25 @@ static void test_far_watch(void)
     mkdir(dir, 0755);
     pid_t pid = fw_start(dir, NULL, &in, &out);
     fw_line(out, line, sizeof line, 2000);
-    CHECK(strcmp(line, "ready") == 0);
+    CHECK(strcmp(line, "R") == 0);
     put(at("fw/a"), "a"), put(at("fw/b"), "b"), put(at("fw/c"), "c");
     fw_line(out, line, sizeof line, 2000);
-    CHECK(strcmp(line, "changed") == 0);
+    CHECK(strcmp(line, "C") == 0);
     fw_line(out, line, sizeof line, 150);
     CHECK(line[0] == 0);   // (the burst said once)
     unlink(at("fw/a")), unlink(at("fw/b")), unlink(at("fw/c"));
     fw_line(out, line, sizeof line, 2000);
-    CHECK(strcmp(line, "changed") == 0);
+    CHECK(strcmp(line, "C") == 0);
     rmdir(dir);
     fw_line(out, line, sizeof line, 2000);
-    CHECK(strcmp(line, "gone") == 0);
+    CHECK(strcmp(line, "Z") == 0);
     CHECK(waitpid(pid, &st, 0) == pid && WIFEXITED(st) && WEXITSTATUS(st) == 0);
     close(in), close(out);
     // Its input closed (ofx gone, the folder left): it ends.
     mkdir(dir, 0755);
     pid = fw_start(dir, NULL, &in, &out);
     fw_line(out, line, sizeof line, 2000);
-    CHECK(strcmp(line, "ready") == 0);
+    CHECK(strcmp(line, "R") == 0);
     close(in);
     CHECK(waitpid(pid, &st, 0) == pid && WIFEXITED(st) && WEXITSTATUS(st) == 0);
     close(out), rmdir(dir);
@@ -673,7 +749,7 @@ static void test_far_watch(void)
     CHECK(far_relist_gap(5000, 100) == 5000 && far_relist_gap(5000, 501) == 5010 && far_relist_gap(5000, 0) == 5000 && far_relist_gap(5000, -3) == 5000);
     pid = fw_start(at("fw-none"), NULL, &in, &out);
     fw_line(out, line, sizeof line, 2000);
-    CHECK(strcmp(line, "error") == 0);
+    CHECK(strncmp(line, "X 2 ", 4) == 0);   // (ENOENT, and its reason after the line)
     CHECK(waitpid(pid, &st, 0) == pid && WIFEXITED(st) && WEXITSTATUS(st) == 1);
     close(in), close(out);
     // With a git folder (step 10 B2): its index or HEAD changed says "git", once a burst; another
@@ -682,10 +758,10 @@ static void test_far_watch(void)
     mkdir(dir, 0755), mkdir(gd, 0755);
     pid = fw_start(dir, gd, &in, &out);
     fw_line(out, line, sizeof line, 2000);
-    CHECK(strcmp(line, "ready") == 0);
+    CHECK(strcmp(line, "R") == 0);
     put(at("fw-git/index.lock"), "i"), rename(at("fw-git/index.lock"), at("fw-git/index"));
     fw_line(out, line, sizeof line, 2000);
-    CHECK(strcmp(line, "git") == 0);
+    CHECK(strcmp(line, "G") == 0);
     fw_line(out, line, sizeof line, 150);
     CHECK(line[0] == 0);
     put(at("fw-git/ORIG_HEAD"), "o");
@@ -693,18 +769,18 @@ static void test_far_watch(void)
     CHECK(line[0] == 0);
     put(at("fw-git/HEAD"), "h"), put(at("fw/a"), "a");
     fw_line(out, line, sizeof line, 2000);
-    CHECK(strcmp(line, "changed") == 0);
+    CHECK(strcmp(line, "C") == 0);
     fw_line(out, line, sizeof line, 2000);
-    CHECK(strcmp(line, "git") == 0);
+    CHECK(strcmp(line, "G") == 0);
     close(in);
     CHECK(waitpid(pid, &st, 0) == pid && WIFEXITED(st) && WEXITSTATUS(st) == 0);
     close(out);
     pid = fw_start(dir, at("fw-git-none"), &in, &out);
     fw_line(out, line, sizeof line, 2000);
-    CHECK(strcmp(line, "ready") == 0);
+    CHECK(strcmp(line, "R") == 0);
     unlink(at("fw/a"));
     fw_line(out, line, sizeof line, 2000);
-    CHECK(strcmp(line, "changed") == 0);
+    CHECK(strcmp(line, "C") == 0);
     close(in);
     CHECK(waitpid(pid, &st, 0) == pid && WIFEXITED(st) && WEXITSTATUS(st) == 0);
     close(out);
@@ -730,25 +806,39 @@ static void test_far_git_parse(void)
 {
     char top[PATH_MAX], real[PATH_MAX], gd[PATH_MAX], msg[64];
     Str raw;
-    CHECK(far_git_status_split((Str){ "/r\0/r/s\0/r/.git\0# branch.head main", 34 }, top, real, gd, PATH_MAX, &raw));
+    CHECK(far_git_status_split(S("G 2 4 7 18\n/r/r/s/r/.git# branch.head mainL\n"), top, real, gd, PATH_MAX, &raw));
     CHECK(strcmp(top, "/r") == 0 && strcmp(real, "/r/s") == 0 && strcmp(gd, "/r/.git") == 0 && str_eq(raw, S("# branch.head main")));
-    CHECK(!far_git_status_split((Str){ "/r\0/r/s\0/r/.git\0", 16 }, top, real, gd, PATH_MAX, &raw));   // (git said nothing)
-    CHECK(!far_git_status_split((Str){ "/r\0/r/s", 7 }, top, real, gd, PATH_MAX, &raw));
-    CHECK(!far_git_status_split((Str){ "\0/r/s\0/g\0x", 10 }, top, real, gd, PATH_MAX, &raw));
-    CHECK(!far_git_status_split(STR_EMPTY, top, real, gd, PATH_MAX, &raw));
+    CHECK(!far_git_status_split(S("G 2 4 7 0\n/r/r/s/r/.gitL\n"), top, real, gd, PATH_MAX, &raw));   // (git said nothing)
+    CHECK(!far_git_status_split(S("G 2 4 7 18\n/r/r/s"), top, real, gd, PATH_MAX, &raw));
+    CHECK(!far_git_status_split(S("G 2 4 7 1\n/r/r/s/r/.gitx"), top, real, gd, PATH_MAX, &raw));   // (cut before its end: not whole)
+    CHECK(!far_git_status_split(S("G 2 4 7 1\n/r/r/s/r/.gitxL\nx"), top, real, gd, PATH_MAX, &raw));
+    CHECK(!far_git_status_split(S("G 0 4 2 1\n/r/s/gxL\n"), top, real, gd, PATH_MAX, &raw));
+    CHECK(!far_git_status_split(STR_EMPTY, top, real, gd, PATH_MAX, &raw) && !far_git_status_split(S("L\n"), top, real, gd, PATH_MAX, &raw));
+    CHECK(far_git_none(S("L\n")) && !far_git_none(STR_EMPTY) && !far_git_none(S("L\nL\n")));
     static GitBranches b;
-    CHECK(far_git_branches_parse(S("2 5 1 1\n1700000000 main\n1700000100 feat/x\n"), &b));
+    CHECK(far_git_branches_parse(S("H 5 1 1\nB 1700000000 4\nmainB 1700000100 6\nfeat/xL\n"), &b));
     CHECK(b.n == 2 && b.total == 5 && b.cur == 1 && b.more && strcmp(b.name[1], "feat/x") == 0 && b.when[0] == 1700000000);
-    CHECK(far_git_branches_parse(S("0 0 -1 0\n"), &b) && b.n == 0 && b.cur == -1 && !b.more);
-    CHECK(!far_git_branches_parse(S("2 5 1 0\n1700000000 main\n"), &b) && b.n == 0);   // (cut short)
-    CHECK(!far_git_branches_parse(S("1 1 1 0\n1 main\n"), &b));   // (cur past n)
-    CHECK(!far_git_branches_parse(S("1 0 0 0\n1 main\n"), &b));   // (total under n)
-    CHECK(!far_git_branches_parse(S("1 1 0 0\nmain\n"), &b) && !far_git_branches_parse(S("1 1 0 0\n main\n"), &b));
-    CHECK(!far_git_branches_parse(S("junk"), &b));
+    CHECK(far_git_branches_parse(S("H 0 -1 0\nL\n"), &b) && b.n == 0 && b.cur == -1 && !b.more);
+    CHECK(!far_git_branches_parse(S("H 5 1 0\nB 1700000000 4\nmain"), &b) && b.n == 0);   // (cut short)
+    CHECK(!far_git_branches_parse(S("H 1 1 0\nB 1 4\nmainL\n"), &b));   // (cur past n)
+    CHECK(!far_git_branches_parse(S("H 0 0 0\nB 1 4\nmainL\n"), &b));   // (total under n)
+    CHECK(!far_git_branches_parse(S("H 1 0 0\nB 1 0\nL\n"), &b) && !far_git_branches_parse(S("H 1 0 2\nB 1 1\nmL\n"), &b));
+    CHECK(!far_git_branches_parse(S("H 1 0 0\nB 1 3\na\nbL\n"), &b) && !far_git_branches_parse(S("H 1 0 0\nB 1 1\nmL\nx"), &b));
+    CHECK(!far_git_branches_parse(S("junk"), &b) && !far_git_branches_parse(S("L\n"), &b));
+    {   // (more branches than it holds: not one)
+        static char br[16 + 12 * (GIT_BRANCHES_MAX + 1)];
+        int bn = snprintf(br, sizeof br, "H %d 0 0\n", GIT_BRANCHES_MAX + 1);
+        for (int i = 0; i <= GIT_BRANCHES_MAX; i++) bn += snprintf(br + bn, sizeof br - (size_t)bn, "B 1 1\nm");
+        bn += snprintf(br + bn, sizeof br - (size_t)bn, "L\n");
+        CHECK(!far_git_branches_parse((Str){ br, bn }, &b) && b.n == 0);
+        bn -= 7 + 2, bn += snprintf(br + bn, sizeof br - (size_t)bn, "L\n");   // (as many as it holds: taken)
+        CHECK(far_git_branches_parse((Str){ br, bn }, &b) && b.n == GIT_BRANCHES_MAX);
+    }
     GitSwitch got;
-    CHECK(far_git_switch_parse(S("0\nhook says hi"), &got, msg, sizeof msg) && got == GSW_DONE && strcmp(msg, "hook says hi") == 0);
-    CHECK(far_git_switch_parse(S("2\n"), &got, msg, sizeof msg) && got == GSW_GOING && msg[0] == 0);
-    CHECK(!far_git_switch_parse(S("3\nx"), &got, msg, sizeof msg) && !far_git_switch_parse(S("0"), &got, msg, sizeof msg) && !far_git_switch_parse(S("0xhi"), &got, msg, sizeof msg));
+    CHECK(far_git_switch_parse(S("S 0 12\nhook says hiL\n"), &got, msg, sizeof msg) && got == GSW_DONE && strcmp(msg, "hook says hi") == 0);
+    CHECK(far_git_switch_parse(S("S 2 0\nL\n"), &got, msg, sizeof msg) && got == GSW_GOING && msg[0] == 0);
+    CHECK(!far_git_switch_parse(S("S 3 1\nxL\n"), &got, msg, sizeof msg) && !far_git_switch_parse(S("S 0 0\n"), &got, msg, sizeof msg));
+    CHECK(!far_git_switch_parse(S("S -1 0\nL\n"), &got, msg, sizeof msg) && !far_git_switch_parse(S("S 0 2\nhiL\nx"), &got, msg, sizeof msg));
 }
 
 // The child's side on a scratch repository (git behind the test's wrapper, on PATH as ofx-list
@@ -791,14 +881,17 @@ static void test_far_git(void)
     CHECK(FG("switch", sub, "nope") == 0 && far_git_switch_parse(fg_buf, &got, msg, sizeof msg) && got == GSW_REFUSED && strstr(msg, "nope"));
     // Outside a repository: nothing, for each.
     mkdirs(at("fg/plain"));
-    CHECK(FG("status", (char *)at("fg/plain")) == 0 && fg_buf.len == 0);
-    CHECK(FG("branches", (char *)at("fg/plain")) == 0 && fg_buf.len == 0);
+    CHECK(FG("status", (char *)at("fg/plain")) == 0 && far_git_none(fg_buf));
+    CHECK(FG("branches", (char *)at("fg/plain")) == 0 && far_git_none(fg_buf));
     CHECK(FG("switch", (char *)at("fg/plain"), "main") == 0 && far_git_switch_parse(fg_buf, &got, msg, sizeof msg) && got == GSW_REFUSED);
     // git that says nothing (out of time, or failed) in a repository: the three paths alone, not
     // nothing, which would read as no repository (step 10 B2 review: a slow repository asked again).
     put_exec(at("fg/bin/git"), "#!/bin/sh\nexit 128\n");
-    CHECK(FG("status", sub) == 0 && fg_buf.len > 0 && !far_git_status_split(fg_buf, top, real, gd, PATH_MAX, &raw));
-    CHECK(realpath(repo, want) && strcmp(fg_buf.p, want) == 0);
+    CHECK(FG("status", sub) == 0 && !far_git_none(fg_buf) && !far_git_status_split(fg_buf, top, real, gd, PATH_MAX, &raw));
+    isize gat = 0;
+    FarRec gr;
+    CHECK(far_rec_next(fg_buf, &gat, FAR_GIT_SHAPES, GIT_OUT_MAX, &gr) == 1 && gr.t == 'G' && gr.s[3].len == 0);
+    CHECK(realpath(repo, want) && str_eq(gr.s[0], str_from_c(want)));
     // A wrong call.
     CHECK(FG("status", "rel") == 2 && FG("nope", sub) == 2 && FG("status", sub, "x") == 2 && FG("switch", sub) == 2 && FG("status") == 2);
     git_run_ms = GIT_RUN_MS;
@@ -826,9 +919,9 @@ static void test_far_thumb(void)
     arena_reset(&ta);
     ops_guard(root);
     ThumbGot got;
-    CHECK(far_thumb_parse(S("1\n"), &got) && got == TG_CACHED && far_thumb_parse(S("5\n"), &got) && got == TG_CHANGED);
-    CHECK(!far_thumb_parse(S("6\n"), &got) && !far_thumb_parse(S("2"), &got) && !far_thumb_parse(S("12\n"), &got) && !far_thumb_parse(STR_EMPTY, &got));
-    CHECK(!far_thumb_parse(S("1\nx"), &got));
+    CHECK(far_thumb_parse(S("T 1\nL\n"), &got) && got == TG_CACHED && far_thumb_parse(S("T 5\nL\n"), &got) && got == TG_CHANGED);
+    CHECK(!far_thumb_parse(S("T 6\nL\n"), &got) && !far_thumb_parse(S("T 2\n"), &got) && !far_thumb_parse(S("T -1\nL\n"), &got) && !far_thumb_parse(STR_EMPTY, &got));
+    CHECK(!far_thumb_parse(S("T 1\nL\nx"), &got) && !far_thumb_parse(S("L\n"), &got) && !far_thumb_parse(S("T 1\nT 1\nL\n"), &got));
     char cache[PATH_MAX], p[PATH_MAX], mt[24], sz[24], src[24];
     snprintf(cache, sizeof cache, "%s", at("ft/cache/thumbnails"));
     snprintf(p, sizeof p, "%s", at("ft/share/a.png"));
@@ -889,7 +982,7 @@ static int fdu_run(const char *mi, int argc, char **argv)
 #define FDU(mi, ...) fdu_run(mi, (int)COUNT(((char *[]){ __VA_ARGS__ })), (char *[]){ __VA_ARGS__ })
 
 // fdu_buf read as ofx reads it: the last sums into *s; the lines into *lines; true when it ended with
-// "D" and nothing wrong.
+// its L and nothing wrong.
 static bool fdu_read(DuSum *s, int *lines)
 {
     isize pos = 0;
@@ -908,7 +1001,7 @@ static void test_far_du(void)
     DuSum s;
     bool end;
     isize pos = 0;
-    Str two = S("S 1 2 3 0 4 5 6 1\nD\n");
+    Str two = S("S 1 2 3 0 4 5 6 1\nL\n");
     CHECK(far_du_next(two, &pos, &s, &end) == 1 && !end && s.files == 1 && s.dirs == 2 && s.bytes == 3 && !s.cut && s.linked_names == 4);
     CHECK(s.linked_files == 5 && s.once_bytes == 6 && s.once_over && pos == 18);
     CHECK(far_du_next(two, &pos, &s, &end) == 1 && end && pos == two.len && far_du_next(two, &pos, &s, &end) == 0);
@@ -918,7 +1011,7 @@ static void test_far_du(void)
     memset(longline, '9', sizeof longline - 1), longline[0] = 'S', longline[1] = ' ';
     CHECK(far_du_next((Str){ longline, FAR_LINE_MAX }, &pos, &s, &end) == -1);   // (no line that long: not one)
     static const char *const BAD[] = { "S 1 2 3 2 4 5 6 0\n", "S 1 2 3 0 4 5 6 2\n", "S 1 2 3 0 4 5 6\n", "S 1 2 3 0 4 5 6 0 7\n",
-                                       "S -1 2 3 0 4 5 6 0\n", "S 1 2 x 0 4 5 6 0\n", "D \n", "X\n", "\n", "S1 2 3 0 4 5 6 0\n", "T 1 2 3 0 4 5 6 0\n" };
+                                       "S -1 2 3 0 4 5 6 0\n", "S 1 2 x 0 4 5 6 0\n", "L \n", "D\n", "X\n", "\n", "S1 2 3 0 4 5 6 0\n", "T 1 2 3 0 4 5 6 0\n" };
     for (int i = 0; i < COUNT(BAD); i++) {
         pos = 0;
         CHECK(far_du_next(str_from_c(BAD[i]), &pos, &s, &end) == -1);
@@ -999,7 +1092,7 @@ static bool fse_read(int skips, char *names, size_t cap, SearchHit *hit, SearchS
     names[0] = 0;
     for (int r; (r = far_search_next(fse_out, &at, skips, &m)) != 0;) {
         if (r < 0 || ended) return false;
-        if (m.type == 'D') ended = true;
+        if (m.type == 'L') ended = true;
         else if (m.type == 'K') *s = m.s, fse_ks++;
         else {
             if (!m.e.far) return false;
@@ -1055,32 +1148,33 @@ static void test_far_search(void)
     SearchHit h;
     isize pos = 0;
     FarSearchMsg m;
-    Str ok = S("R 3 0 5 -7 33188 1 2 1 0 1 4 2 0 1 2 0 4\nsubxwxyz");
+    Str ok = S("R 0 5 -7 33188 1 2 1 4 2 0 1 2 0 1 0 3 4\nxsubwxyz");
     CHECK(far_search_next(ok, &pos, 0, &m) == 1 && m.type == 'R' && str_eq(m.e.dir, S("sub")) && str_eq(m.e.name, S("x")) && m.e.mtime == -7 && m.e.far);
     CHECK(m.has_hit && str_eq(m.hit.text, S("wxyz")) && m.hit.at == 1 && m.hit.len == 2 && m.hit.line == 4 && pos == ok.len);
     pos = 0;
     CHECK(far_search_next((Str){ ok.p, ok.len - 1 }, &pos, 0, &m) == 0 && pos == 0);   // (its bytes not all come)
     pos = 0;   // (a link: its target between the name and the hit's text)
-    Str ln = S("R 0 0 0 1 41471 1 2 1 2 1 1 1 0 0 1 0 2\nxTGab");
+    Str ln = S("R 0 0 1 41471 1 2 1 1 1 0 0 1 0 1 2 0 2\nxTGab");
     CHECK(far_search_next(ln, &pos, 0, &m) == 1 && str_eq(m.e.target, S("TG")) && str_eq(m.hit.text, S("ab")) && pos == ln.len);
     (void)h;
     static const char *const BAD[] = {
-        "R 3 0 5 1 1 1 1 0 0 0 0 0 0 0 0 0 0\nsub",            // no name
-        "R 0 0 5 1 1 1 1 1 0 2 0 0 0 0 0 0 0\nx",              // hit neither 0 nor 1
-        "R 0 0 5 1 1 1 1 1 0 0 1 0 0 0 0 0 0\nx",              // no hit, a line
-        "R 0 0 5 1 1 1 1 1 0 1 0 1 0 0 0 0 0\nx",              // a hit at line 0
-        "R 0 0 5 1 1 1 1 1 0 1 1 1 0 2 3 0 4\nxabcd",          // its match past its text
-        "R 0 0 5 1 1 1 1 1 0 1 1 1 0 0 0 2 1\nxa",             // cut neither 0 nor 1
-        "R 0 99 5 1 1 1 1 1 0 0 0 0 0 0 0 0 0\nx",             // no kind
-        "R 0 0 -5 1 1 1 1 1 0 0 0 0 0 0 0 0 0\nx",             // a size below 0
-        "R 0 0 5 1 1 1 1 1 0 0 0 0 0 0 0 0\nx",                // a number short
-        "R 0 0 5 1 1 1 1 1 0 0 0 0 0 0 0 0 0\n/",              // a name with a slash
-        "R -1 0 5 1 1 1 1 1 0 0 0 0 0 0 0 0 0\nx",             // a folder's length below 0
-        "R 0 0 5 1 1 1 1 0 0 0 0 0 0 0 0 0 0\n",               // an empty name
-        "K 1 0 0 0 0 0 0 0 0 0 0 0 0\n",                       // a skip list it wasn't given
-        "K 0 0 0 0 0 0 0 0 0 0 0 0 2\n",                       // full neither 0 nor 1
-        "K 0 0 0 0 0 0 0 0 0 0 0 0\n",                         // a number short
-        "D \n", "X\n", "\n",
+        "R 0 5 1 1 1 1 0 0 0 0 0 0 0 0 0 3 0\nsub",            // no name
+        "R 0 5 1 1 1 1 2 0 0 0 0 0 0 1 0 0 0\nx",              // hit neither 0 nor 1
+        "R 0 5 1 1 1 1 0 1 0 0 0 0 0 1 0 0 0\nx",              // no hit, a line
+        "R 0 5 1 1 1 1 1 0 1 0 0 0 0 1 0 0 0\nx",              // a hit at line 0
+        "R 0 5 1 1 1 1 1 1 1 0 2 3 0 1 0 0 4\nxabcd",          // its match past its text
+        "R 0 5 1 1 1 1 1 1 1 0 0 0 2 1 0 0 1\nxa",             // cut neither 0 nor 1
+        "R 99 5 1 1 1 1 0 0 0 0 0 0 0 1 0 0 0\nx",             // no kind
+        "R 0 -5 1 1 1 1 0 0 0 0 0 0 0 1 0 0 0\nx",             // a size below 0
+        "R 0 5 1 1 1 1 0 0 0 0 0 0 0 1 0 0\nx",                // a number short
+        "R 0 5 1 1 1 1 0 0 0 0 0 0 0 1 0 0 0\n/",              // a name with a slash
+        "R 0 5 1 1 1 1 0 0 0 0 0 0 0 1 0 -1 0\nx",             // a folder's length below 0
+        "R 0 5 1 1 1 1 0 0 0 0 0 0 0 0 0 0 0\n",               // an empty name
+        "K 0 0 0 0 0 0 0 0 0 0 0 0 0\n",                    // a skip list it wasn't given
+        "K 0 0 0 0 0 0 0 0 0 0 0 2\n",                      // full neither 0 nor 1
+        "K 0 0 0 0 0 0 0 0 0 0 0\n",                        // a number short
+        "K 0 0 0 0 0 -1 0 0 0 0 0 0\n",                     // a count below 0
+        "L \n", "D\n", "X\n", "\n",
     };
     for (int i = 0; i < COUNT(BAD); i++) {
         pos = 0;
@@ -1167,21 +1261,25 @@ static void test_far_do(void)
     CHECK(!FD("nonesuch") && fd_parsed && !fd_r.ok);
     CHECK(!FD("undo", kind, "a") && !fd_r.ok);
     // The parse: whole answers only.
-    CHECK(!far_reply_parse(S("ok 1\n5\nabc"), &fd_r) && !far_reply_parse(S("ok 1\n3\nabcd"), &fd_r) && !far_reply_parse(S("no 0\n"), &fd_r));
-    CHECK(!far_reply_parse(S("ok 9\n"), &fd_r) && !far_reply_parse(S("maybe 0\n"), &fd_r) && !far_reply_parse(S("ok x\n"), &fd_r));
-    CHECK(far_reply_parse(S("ok 2\n0\n2\nab"), &fd_r) && fd_r.n == 2 && fd_r.f[0].len == 0 && str_eq(fd_r.f[1], S("ab")));
-    CHECK(!far_reply_parse(S("ok /\n"), &fd_r) && !far_reply_parse(S("ok 1\n\n"), &fd_r));   // (digits only, and at least one)
-    {   // (more fields than it holds: refused, not written past its end)
-        static char many[16 + 2 * (FAR_DO_FIELDS + 1)];
-        int at = snprintf(many, sizeof many, "ok %d\n", FAR_DO_FIELDS + 1);
-        for (int i = 0; i <= FAR_DO_FIELDS; i++) many[at++] = '0', many[at++] = '\n';
-        CHECK(!far_reply_parse((Str){ many, at }, &fd_r));
+    CHECK(!far_reply_parse(S("A 1\nF 5\nabc"), &fd_r) && !far_reply_parse(S("A 1\nF 3\nabcd"), &fd_r) && !far_reply_parse(S("A 0\nL\n"), &fd_r));
+    CHECK(!far_reply_parse(S("A 1\n"), &fd_r) && !far_reply_parse(S("Q 0\nL\n"), &fd_r) && !far_reply_parse(S("A x\nL\n"), &fd_r));
+    CHECK(far_reply_parse(S("A 1\nF 0\nF 2\nabL\n"), &fd_r) && fd_r.ok && fd_r.n == 2 && fd_r.f[0].len == 0 && str_eq(fd_r.f[1], S("ab")));
+    CHECK(far_reply_parse(S("A 0\nF 2\nnoL\n"), &fd_r) && !fd_r.ok && fd_r.n == 1 && str_eq(fd_r.f[0], S("no")));
+    CHECK(!far_reply_parse(S("A 2\nL\n"), &fd_r) && !far_reply_parse(S("A 1\nL\nx"), &fd_r) && !far_reply_parse(S("A 1\nA 1\nL\n"), &fd_r));
+    CHECK(!far_reply_parse(S("F 0\nL\n"), &fd_r) && !far_reply_parse(S("A 1\nF -1\nL\n"), &fd_r) && !far_reply_parse(STR_EMPTY, &fd_r));
+    {   // (more fields than it holds: refused, not written past its end; as many as it holds: taken)
+        static char many[16 + 4 * (FAR_DO_FIELDS + 1)];
+        int at = snprintf(many, sizeof many, "A 1\n");
+        for (int i = 0; i < FAR_DO_FIELDS; i++) memcpy(many + at, "F 0\n", 4), at += 4;
+        CHECK(far_reply_parse((Str){ many, at + (memcpy(many + at, "L\n", 2), 2) }, &fd_r) && fd_r.n == FAR_DO_FIELDS);
+        memcpy(many + at, "F 0\nL\n", 6);
+        CHECK(!far_reply_parse((Str){ many, at + 6 }, &fd_r));
     }
-    char *two = malloc(2);   // (a header too short, the last bytes there are: not read past)
+    char *two = malloc(3);   // (a header without its newline, the last bytes there are: not read past)
     CHECK(two != NULL);
     if (two) {
-        memcpy(two, "ok", 2);
-        CHECK(!far_reply_parse((Str){ two, 2 }, &fd_r));
+        memcpy(two, "A 1", 3);
+        CHECK(!far_reply_parse((Str){ two, 3 }, &fd_r));
         free(two);
     }
 }
@@ -1773,9 +1871,20 @@ static void test_gvfs_shares(void)
     char want[3 * PATH_MAX + 256];
     char g[PATH_MAX];
     snprintf(g, sizeof g, "%s", at("gv/g"));
-    snprintf(want, sizeof want, "%s/smb-share:server=a,share=x\n%s/smb-share:server=b,share=y\n%s/smb-share:server=c,share=z\n.\n", g, g, g);
+    int gl = (int)strlen(g) + 27;   // (each share's folder: g, then "/smb-share:server=a,share=x")
+    snprintf(want, sizeof want, "S %d\n%s/smb-share:server=a,share=xS %d\n%s/smb-share:server=b,share=yS %d\n%s/smb-share:server=c,share=zL\n", gl, g, gl, g, gl, g);
     CHECK(buf && strcmp(buf, want) == 0);
+    // Read back, in place, as the watch thread keeps them: a folder a line; cut short, nothing.
+    snprintf(want, sizeof want, "%s/smb-share:server=a,share=x\n%s/smb-share:server=b,share=y\n%s/smb-share:server=c,share=z\n", g, g, g);
+    CHECK(buf && gvfs_shares_parse(buf, (isize)len - 1) == -1);
+    CHECK(buf && gvfs_shares_parse(buf, (isize)len) == (isize)strlen(want) && memcmp(buf, want, strlen(want)) == 0);
     free(buf);
+    char sh[] = "S 3\nrelS 4\n/a\nbS 2\n/bL\n";   // (not absolute, or a newline in it: left out)
+    CHECK(gvfs_shares_parse(sh, (isize)strlen(sh)) == 3 && memcmp(sh, "/b\n", 3) == 0);
+    char sh3[] = "S 3\n/a\0S 2\n/bL\n";
+    CHECK(gvfs_shares_parse(sh3, (isize)sizeof sh3 - 1) == 3 && memcmp(sh3, "/b\n", 3) == 0);
+    char sh2[] = "S 2\n/bL\nx";
+    CHECK(gvfs_shares_parse(sh2, (isize)strlen(sh2)) == -1);
     f = open_memstream(&buf, &len);
     CHECK(!gvfs_shares(f, &ta, STR_EMPTY));
     fclose(f);
@@ -2061,7 +2170,7 @@ static void test_trash_far(void)
         const char *p24 = "abcdefghijklmnopqrstuvwx";   // (24 bytes: 25 in the arena)
         char w[1024];
         int wl = 0;
-        for (int k = 0; k < 3; k++) wl += snprintf(w + wl, sizeof w - (size_t)wl, "E 0 0 0 0 0 0 1 0\nnT 24 24 1 1 1\n%s%sft", p24, p24);
+        for (int k = 0; k < 3; k++) wl += snprintf(w + wl, sizeof w - (size_t)wl, "E 0 0 0 0 0 0 1 0\nnT 1 24 24 1 1\n%s%sft", p24, p24);
         wl += snprintf(w + wl, sizeof w - (size_t)wl, "N 3\nL\n");
         arena_init(&sa, "trash far room", room, sizeof room);
         CHECK(trash_far_parse(&sa, (Str){ w, wl }, false, NULL, d, COUNT(d), &nd, &files, &more) && more && nd == 4 && d[1].after_ok && d[3].after_ok && files == 3);
@@ -2070,7 +2179,7 @@ static void test_trash_far(void)
         CHECK(trash_far_parse(&sa, (Str){ w, wl }, false, NULL, d, COUNT(d), &nd, &files, &more) && more && nd == 0 && sa.used == 0);
         // No room for its file but for a shorter .trashinfo: still neither.
         arena_init(&sa, "trash far room", room, 10);
-        CHECK(trash_far_parse(&sa, S("E 0 0 0 0 0 0 1 0\nnT 24 1 1 1 1\nabcdefghijklmnopqrstuvwxiftN 1\nL\n"), false, NULL, d, COUNT(d), &nd, &files, &more) && more && nd == 0);
+        CHECK(trash_far_parse(&sa, S("E 0 0 0 0 0 0 1 0\nnT 1 24 1 1 1\nabcdefghijklmnopqrstuvwxiftN 1\nL\n"), false, NULL, d, COUNT(d), &nd, &files, &more) && more && nd == 0);
         wl = 0;
         for (int k = 0; k < 2; k++) wl += snprintf(w + wl, sizeof w - (size_t)wl, "D 0 24\n%sD 1 24\n%s", p24, p24);
         wl += snprintf(w + wl, sizeof w - (size_t)wl, "N 0\nL\n");
@@ -2080,17 +2189,25 @@ static void test_trash_far(void)
         CHECK(trash_far_parse(&sa, (Str){ w, wl }, false, NULL, d, COUNT(d), &nd, &files, &more) && !more && nd == 4);
     }
     // An E with no T after it, before another: malformed; with its T: one item.
-    CHECK(!trash_far_parse(&ta, S("E 0 0 0 0 0 0 1 0\naE 0 0 0 0 0 0 1 0\nbT 1 1 1 1 0\nxyz/N 1\nL\n"), false, &l, NULL, 0, &nd, &files, &more));
-    CHECK(trash_far_parse(&ta, S("E 0 0 0 0 0 0 1 0\naT 1 1 1 1 0\nxyz/N 1\nL\n"), false, &l, NULL, 0, &nd, &files, &more) && l.n == 1 && files == 1);
+    CHECK(!trash_far_parse(&ta, S("E 0 0 0 0 0 0 1 0\naE 0 0 0 0 0 0 1 0\nbT 0 1 1 1 1\nxyz/N 1\nL\n"), false, &l, NULL, 0, &nd, &files, &more));
+    CHECK(trash_far_parse(&ta, S("E 0 0 0 0 0 0 1 0\naT 0 1 1 1 1\nxyz/N 1\nL\n"), false, &l, NULL, 0, &nd, &files, &more) && l.n == 1 && files == 1);
     // A T's doomed is 0 or 1; its four numbers alone (the old wire): malformed.
-    CHECK(!trash_far_parse(&ta, S("E 0 0 0 0 0 0 1 0\naT 1 1 1 1 2\nxyz/N 1\nL\n"), false, &l, NULL, 0, &nd, &files, &more));
+    CHECK(!trash_far_parse(&ta, S("E 0 0 0 0 0 0 1 0\naT 2 1 1 1 1\nxyz/N 1\nL\n"), false, &l, NULL, 0, &nd, &files, &more));
     CHECK(!trash_far_parse(&ta, S("E 0 0 0 0 0 0 1 0\naT 1 1 1 1\nxyz/N 1\nL\n"), false, &l, NULL, 0, &nd, &files, &more));
     // A T with no top (a far drive's item always has one: Restore checks it came from there): nothing.
-    CHECK(!trash_far_parse(&ta, S("E 0 0 0 0 0 0 1 0\naT 1 1 1 0 0\nxyzN 1\nL\n"), false, &l, NULL, 0, &nd, &files, &more));
+    CHECK(!trash_far_parse(&ta, S("E 0 0 0 0 0 0 1 0\naT 0 1 1 1 0\nxyzN 1\nL\n"), false, &l, NULL, 0, &nd, &files, &more));
     // Cut anywhere before its end, or a T without its E: nothing.
     for (size_t cut = 0; cut + 1 < len; cut += 7) CHECK(!trash_far_parse(&ta, (Str){ buf, (isize)cut }, false, &l, d, COUNT(d), &nd, &files, &more));
-    CHECK(!trash_far_parse(&ta, S("T 1 1 1 1 0\nabcdN 0\nL\n"), false, &l, NULL, 0, &nd, &files, &more));
+    CHECK(!trash_far_parse(&ta, S("T 0 1 1 1 1\nabcdN 0\nL\n"), false, &l, NULL, 0, &nd, &files, &more));
     CHECK(trash_far_parse(&ta, S("M 9\nL\n"), false, &l, NULL, 0, &nd, &files, &more) && l.n == 0 && files == 9 && more);
+    // An X (it couldn't read the trash: before item 6 a malformed answer): nothing there, nothing more.
+    CHECK(trash_far_parse(&ta, S("E 0 0 0 0 0 0 1 0\naT 0 1 1 1 1\nxyz/X 12 3\nwhyL\n"), false, &l, d, COUNT(d), &nd, &files, &more) && l.n == 0 && nd == 0 && !more);
+    CHECK(!trash_far_parse(&ta, S("X 12 3\nwhy"), false, &l, d, COUNT(d), &nd, &files, &more));
+    CHECK(trash_far_parse(&ta, S("D 0 1\nxX 12 3\nwhyL\n"), false, &l, d, COUNT(d), &nd, &files, &more) && nd == 0);
+    CHECK(!trash_far_parse(&ta, S("N -1\nL\n"), false, &l, NULL, 0, &nd, &files, &more) && !trash_far_parse(&ta, S("D 2 1\nxN 0\nL\n"), false, &l, d, COUNT(d), &nd, &files, &more));
+    CHECK(!trash_far_parse(&ta, S("D 0 0\nN 0\nL\n"), false, &l, d, COUNT(d), &nd, &files, &more));
+    CHECK(!trash_far_parse(&ta, S("E 9 0 0 0 0 0 1 0\naT 0 1 1 1 1\nxyz/N 1\nL\n"), false, &l, NULL, 0, &nd, &files, &more));   // (no such kind)
+    CHECK(!trash_far_parse(&ta, S("N 1\nN 1\nL\n"), false, &l, NULL, 0, &nd, &files, &more) && !trash_far_parse(&ta, S("L\n"), false, &l, NULL, 0, &nd, &files, &more));
     free(buf);
     // A .trashinfo whose Path= ends in a name past NAME_MAX (anything can write one on a stick): that
     // item shown by its name in files/, the rest still shown (it failed the parse, and with it the
@@ -2119,7 +2236,8 @@ static void test_trash_far(void)
     free(buf);
 }
 
-// ofx-list --dirs (tree_dirs_serve): the subfolders, sorted, NUL-ended; a link to a folder is one.
+// ofx-list --dirs (tree_dirs_serve): the subfolders, sorted, a record each, read back NUL-ended; a
+// link to a folder is one.
 static void test_tree_dirs_serve(void)
 {
     mkdirs(at("tds/b2")), mkdirs(at("tds/B10")), mkdirs(at("tds/.h")), put(at("tds/f"), "");
@@ -2129,13 +2247,25 @@ static void test_tree_dirs_serve(void)
     FILE *o = open_memstream(&buf, &len);
     CHECK(tree_dirs_serve(o, &ta, at("tds"), false) == 0);
     fclose(o);
-    CHECK(len == 10 && memcmp(buf, "b2\0B10\0lb\0", 10) == 0);
+    CHECK(len == 21 && memcmp(buf, "N 2\nb2N 3\nB10N 2\nlbL\n", 21) == 0);
+    CHECK(tree_dirs_parse(buf, (isize)len - 1) == -1);   // (cut short: not an answer)
+    CHECK(tree_dirs_parse(buf, (isize)len) == 10 && memcmp(buf, "b2\0B10\0lb\0", 10) == 0);
     free(buf);
     o = open_memstream(&buf, &len);
     CHECK(tree_dirs_serve(o, &ta, at("tds/none"), false) == 1);
     fclose(o);
-    CHECK(len == 0);
+    CHECK(len > 4 && memcmp(buf, "X 2 ", 4) == 0 && tree_dirs_parse(buf, (isize)len) == 0);   // (ENOENT: no names)
     free(buf);
+    const char *dbad[] = { "N 3\na/bL\n", "N 0\nL\n", "N 1\nxL\nx", "N 1\nx", "Q 1\nxL\n" };
+    for (int i = 0; i < COUNT(dbad); i++) {
+        char t[32];
+        snprintf(t, sizeof t, "%s", dbad[i]);
+        CHECK(tree_dirs_parse(t, (isize)strlen(t)) == -1);
+    }
+    char xa[] = "N 1\naX 2 1\nxL\n";   // (an X after names: none)
+    CHECK(tree_dirs_parse(xa, (isize)strlen(xa)) == 0);
+    char nul[] = "N 3\na\0bL\n";
+    CHECK(tree_dirs_parse(nul, (isize)sizeof nul - 1) == -1);
 }
 
 // Tree.far_dirs (step 10 D): asked for a far folder open in the tree, never for a local one, nor for
@@ -2238,7 +2368,7 @@ static void test_far_request(void)
     static char *argv[8];
     const char *args[] = { "rename", "/far/d", "a\nb", "", NULL };
     isize n = far_request_put(buf, sizeof buf, args);
-    CHECK(n > 0 && memcmp(buf, "do 4\n6\nrename6\n/far/d3\na\nb0\n", (size_t)n) == 0);
+    CHECK(n == 33 && memcmp(buf, "F 6\nrenameF 6\n/far/dF 3\na\nbF 0\nL\n", (size_t)n) == 0);
     CHECK(far_request_parse(&ta, (Str){ buf, n }, argv, COUNT(argv)) == 4 && strcmp(argv[2], "a\nb") == 0 && argv[3][0] == 0 && !argv[4]);
     for (isize cut = 0; cut < n; cut++) CHECK(far_request_parse(&ta, (Str){ buf, cut }, argv, COUNT(argv)) == -1);
     CHECK(far_request_parse(&ta, (Str){ buf, n }, argv, 4) == -1);   // (more fields than argv holds, with its NULL)
@@ -2248,8 +2378,9 @@ static void test_far_request(void)
     memset(small, 'Z', sizeof small);
     CHECK(far_request_put(small, 12, args) == -1 && small[12] == 'Z');
     CHECK(far_request_put(small, 3, args) == -1);
-    const char *two[] = { "ab", "c", NULL };   // ("do 2\n2\nab" is 9 bytes: cap reached, "c" left)
-    CHECK(far_request_put(small, 9, two) == -1 && far_request_put(small, 12, two) == 12);
+    const char *two[] = { "ab", "c", NULL };   // ("F 2\nabF 1\nc" is 11 bytes: its end left out)
+    CHECK(far_request_put(small, 6, two) == -1 && far_request_put(small, 11, two) == -1 && far_request_put(small, 12, two) == -1);
+    CHECK(far_request_put(small, 13, two) == 13);
     // More fields than a request takes: refused.
     static const char *many[FAR_REQ_FIELDS + 2];
     for (int i = 0; i <= FAR_REQ_FIELDS; i++) many[i] = "x";
@@ -2257,9 +2388,10 @@ static void test_far_request(void)
     CHECK(far_request_put(big, sizeof big, many) == -1);
     many[FAR_REQ_FIELDS] = NULL;
     CHECK(far_request_put(big, sizeof big, many) > 0);
-    CHECK(far_request_parse(&ta, S("do 1\n3\na\0b"), argv, COUNT(argv)) == -1);   // (a NUL: no path holds one)
-    CHECK(far_request_parse(&ta, S("do 0\n"), argv, COUNT(argv)) == -1 && far_request_parse(&ta, S("ok 1\n1\nx"), argv, COUNT(argv)) == -1);
-    CHECK(far_request_parse(&ta, S("do 1\n1\nxy"), argv, COUNT(argv)) == -1);   // (bytes past its end)
+    CHECK(far_request_parse(&ta, (Str){ "F 3\na\0bL\n", 9 }, argv, COUNT(argv)) == -1);   // (a NUL: no path holds one)
+    CHECK(far_request_parse(&ta, S("L\n"), argv, COUNT(argv)) == -1 && far_request_parse(&ta, S("A 1\nF 1\nxL\n"), argv, COUNT(argv)) == -1);
+    CHECK(far_request_parse(&ta, S("F 1\nxL\ny"), argv, COUNT(argv)) == -1);   // (bytes past its end)
+    CHECK(far_request_parse(&ta, S("F 1\nxL\n"), argv, COUNT(argv)) == 1 && strcmp(argv[0], "x") == 0 && !argv[1]);
     // Served from a pipe, as ofx-list reads it: a mkdir there.
     mkdirs(at("freq"));
     const char *mk[] = { "mkdir", at("freq"), "N", NULL };

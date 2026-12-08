@@ -42,7 +42,9 @@ static void *ft_loop(void *arg)
         e = fc_find(&ftree.c, dir, hidden);   // (still there: entries only go in the main thread's ft_names, under the lock)
         // (late: the other folders queued on its drive left unasked, a dying card's expanded tree,
         // each would wait as long again; none, or more than ft_buf holds: shown as before)
-        bool answered = end == FCE_ANSWERED && len < (isize)sizeof ft_buf;
+        isize names = end == FCE_ANSWERED ? tree_dirs_parse(ft_buf, len) : -1;   // (cut short, or a wrong answer: as none)
+        bool answered = names >= 0;
+        len = answered ? names : 0;
         if (e && fc_answer(&ftree.c, e, now_ms(), end == FCE_LATE, answered ? ft_buf : NULL, len)) atomic_store(&ftree.ready, true), wake_main();
     }
     pthread_mutex_unlock(&ftree.mu);

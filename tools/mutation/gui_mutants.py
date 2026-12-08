@@ -998,12 +998,10 @@ MUTANTS = [
     ('gui/folder.c', '        *l = (Listing){ 0 }, app.far_can_write = false, app.far_kept = false;', '        *l = (Listing){ 0 }, app.far_kept = false;', 'f16'),
     ('gui/folder.c', '    fs_sort(l, app.ui.sort);\n    return true;\n}', '    return true;\n}', 'f16'),
     ('gui/folder.c', '    if (app.far_waiting && !far_busy(app.cwd)) {', '    if (0) {', 'net'),
-    ('gui/folder.c', "        while (!ended && (r = far_next(b, &far_scan, &m)) == 1) ended = m.type == 'L' || m.type == 'X';", "        while (!ended && (r = far_next(b, &far_scan, &m)) == 1) ended = m.type == 'L';", 'f16'),
     ('gui/folder.c', '            if (app.far_slow) app.status[0] = 0;   // (its "isn\'t answering" said its last)\n', '', 'f16'),
     ('gui/folder.c', '            app.far_note[0] = 0, app.far_slow = false;\n            return true;', '            return true;', 'f16'),
     ('gui/folder.c', '        if (eof) return far_failed(', '        if (0) return far_failed(', 'f16'),
     ('gui/folder.c', '        if (app.far_slow || now_ms() - app.far_since < FAR_ANSWER_MS) return false;', '        if (app.far_slow) return false;', 'f16'),
-    ('gui/folder.c', "        if (m.type == 'C' && m.v[0] == app.far_cgen && m.v[1] < app.list.n) app.count[m.v[1]] = m.v[2], any = true;", '', 'f16'),
     ('gui/folder.c', '    if (app.far_on) return !app.far_loading && far_count_send(app.far_cgen, i, app.list.e[i].name);\n', '', 'f16'),
     ('gui/folder.c', '    bool on_far = view == UI_VIEW_FOLDER && far_dir(dir);', '    bool on_far = false;', 'f16'),
     ('gui/folder.c', '    if (on_far && !how.far_take && same && app.far_on && app.have_list) {', '    if (0) {', 'net'),   # (retargeted, step D)
@@ -1247,7 +1245,6 @@ MUTANTS = [
     # The milestone's code-health cleanup, step C
     ('gui/far.c', '    far_ms_at = -1;\n', '', 'usb'),
     # The milestone's code-health cleanup, step D
-    ('gui/folder.c', "            int refused = ended && m.type == 'X' ? (int)m.v[0] : 0;", '            int refused = 0;', 'f16'),
     ('gui/folder.c', '    bool here = app.far_on && (strcmp(path, app.cwd) == 0 || (path_parent(up, sizeof up, path) && strcmp(up, app.cwd) == 0));', '    bool here = app.far_on && strcmp(path, app.cwd) == 0;', 'f16'),
     ('gui/folder.c', '    return go_to_in(dir, select, fallback, (GoHow){ .then = then });', '    return go_to_in(dir, select, fallback, (GoHow){ 0 });', 'f16'),
     # The step D review: a new tab on a far folder still loading sets its own way
@@ -1321,7 +1318,6 @@ MUTANTS = [
     ('gui/main.c', '    app.far_relists++;\n    reload();', '    app.far_relists++;', 'f16'),   # (step 10 B1)
     ('gui/folder.c', '            if (!fw.on) app.far_relist_due = now_ms() + far_relist_gap(far_relist_ms(), now_ms() - app.far_since), timer_at(wake_due());', '            if (0) app.far_relist_due = now_ms() + far_relist_gap(far_relist_ms(), now_ms() - app.far_since), timer_at(wake_due());', 'f16'),   # (retargeted, step 10 B1 review)
     ('gui/folder.c', '            if (!fw.on) app.far_relist_due = now_ms() + far_relist_gap(far_relist_ms(), now_ms() - app.far_since), timer_at(wake_due());', '            app.far_relist_due = now_ms() + far_relist_gap(far_relist_ms(), now_ms() - app.far_since), timer_at(wake_due());', 'f16'),   # (retargeted, step 10 B1 review)
-    ('gui/far.c', '            atomic_store(strcmp(line, "git") == 0 ? &watch.git_ready : &watch.list_ready, true), wake_main();', '            wake_main();', 'f16'),   # (step 10 B1; retargeted B2)
     ('gui/far.c', '    if (getenv("OFX_TEST_FAR_INOTIFY")) return true;   // (a test', '    if (0) return true;   // (a test', 'f16'),   # (step 10 B1; retargeted D)
     ('gui/main.c', '    if (far_watch_lost() && app.far_on) app.far_relist_due', '    if (0 && app.far_on) app.far_relist_due', 'f16'),   # (step 10 B1 review)
     ('gui/far.c', '    while (cur < gen && !atomic_compare_exchange_weak(&fw.ended, &cur, gen)) {}\n', '', 'f16'),   # (retargeted, step 10 B1 confirm)
@@ -1334,7 +1330,6 @@ MUTANTS = [
     ('gui/far.c', '        atomic_fetch_add(stops, 1);\n', '', 'f16'),   # (step 10 B2)
     ('gui/git.c', '    if (none && on_far && git_may(app.cwd)) return;   // (no repository', '    if (0) return;   // (no repository', 'f16'),   # (step 10 B2)
     ('gui/git.c', '    if (g->far && g->none) {', '    if (0) {', 'f16'),   # (step 10 B2)
-    ('gui/git.c', '            g->none = g->answered && len == 0;', '            g->none = g->answered && !g->repo;', 'f16'),   # (step 10 B2 review: git out of time there isn't no repository)
     ('gui/git.c', '    watch_git(g->repo && !g->far ? g->gitdir : NULL);', '    watch_git(g->repo ? g->gitdir : NULL);', 'f16'),   # (step 10 B2: ofx adds no watch on a far git folder)
     ('gui/git.c', '    git.sw_far = far_dir(app.cwd);\n', '', 'f16'),   # (step 10 B2)
     ('gui/git.c', 'git.br_far = g->far, git.br_asked = true', 'git.br_asked = true', 'f16'),   # (step 10 B2)
@@ -1411,7 +1406,6 @@ MUTANTS = [
 # plan.md step 10 D: far drives' space by ofx-list --df, a drag inside one far drive moves
 MUTANTS += [
     ('gui/space.c', '            else late[i] = !space_far(path[i], &size[i], &avail[i]);', '            else late[i] = false;', 'f16'),   # (retargeted, step 10's code-health review)
-    ('gui/space.c', '    if (sscanf(buf, "%lld %lld", &sz, &av) == 2 && sz >= 0 && av >= 0) *size = sz, *avail = av;', '    (void)sz, (void)av;', 'f16'),
     ('gui/drag.c', '&& far_drive_of(dir, to, sizeof to) && strcmp(from, to) == 0, true;', ', true;', 'f16'),
     ('gui/drag.c', '        return *same_drive = far_drive_of(dragged.path[0], from, sizeof from) && ', '        return *same_drive = false && ', 'f16'),
 ]
@@ -1465,4 +1459,17 @@ MUTANTS += [
     ('gui/browse.c', 'int n = browse_query(now, &w->stop);', 'int n = browse_query(now, NULL);', 'quitw'),
     ('gui/main.c', '    one_stop(&idb.w), one_stop(&gt.w), one_stop(&browse.w);', '    one_stop(&idb.w);', 'quitw'),
     # (not here: icondb's hold off only races the window's reads of a buffer, which no script can time; fs/worker.c's unit mutants pin hold)
+]
+
+# item 6 of plan.md's "After the line icons": the far readers on one record framing (fs/farrec.c);
+# the first six retargeted from the old framings' lines
+MUTANTS += [
+    ('gui/folder.c', "        while (!ended && (r = far_next(b, &far_scan, &m)) == 1) ended = m.t == 'L' || m.t == 'X';", "        while (!ended && (r = far_next(b, &far_scan, &m)) == 1) ended = m.t == 'L';", 'f16'),
+    ('gui/folder.c', "        if (m.t == 'C' && m.v[0] == app.far_cgen && m.v[1] < app.list.n) app.count[m.v[1]] = m.v[2], any = true;", '', 'f16'),
+    ('gui/folder.c', "            int refused = ended && m.t == 'X' ? (int)m.v[0] : 0;", '            int refused = 0;', 'f16'),
+    ('gui/far.c', "            atomic_store(r.t == 'G' ? &watch.git_ready : &watch.list_ready, true), wake_main();", '            wake_main();', 'f16'),
+    ('gui/git.c', '            g->none = g->answered && far_git_none((Str){ out, len });', '            g->none = g->answered && !g->repo;', 'f16'),
+    ('gui/space.c', '    if (far_df_parse((Str){ buf, len }, &sz, &av)) *size = sz, *avail = av;', '    (void)sz, (void)av;', 'f16'),
+    ('gui/fartree.c', '        isize names = end == FCE_ANSWERED ? tree_dirs_parse(ft_buf, len) : -1;', '        isize names = end == FCE_ANSWERED ? len : -1;', 'f16'),
+    ('gui/watch.c', '    isize lines = got < (isize)sizeof now - 1 ? gvfs_shares_parse(now, got) : -1;', '    isize lines = got;', 'f16'),
 ]

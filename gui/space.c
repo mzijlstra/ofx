@@ -33,14 +33,13 @@ static struct {
 static bool space_far(const char *path, i64 *size, i64 *avail)
 {
     const char *args[] = { "--df", path, NULL };
-    char buf[64];
+    char buf[96];
     isize len;
-    long long sz = 0, av = 0;
+    i64 sz, av;
     *size = *avail = 0;
-    FarChildEnd end = far_child_run(space.exe, path, args, buf, sizeof buf - 1, &len, FAR_DF_MS, 0, far_quit_stop, &(FarQuit){ &space.mu, &space.quit }, false, &space.far_runs, &space.far_stops);
+    FarChildEnd end = far_child_run(space.exe, path, args, buf, sizeof buf, &len, FAR_DF_MS, 0, far_quit_stop, &(FarQuit){ &space.mu, &space.quit }, false, &space.far_runs, &space.far_stops);
     if (end != FCE_ANSWERED) return end != FCE_LATE;
-    buf[len] = 0;
-    if (sscanf(buf, "%lld %lld", &sz, &av) == 2 && sz >= 0 && av >= 0) *size = sz, *avail = av;
+    if (far_df_parse((Str){ buf, len }, &sz, &av)) *size = sz, *avail = av;
     return true;
 }
 
