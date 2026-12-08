@@ -170,7 +170,9 @@ build/ofx: $(SRC) $(RL_OUT)/libraylib.a $(OFX_WL)/stamp Makefile | build
 build/release/ofx: $(SRC) $(RL_OUT)/libraylib.a $(OFX_WL)/stamp Makefile | build/release
 	$(CC) $(CFLAGS) $(VENDOR) $(RELEASE) -o $@ gui/main.c $(LINK)
 
-release: build/release/ofx
+# (the helpers too: ofx runs the ofx-list beside it, so a build/release/ofx tried before install must
+# have its own; item 6 changed their wire, 2026-12-08)
+release: build/release/ofx build/release/ofx-clean build/release/ofx-list build/release/ofx-fm1
 
 # The GUI mutants' build (tools/mutation/gui.py): clang, with the sanitizers as `make` has them,
 # builds main.c in about half gcc's time; Clay's code, a third of the rest, and nanosvg's (about
