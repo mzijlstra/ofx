@@ -73,7 +73,7 @@ static isize trash_far_files(void)
     ArenaMark m = arena_mark(&scratch);
     isize nd, files;
     bool more;
-    ftr_read(&scratch, false, NULL, NULL, 0, &nd, &files, &more);
+    ftr_read(&scratch, false, NULL, NULL, 0, &nd, &files, &more, NULL, 0);
     arena_restore(&scratch, m);
     return files;
 }
@@ -186,8 +186,16 @@ static bool view_list(UiView v, Arena *a, const char *dir, Listing *l, Err *err)
         isize nd, files;
         bool more;
         isize had = l->n;
-        ftr_read(a, app.show_hidden, l, NULL, 0, &nd, &files, &more);   // (the far drives' items, as their children last said: step 10 D)
+        char why[256] = "";
+        ftr_read(a, app.show_hidden, l, NULL, 0, &nd, &files, &more, why, sizeof why);   // (the far drives' items, as their children last said: step 10 D)
         if (l->n > had) fs_sort(l, app.ui.sort);
+        // A drive's trash shown empty but not read (item 6 review's LOW): its reason said when it is
+        // new, or the line is empty (a folder change cleared it), never over what came since (a
+        // Restore's line, at the relist after it); gone from the line once the drive reads again.
+        static char said[256];
+        if (why[0] && (strcmp(why, said) != 0 || !app.status[0])) set_status(true, "%s", why);
+        else if (!why[0] && said[0] && strcmp(app.status, said) == 0) app.status[0] = 0;
+        snprintf(said, sizeof said, "%s", why);
         return true;
     }
     case UI_VIEW_SEARCH: return search_list(a, dir, l, err);

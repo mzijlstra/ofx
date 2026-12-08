@@ -64,3 +64,72 @@ wait-for 3000 faron=0 n=1 sel=card
 key ctrl-i
 wait-for 2000 props=1 propname=card propdone=0 propcount=1 propsaid=not_counted_on_a_removable_drive
 key esc
+# Its trash's child can't read it (a stand-in --trash answering X, renamed in: the card's --watch
+# child runs the real one): the trash view and Empty Trash say why, never "empty" (item 6 review's
+# LOW). u.txt in the card's trash, l.txt in the home one.
+sh cp "$OFX_ROOT/fakes/ofx-list" "$OFX_ROOT/fakes/ofx-list.real" && cp "$OFX_ROOT/fake-unread" "$OFX_ROOT/fakes/ofx-list.new" && mv "$OFX_ROOT/fakes/ofx-list.new" "$OFX_ROOT/fakes/ofx-list"
+sh t="$OFX_ROOT/media/card/.Trash-$(id -u)" && : > "$t/files/u.txt" && printf '[Trash Info]\nPath=u.txt\n' > "$t/info/u.txt.trashinfo"
+sh mkdir -p "$OFX_ROOT/data/Trash/files" "$OFX_ROOT/data/Trash/info" && : > "$OFX_ROOT/data/Trash/files/l.txt" && printf '[Trash Info]\nPath=%s/l.txt\n' "$OFX_ROOT" > "$OFX_ROOT/data/Trash/info/l.txt.trashinfo"
+key tab
+key home
+char j
+expect place=Trash
+key enter
+key esc
+wait-for 3000 trash=1 n=1 sel=l.txt statusbad=1 status=card: its trash couldn't be read: no access
+# The drive reads again: its reason goes at the next listing (m.txt trashed from outside: the home
+# trash's watch lists it again, which asks the card again).
+sh cp "$OFX_ROOT/fakes/ofx-list.real" "$OFX_ROOT/fakes/ofx-list.new" && mv "$OFX_ROOT/fakes/ofx-list.new" "$OFX_ROOT/fakes/ofx-list" && : > "$OFX_ROOT/data/Trash/files/m.txt" && printf '[Trash Info]\nPath=/m.txt\n' > "$OFX_ROOT/data/Trash/info/m.txt.trashinfo"
+wait-for 3000 trash=1 n=3 statusbad=0 status=-
+# Unread again (n.txt the same way), then l.txt restored: its line stays through the listings after
+# it, never the reason again over it (the review's LOW).
+sh cp "$OFX_ROOT/fake-unread" "$OFX_ROOT/fakes/ofx-list.new" && mv "$OFX_ROOT/fakes/ofx-list.new" "$OFX_ROOT/fakes/ofx-list" && : > "$OFX_ROOT/data/Trash/files/n.txt" && printf '[Trash Info]\nPath=/n.txt\n' > "$OFX_ROOT/data/Trash/info/n.txt.trashinfo"
+wait-for 3000 trash=1 n=3 statusbad=1 status=card: its trash couldn't be read: no access
+key home
+expect sel=l.txt
+char r
+wait-for 3000 n=2 statusbad=0 status=Restored
+sh : > "$OFX_ROOT/data/Trash/files/o.txt" && printf '[Trash Info]\nPath=%s/o.txt\n' "$OFX_ROOT" > "$OFX_ROOT/data/Trash/info/o.txt.trashinfo"
+wait-for 3000 n=3 statusbad=0 status=Restored
+sh test -f "$OFX_ROOT/l.txt"
+# Back in the view after a folder change (which empties the line): said again.
+key alt-left
+wait-for 3000 trash=0 statusbad=0
+key alt-right
+wait-for 3000 trash=1 n=3 statusbad=1 status=card: its trash couldn't be read: no access
+# o.txt restored, then the drive reads again (p.txt trashed: a listing): the Restore's line stays.
+key end
+expect sel=o.txt
+char r
+wait-for 3000 n=2 statusbad=0 status=Restored
+sh cp "$OFX_ROOT/fakes/ofx-list.real" "$OFX_ROOT/fakes/ofx-list.new" && mv "$OFX_ROOT/fakes/ofx-list.new" "$OFX_ROOT/fakes/ofx-list" && : > "$OFX_ROOT/data/Trash/files/p.txt" && printf '[Trash Info]\nPath=/p.txt\n' > "$OFX_ROOT/data/Trash/info/p.txt.trashinfo"
+wait-for 3000 n=4 statusbad=0 status=Restored
+# Unread once more (q.txt: a listing), for Empty Trash below.
+sh cp "$OFX_ROOT/fake-unread" "$OFX_ROOT/fakes/ofx-list.new" && mv "$OFX_ROOT/fakes/ofx-list.new" "$OFX_ROOT/fakes/ofx-list" && : > "$OFX_ROOT/data/Trash/files/q.txt" && printf '[Trash Info]\nPath=/q.txt\n' > "$OFX_ROOT/data/Trash/info/q.txt.trashinfo"
+wait-for 3000 n=4 statusbad=1 status=card: its trash couldn't be read: no access
+# Empty Trash from the sidebar, outside the trash view (whose listing would say it again): m, n, p, q
+# goes, u.txt stays, and the job's end says why.
+key alt-left
+wait-for 3000 trash=0 statusbad=0 trashfull=1
+point-side Trash
+right-here
+expect menu=folder
+point-menu empty-it
+click-here
+expect modal=empty
+char y
+wait-for 3000 modal=- job=- statusbad=1 status=Emptied the trash; card: its trash couldn't be read: no access
+sh test -z "$(ls -A "$OFX_ROOT/data/Trash/files")" && test -f "$OFX_ROOT/media/card/.Trash-$(id -u)/files/u.txt"
+# The real child back: Empty Trash takes u.txt, and says only that (no reason left from the job
+# record before).
+sh mv "$OFX_ROOT/fakes/ofx-list.real" "$OFX_ROOT/fakes/ofx-list"
+wait-for 3000 trashfull=1
+point-side Trash
+right-here
+expect menu=folder
+point-menu empty-it
+click-here
+expect modal=empty
+char y
+wait-for 3000 modal=- job=- statusbad=0 status=Emptied the trash
+sh test ! -e "$OFX_ROOT/media/card/.Trash-$(id -u)/files/u.txt"

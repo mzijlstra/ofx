@@ -555,10 +555,11 @@ static char *trash_far_cstr(Arena *a, Str s)
 // deletes into doomed (at most max, never an item without its .trashinfo after it; NULL: not wanted)
 // and *nd, the items in its files/ into *files, *more when Empty Trash can't take them all (the child
 // said so, or max was too few: Empty Trash again for the rest). An X (the child couldn't read it):
-// true, with nothing. False when b isn't all there or is malformed, or a is full (then nothing is
-// kept).
-static bool trash_far_parse(Arena *a, Str b, bool show_hidden, Listing *items, TrashDoomed *doomed, isize max, isize *nd, isize *files, bool *more)
+// true, with nothing, its reason into *why (pointing into b; empty otherwise). False when b isn't all
+// there or is malformed, or a is full (then nothing is kept).
+static bool trash_far_parse(Arena *a, Str b, bool show_hidden, Listing *items, TrashDoomed *doomed, isize max, isize *nd, isize *files, bool *more, Str *why)
 {
+    *why = STR_EMPTY;
     ArenaMark mark = arena_mark(a);
     isize at = 0, cap = 64, n = 0, hidden = 0;
     *nd = *files = 0, *more = false;
@@ -577,7 +578,9 @@ static bool trash_far_parse(Arena *a, Str b, bool show_hidden, Listing *items, T
             *files = 0, *nd = 0, *more = false;
             arena_restore(a, mark);
             if (items) *items = (Listing){ 0 };
+            Str reason = r.s[0];
             if (far_rec_next(b, &at, TRASH_FAR_SHAPES, PATH_MAX - 1, &r) != 1 || r.t != 'L') goto bad;
+            *why = reason;
             return true;
         }
         if (r.t == 'N' || r.t == 'M') {

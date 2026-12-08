@@ -325,10 +325,12 @@ static void trash_empty(void)
     trash_scan(false);
     isize n, nf, files;
     bool all = trash_empty_items(&emptya, &trashd, doomed_all, EMPTY_MAX, &n), more;
-    ftr_read(&emptya, false, NULL, doomed_all + n, EMPTY_MAX - n, &nf, &files, &more);   // (a far drive's: its child's list, step 10 D)
+    char why[256] = "";
+    ftr_read(&emptya, false, NULL, doomed_all + n, EMPTY_MAX - n, &nf, &files, &more, why, sizeof why);   // (a far drive's: its child's list, step 10 D)
     n += nf, all = all && !more;
     if (n == 0) {
-        set_status(false, "The trash is empty");
+        if (why[0]) set_status(true, "%s", why);   // (not "empty": that drive's wasn't seen; item 6 review's LOW)
+        else set_status(false, "The trash is empty");
         return;
     }
     // A job per CLIP_PATHS_MAX items, never between an item and its .trashinfo.
@@ -341,9 +343,10 @@ static void trash_empty(void)
         job_submit(r, JOB_DELETE, k);
         r->trash = JOB_TRASH_EMPTY;
         snprintf(r->label, sizeof r->label, "Emptying the trash");
+        // What its end says beside "Emptied the trash", each chunk's (they may end in any order).
+        snprintf(r->tail, sizeof r->tail, "%s%s%s", why, why[0] && !all ? "; " : "", all ? "" : "more in it than ofx empties at once: Empty Trash again for the rest");   // (why: item 6 review's LOW)
         at += k;
     }
-    if (!all) set_status(true, "More in the trash than ofx empties at once: Empty Trash again for the rest");
 }
 
 // A far drive's items restored by its ofx-list --do restore (step 10 D): what the local ones did, kept

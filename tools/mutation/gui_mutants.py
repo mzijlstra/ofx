@@ -1423,8 +1423,21 @@ MUTANTS += [
 MUTANTS += [
     ('gui/folder.c', '        else if (!far_no_trash(p)) farm[nf++] = p;', '', 'f16'),
     ('gui/folder.c', '    return trash_far_files() > 0;', '    return false;', 'f16'),
-    ('gui/folder.c', '        ftr_read(a, app.show_hidden, l, NULL, 0, &nd, &files, &more);', '', 'f16'),
-    ('gui/actions.c', '    ftr_read(&emptya, false, NULL, doomed_all + n, EMPTY_MAX - n, &nf, &files, &more);', '    nf = 0, more = false, (void)files;', 'f16'),
+    ('gui/folder.c', '        ftr_read(a, app.show_hidden, l, NULL, 0, &nd, &files, &more, why, sizeof why);', '        why[0] = 0;', 'f16'),
+    ('gui/actions.c', '    ftr_read(&emptya, false, NULL, doomed_all + n, EMPTY_MAX - n, &nf, &files, &more, why, sizeof why);', '    nf = 0, more = false, why[0] = 0, (void)files;', 'f16'),
+    # A far trash its child couldn't read (item 6 review's LOW): the trash view and Empty Trash's end say why (f16t).
+    ('gui/fartrash.c', '        if (why && !why[0] && unread.len) snprintf(why, cap, "%.*s: its trash couldn\'t be read: %.*s", STR_ARG(far_who(fe->key)), STR_ARG(unread));', '', 'f16'),
+    # (ftr_read's `if (why) why[0] = 0;` has none: without it why is the caller's uninitialized stack, which ASan doesn't see and no script can make dirty on purpose)
+    ('gui/folder.c', '        if (why[0] && (strcmp(why, said) != 0 || !app.status[0])) set_status(true, "%s", why);', '        if (0) set_status(true, "%s", why);', 'f16'),
+    ('gui/folder.c', '        if (why[0] && (strcmp(why, said) != 0 || !app.status[0])) set_status(true, "%s", why);', '        if (why[0]) set_status(true, "%s", why);', 'f16'),
+    ('gui/folder.c', '        if (why[0] && (strcmp(why, said) != 0 || !app.status[0])) set_status(true, "%s", why);', '        if (why[0] && strcmp(why, said) != 0) set_status(true, "%s", why);', 'f16'),
+    ('gui/folder.c', '        else if (!why[0] && said[0] && strcmp(app.status, said) == 0) app.status[0] = 0;', '        else if (0) app.status[0] = 0;', 'f16'),
+    ('gui/folder.c', '        else if (!why[0] && said[0] && strcmp(app.status, said) == 0) app.status[0] = 0;', '        else if (!why[0] && said[0]) app.status[0] = 0;', 'f16'),
+    ('gui/folder.c', '        snprintf(said, sizeof said, "%s", why);\n', '', 'f16'),
+    ('gui/actions.c', 'snprintf(r->tail, sizeof r->tail, "%s%s%s", why, ', 'snprintf(r->tail, sizeof r->tail, "%s%s%s", "", ', 'f16'),
+    ('gui/jobs.c', ', r->trash = 0, r->tail[0] = 0;', ', r->trash = 0;', 'f16'),
+    ('gui/jobs.c', '    set_status(j->errors > 0 || told, "%s", msg);', '    set_status(j->errors > 0, "%s", msg);', 'f16'),
+    ('gui/jobs.c', '    if (told) k = snprintf(msg, sizeof msg, "Emptied the trash; %s", r->tail);\n    else if', '    if', 'f16'),
     ('gui/actions.c', '        if (e->trash->top[0] && far_dir(e->trash->file)) {', '        if (0) {', 'f16'),
     ('gui/main.c', '        trash_state_as(false), dirty = true;\n        if (app.ui.view == UI_VIEW_TRASH) reload();', '        dirty = true;', 'f16'),
     # (dropped, step 10's code-health review: a new far drive's trash read at once when the caller didn't ask; every caller that adds one asks too, so no script tells them apart)

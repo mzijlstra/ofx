@@ -551,6 +551,9 @@ fresh f16t; card_tree; mkdir -p "$T/media/card/sub" "$T/media/card/sub2"
 : > "$T/media/card/a.txt"
 mkdir -p "$T/media/card/.Trash-$(id -u)/files" "$T/media/card/.Trash-$(id -u)/info"; : > "$T/media/card/.Trash-$(id -u)/files/t.txt"
 printf '[Trash Info]\nPath=t.txt\nDeletionDate=2026-11-20T10:00:00\n' > "$T/media/card/.Trash-$(id -u)/info/t.txt.trashinfo"
+# A stand-in for --trash whose child couldn't read the drive's trash (an X, its reason "no access"),
+# else the real one beside it (the script swaps it in).
+printf '#!/bin/sh\nif [ "$1" = --trash ]; then printf "X 5 9\\nno accessL\\n"; exit 1; fi\nexec "$(dirname "$0")/ofx-list.real" "$@"\n' > "$T/fake-unread"; chmod +x "$T/fake-unread"
 rs f16t OFX_TEST_MEDIA="$T/media" OFX_TEST_MOUNTINFO="$T/mountinfo" OFX_TEST_SYSBLOCK="$T/sys/class/block" -- "$T/media/card"
 # f16m (step 10's code-health review): an empty mount list, so no search (no far drive can be told).
 fresh f16m; mkdir -p "$T/tree/d"; : > "$T/tree/d/a.txt"; : > "$T/mountinfo"

@@ -2126,8 +2126,9 @@ static void test_trash_far(void)
     static TrashDoomed d[16];
     isize nd, files;
     bool more;
-    CHECK(trash_far_parse(&ta, b, false, &l, d, COUNT(d), &nd, &files, &more));
-    CHECK(l.n == 1 && l.hidden == 1 && files == 4 && !more && nd == 8);
+    Str why;
+    CHECK(trash_far_parse(&ta, b, false, &l, d, COUNT(d), &nd, &files, &more, &why));
+    CHECK(l.n == 1 && l.hidden == 1 && files == 4 && !more && nd == 8 && why.len == 0);
     if (l.n == 1) {
         CHECK(str_eq(l.e[0].name, S("a.txt")) && l.e[0].size == 4 && l.e[0].kind == K_FILE && l.e[0].trash);
         CHECK(l.e[0].trash && strcmp(l.e[0].trash->from, arena_sprintf(&ta, "%s/sub/a.txt", mount)) == 0 && strcmp(l.e[0].trash->top, mount) == 0);
@@ -2145,23 +2146,23 @@ static void test_trash_far(void)
         for (size_t i = 0; i + w <= len; i++) seen += memcmp(buf + i, ONCE[k], w) == 0;
         CHECK(seen == 1);
     }
-    CHECK(trash_far_parse(&ta, b, true, &l, NULL, 0, &nd, &files, &more) && l.n == 2 && l.hidden == 1 && nd == 0);
+    CHECK(trash_far_parse(&ta, b, true, &l, NULL, 0, &nd, &files, &more, &why) && l.n == 2 && l.hidden == 1 && nd == 0);
     // Too few places for what Empty Trash deletes: what fits, "more", never an item without its
     // .trashinfo after it. At 3 the first pair, the second waiting; at 6 the pairs, then lone and odd
     // in readdir's order: odd taken last waits with its .trashinfo (5), or both fit before lone (6).
-    CHECK(trash_far_parse(&ta, b, false, &l, d, 3, &nd, &files, &more) && more && nd == 2 && !d[0].after_ok && d[1].after_ok && files == 4);
-    CHECK(trash_far_parse(&ta, b, false, &l, d, 6, &nd, &files, &more) && more && (nd == 5 || nd == 6));
+    CHECK(trash_far_parse(&ta, b, false, &l, d, 3, &nd, &files, &more, &why) && more && nd == 2 && !d[0].after_ok && d[1].after_ok && files == 4);
+    CHECK(trash_far_parse(&ta, b, false, &l, d, 6, &nd, &files, &more, &why) && more && (nd == 5 || nd == 6));
     for (isize i = 0; i < nd; i++) {
         CHECK(!d[i].after_ok || (i > 0 && !d[i - 1].after_ok));
         if (str_ends_with(str_from_c(d[i].path), S("/files/odd"))) CHECK(i + 1 < nd && d[i + 1].after_ok);
     }
-    CHECK(trash_far_parse(&ta, b, false, &l, d, 8, &nd, &files, &more) && !more && nd == 8);
+    CHECK(trash_far_parse(&ta, b, false, &l, d, 8, &nd, &files, &more, &why) && !more && nd == 8);
     // The same rule on an answer written here: an item's D taken last waits with its .trashinfo's.
-    CHECK(trash_far_parse(&ta, S("D 0 1\nxD 1 1\nyN 0\nL\n"), false, &l, d, 1, &nd, &files, &more) && nd == 0 && more);
-    CHECK(trash_far_parse(&ta, S("D 0 1\nxD 1 1\nyN 0\nL\n"), false, &l, d, 2, &nd, &files, &more) && nd == 2 && !more && d[1].after_ok);
-    CHECK(trash_far_parse(&ta, S("D 0 1\nwD 0 1\nxD 1 1\nyD 1 1\nzN 0\nL\n"), false, &l, d, 2, &nd, &files, &more) && nd == 1 && more && strcmp(d[0].path, "w") == 0);
+    CHECK(trash_far_parse(&ta, S("D 0 1\nxD 1 1\nyN 0\nL\n"), false, &l, d, 1, &nd, &files, &more, &why) && nd == 0 && more);
+    CHECK(trash_far_parse(&ta, S("D 0 1\nxD 1 1\nyN 0\nL\n"), false, &l, d, 2, &nd, &files, &more, &why) && nd == 2 && !more && d[1].after_ok);
+    CHECK(trash_far_parse(&ta, S("D 0 1\nwD 0 1\nxD 1 1\nyD 1 1\nzN 0\nL\n"), false, &l, d, 2, &nd, &files, &more, &why) && nd == 1 && more && strcmp(d[0].path, "w") == 0);
     // A T's pair taken last is whole: a D after it, past max, gives back nothing of it.
-    CHECK(trash_far_parse(&ta, S("D 0 1\nwD 1 1\nxE 0 0 0 0 0 0 1 0\naT 1 1 1 1 1\nfiftD 1 1\nyN 0\nL\n"), false, &l, d, 4, &nd, &files, &more) && nd == 4 && more && d[3].after_ok);
+    CHECK(trash_far_parse(&ta, S("D 0 1\nwD 1 1\nxE 0 0 0 0 0 0 1 0\naT 1 1 1 1 1\nfiftD 1 1\nyN 0\nL\n"), false, &l, d, 4, &nd, &files, &more, &why) && nd == 4 && more && d[3].after_ok);
     // The arena out of room for a path (a long trash fills Empty Trash's memory before its max):
     // the same rule, what fits and "more", a pair both or neither; never the whole drive refused.
     {
@@ -2173,41 +2174,42 @@ static void test_trash_far(void)
         for (int k = 0; k < 3; k++) wl += snprintf(w + wl, sizeof w - (size_t)wl, "E 0 0 0 0 0 0 1 0\nnT 1 24 24 1 1\n%s%sft", p24, p24);
         wl += snprintf(w + wl, sizeof w - (size_t)wl, "N 3\nL\n");
         arena_init(&sa, "trash far room", room, sizeof room);
-        CHECK(trash_far_parse(&sa, (Str){ w, wl }, false, NULL, d, COUNT(d), &nd, &files, &more) && more && nd == 4 && d[1].after_ok && d[3].after_ok && files == 3);
+        CHECK(trash_far_parse(&sa, (Str){ w, wl }, false, NULL, d, COUNT(d), &nd, &files, &more, &why) && more && nd == 4 && d[1].after_ok && d[3].after_ok && files == 3);
         // Room for its file, not its .trashinfo: neither taken, the file's bytes given back.
         arena_init(&sa, "trash far room", room, 40);
-        CHECK(trash_far_parse(&sa, (Str){ w, wl }, false, NULL, d, COUNT(d), &nd, &files, &more) && more && nd == 0 && sa.used == 0);
+        CHECK(trash_far_parse(&sa, (Str){ w, wl }, false, NULL, d, COUNT(d), &nd, &files, &more, &why) && more && nd == 0 && sa.used == 0);
         // No room for its file but for a shorter .trashinfo: still neither.
         arena_init(&sa, "trash far room", room, 10);
-        CHECK(trash_far_parse(&sa, S("E 0 0 0 0 0 0 1 0\nnT 1 24 1 1 1\nabcdefghijklmnopqrstuvwxiftN 1\nL\n"), false, NULL, d, COUNT(d), &nd, &files, &more) && more && nd == 0);
+        CHECK(trash_far_parse(&sa, S("E 0 0 0 0 0 0 1 0\nnT 1 24 1 1 1\nabcdefghijklmnopqrstuvwxiftN 1\nL\n"), false, NULL, d, COUNT(d), &nd, &files, &more, &why) && more && nd == 0);
         wl = 0;
         for (int k = 0; k < 2; k++) wl += snprintf(w + wl, sizeof w - (size_t)wl, "D 0 24\n%sD 1 24\n%s", p24, p24);
         wl += snprintf(w + wl, sizeof w - (size_t)wl, "N 0\nL\n");
         arena_init(&sa, "trash far room", room, 75);
-        CHECK(trash_far_parse(&sa, (Str){ w, wl }, false, NULL, d, COUNT(d), &nd, &files, &more) && more && nd == 2 && !d[0].after_ok && d[1].after_ok);
+        CHECK(trash_far_parse(&sa, (Str){ w, wl }, false, NULL, d, COUNT(d), &nd, &files, &more, &why) && more && nd == 2 && !d[0].after_ok && d[1].after_ok);
         arena_init(&sa, "trash far room", room, 100);
-        CHECK(trash_far_parse(&sa, (Str){ w, wl }, false, NULL, d, COUNT(d), &nd, &files, &more) && !more && nd == 4);
+        CHECK(trash_far_parse(&sa, (Str){ w, wl }, false, NULL, d, COUNT(d), &nd, &files, &more, &why) && !more && nd == 4);
     }
     // An E with no T after it, before another: malformed; with its T: one item.
-    CHECK(!trash_far_parse(&ta, S("E 0 0 0 0 0 0 1 0\naE 0 0 0 0 0 0 1 0\nbT 0 1 1 1 1\nxyz/N 1\nL\n"), false, &l, NULL, 0, &nd, &files, &more));
-    CHECK(trash_far_parse(&ta, S("E 0 0 0 0 0 0 1 0\naT 0 1 1 1 1\nxyz/N 1\nL\n"), false, &l, NULL, 0, &nd, &files, &more) && l.n == 1 && files == 1);
+    CHECK(!trash_far_parse(&ta, S("E 0 0 0 0 0 0 1 0\naE 0 0 0 0 0 0 1 0\nbT 0 1 1 1 1\nxyz/N 1\nL\n"), false, &l, NULL, 0, &nd, &files, &more, &why));
+    CHECK(trash_far_parse(&ta, S("E 0 0 0 0 0 0 1 0\naT 0 1 1 1 1\nxyz/N 1\nL\n"), false, &l, NULL, 0, &nd, &files, &more, &why) && l.n == 1 && files == 1);
     // A T's doomed is 0 or 1; its four numbers alone (the old wire): malformed.
-    CHECK(!trash_far_parse(&ta, S("E 0 0 0 0 0 0 1 0\naT 2 1 1 1 1\nxyz/N 1\nL\n"), false, &l, NULL, 0, &nd, &files, &more));
-    CHECK(!trash_far_parse(&ta, S("E 0 0 0 0 0 0 1 0\naT 1 1 1 1\nxyz/N 1\nL\n"), false, &l, NULL, 0, &nd, &files, &more));
+    CHECK(!trash_far_parse(&ta, S("E 0 0 0 0 0 0 1 0\naT 2 1 1 1 1\nxyz/N 1\nL\n"), false, &l, NULL, 0, &nd, &files, &more, &why));
+    CHECK(!trash_far_parse(&ta, S("E 0 0 0 0 0 0 1 0\naT 1 1 1 1\nxyz/N 1\nL\n"), false, &l, NULL, 0, &nd, &files, &more, &why));
     // A T with no top (a far drive's item always has one: Restore checks it came from there): nothing.
-    CHECK(!trash_far_parse(&ta, S("E 0 0 0 0 0 0 1 0\naT 0 1 1 1 0\nxyzN 1\nL\n"), false, &l, NULL, 0, &nd, &files, &more));
+    CHECK(!trash_far_parse(&ta, S("E 0 0 0 0 0 0 1 0\naT 0 1 1 1 0\nxyzN 1\nL\n"), false, &l, NULL, 0, &nd, &files, &more, &why));
     // Cut anywhere before its end, or a T without its E: nothing.
-    for (size_t cut = 0; cut + 1 < len; cut += 7) CHECK(!trash_far_parse(&ta, (Str){ buf, (isize)cut }, false, &l, d, COUNT(d), &nd, &files, &more));
-    CHECK(!trash_far_parse(&ta, S("T 0 1 1 1 1\nabcdN 0\nL\n"), false, &l, NULL, 0, &nd, &files, &more));
-    CHECK(trash_far_parse(&ta, S("M 9\nL\n"), false, &l, NULL, 0, &nd, &files, &more) && l.n == 0 && files == 9 && more);
+    for (size_t cut = 0; cut + 1 < len; cut += 7) CHECK(!trash_far_parse(&ta, (Str){ buf, (isize)cut }, false, &l, d, COUNT(d), &nd, &files, &more, &why));
+    CHECK(!trash_far_parse(&ta, S("T 0 1 1 1 1\nabcdN 0\nL\n"), false, &l, NULL, 0, &nd, &files, &more, &why));
+    CHECK(trash_far_parse(&ta, S("M 9\nL\n"), false, &l, NULL, 0, &nd, &files, &more, &why) && l.n == 0 && files == 9 && more && why.len == 0);
     // An X (it couldn't read the trash: before item 6 a malformed answer): nothing there, nothing more.
-    CHECK(trash_far_parse(&ta, S("E 0 0 0 0 0 0 1 0\naT 0 1 1 1 1\nxyz/X 12 3\nwhyL\n"), false, &l, d, COUNT(d), &nd, &files, &more) && l.n == 0 && nd == 0 && !more);
-    CHECK(!trash_far_parse(&ta, S("X 12 3\nwhy"), false, &l, d, COUNT(d), &nd, &files, &more));
-    CHECK(trash_far_parse(&ta, S("D 0 1\nxX 12 3\nwhyL\n"), false, &l, d, COUNT(d), &nd, &files, &more) && nd == 0);
-    CHECK(!trash_far_parse(&ta, S("N -1\nL\n"), false, &l, NULL, 0, &nd, &files, &more) && !trash_far_parse(&ta, S("D 2 1\nxN 0\nL\n"), false, &l, d, COUNT(d), &nd, &files, &more));
-    CHECK(!trash_far_parse(&ta, S("D 0 0\nN 0\nL\n"), false, &l, d, COUNT(d), &nd, &files, &more));
-    CHECK(!trash_far_parse(&ta, S("E 9 0 0 0 0 0 1 0\naT 0 1 1 1 1\nxyz/N 1\nL\n"), false, &l, NULL, 0, &nd, &files, &more));   // (no such kind)
-    CHECK(!trash_far_parse(&ta, S("N 1\nN 1\nL\n"), false, &l, NULL, 0, &nd, &files, &more) && !trash_far_parse(&ta, S("L\n"), false, &l, NULL, 0, &nd, &files, &more));
+    CHECK(trash_far_parse(&ta, S("E 0 0 0 0 0 0 1 0\naT 0 1 1 1 1\nxyz/X 12 3\nwhyL\n"), false, &l, d, COUNT(d), &nd, &files, &more, &why) && l.n == 0 && nd == 0 && !more && str_eq(why, S("why")));
+    CHECK(!trash_far_parse(&ta, S("X 12 3\nwhy"), false, &l, d, COUNT(d), &nd, &files, &more, &why));
+    CHECK(trash_far_parse(&ta, S("D 0 1\nxX 12 3\nwhyL\n"), false, &l, d, COUNT(d), &nd, &files, &more, &why) && nd == 0 && str_eq(why, S("why")));
+    CHECK(trash_far_parse(&ta, S("N 1\nL\n"), false, &l, NULL, 0, &nd, &files, &more, &why) && why.len == 0);   // (no reason left from the X before)
+    CHECK(!trash_far_parse(&ta, S("N -1\nL\n"), false, &l, NULL, 0, &nd, &files, &more, &why) && !trash_far_parse(&ta, S("D 2 1\nxN 0\nL\n"), false, &l, d, COUNT(d), &nd, &files, &more, &why));
+    CHECK(!trash_far_parse(&ta, S("D 0 0\nN 0\nL\n"), false, &l, d, COUNT(d), &nd, &files, &more, &why));
+    CHECK(!trash_far_parse(&ta, S("E 9 0 0 0 0 0 1 0\naT 0 1 1 1 1\nxyz/N 1\nL\n"), false, &l, NULL, 0, &nd, &files, &more, &why));   // (no such kind)
+    CHECK(!trash_far_parse(&ta, S("N 1\nN 1\nL\n"), false, &l, NULL, 0, &nd, &files, &more, &why) && !trash_far_parse(&ta, S("L\n"), false, &l, NULL, 0, &nd, &files, &more, &why));
     free(buf);
     // A .trashinfo whose Path= ends in a name past NAME_MAX (anything can write one on a stick): that
     // item shown by its name in files/, the rest still shown (it failed the parse, and with it the
@@ -2224,7 +2226,7 @@ static void test_trash_far(void)
     o = open_memstream(&buf, &len);
     CHECK(trash_far_serve(o, &ta, at("ftd/odd")) == 0);
     fclose(o);
-    CHECK(trash_far_parse(&ta, (Str){ buf, (isize)len }, true, &l, NULL, 0, &nd, &files, &more) && l.n == 2);
+    CHECK(trash_far_parse(&ta, (Str){ buf, (isize)len }, true, &l, NULL, 0, &nd, &files, &more, &why) && l.n == 2);
     for (isize i = 0; i < l.n; i++) CHECK(str_eq(l.e[i].name, S("long")) || str_eq(l.e[i].name, S("b.txt")));
     free(buf);
     // A drive with no trash: none, and nothing to delete.
@@ -2232,7 +2234,7 @@ static void test_trash_far(void)
     o = open_memstream(&buf, &len);
     CHECK(trash_far_serve(o, &ta, at("ftd/bare")) == 0);
     fclose(o);
-    CHECK(trash_far_parse(&ta, (Str){ buf, (isize)len }, true, &l, d, COUNT(d), &nd, &files, &more) && l.n == 0 && nd == 0 && files == 0);
+    CHECK(trash_far_parse(&ta, (Str){ buf, (isize)len }, true, &l, d, COUNT(d), &nd, &files, &more, &why) && l.n == 0 && nd == 0 && files == 0);
     free(buf);
 }
 

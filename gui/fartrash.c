@@ -89,10 +89,12 @@ static void ftr_set(const char *const *mounts, int n, bool ask)
 // What the far trashes hold, as their children last said: their items appended to l (from a; dot-
 // named ones counted in hidden, shown when show_hidden), what Empty Trash deletes into doomed (NULL:
 // not wanted; *nd, at most max, *more when they didn't all fit or a child said more), the items in
-// their files/ into *files. Main thread.
-static void ftr_read(Arena *a, bool show_hidden, Listing *l, TrashDoomed *doomed, isize max, isize *nd, isize *files, bool *more)
+// their files/ into *files; why (cap bytes, NULL: not wanted) the first drive's that its child
+// couldn't read, and its reason ("" none). Main thread.
+static void ftr_read(Arena *a, bool show_hidden, Listing *l, TrashDoomed *doomed, isize max, isize *nd, isize *files, bool *more, char *why, size_t cap)
 {
     *nd = *files = 0, *more = false;
+    if (why) why[0] = 0;
     pthread_mutex_lock(&ftrash.mu);
     for (int i = 0; i < ftrash.c.n; i++) {
         const FcEntry *fe = &ftrash.c.e[i];
@@ -100,11 +102,13 @@ static void ftr_read(Arena *a, bool show_hidden, Listing *l, TrashDoomed *doomed
         Listing got;
         isize d, f;
         bool m;
-        if (!trash_far_parse(a, (Str){ fe->text, fe->len }, show_hidden, l ? &got : NULL, doomed ? doomed + *nd : NULL, max - *nd, &d, &f, &m)) {
+        Str unread;
+        if (!trash_far_parse(a, (Str){ fe->text, fe->len }, show_hidden, l ? &got : NULL, doomed ? doomed + *nd : NULL, max - *nd, &d, &f, &m, &unread)) {
             *more = *more || doomed != NULL;   // (didn't fit: Empty Trash again for the rest)
             continue;
         }
         *nd += d, *files += f, *more = *more || m;
+        if (why && !why[0] && unread.len) snprintf(why, cap, "%.*s: its trash couldn't be read: %.*s", STR_ARG(far_who(fe->key)), STR_ARG(unread));
         if (!l || got.n == 0) {
             if (l) l->hidden += got.hidden;
             continue;

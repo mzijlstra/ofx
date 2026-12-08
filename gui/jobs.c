@@ -20,6 +20,7 @@ typedef struct {
     u32     own_gen;        // own_gen when it was asked for
     u32     undo_gen;       // undo_gen then: a newer action's undo record wins over this job's
     char    label[200];     // "Copying 12 items to bdir"
+    char    tail[400];      // Empty Trash's: what its end adds to "Emptied the trash" ("" none; a far drive's trash unread, more left)
     int     worker;         // its buffer, while it runs
     pthread_t thread;
     JobLine line;
@@ -138,7 +139,7 @@ static JobRec *job_new(void)
         JobRec *r = &job_recs[i];
         if (r->id) continue;
         arena_init(&r->arena, "job", job_rec_mem[i], sizeof job_rec_mem[i]);
-        r->reverse = false, r->own_cut = false, r->own_gen = 0, r->trash = 0;
+        r->reverse = false, r->own_cut = false, r->own_gen = 0, r->trash = 0, r->tail[0] = 0;
         return r;
     }
     app.ui.full_told = true;
@@ -277,13 +278,15 @@ static void job_finish(JobRec *r)
     int k;
     isize shown_n = j->n;
     if (r->trash == JOB_TRASH_ITEMS) done /= 2, shown_n /= 2;   // the .trashinfo files go uncounted
-    if (r->trash == JOB_TRASH_EMPTY) k = snprintf(msg, sizeof msg, atomic_load(&j->cancel) ? "Emptying the trash cancelled" : "Emptied the trash");
+    bool told = r->trash == JOB_TRASH_EMPTY && r->tail[0] && !atomic_load(&j->cancel);   // (what Empty Trash didn't reach)
+    if (told) k = snprintf(msg, sizeof msg, "Emptied the trash; %s", r->tail);
+    else if (r->trash == JOB_TRASH_EMPTY) k = snprintf(msg, sizeof msg, atomic_load(&j->cancel) ? "Emptying the trash cancelled" : "Emptied the trash");
     else if (atomic_load(&j->cancel)) k = snprintf(msg, sizeof msg, "%s cancelled after %td of %td %s", STOPPED[j->kind], done, shown_n, items(shown_n));
     else k = snprintf(msg, sizeof msg, "%s %td %s", DONE[j->kind], done, items(done));
     if (k > 0 && j->skipped) k += snprintf(msg + k, sizeof msg - (size_t)k, ", %td skipped", j->skipped);
     if (k > 0 && j->errors) snprintf(msg + k, sizeof msg - (size_t)k, "; %td failed: %s", j->errors, j->err);
     else if (k > 0 && j->note[0] && (size_t)k < sizeof msg) snprintf(msg + k, sizeof msg - (size_t)k, " (%s)", j->note);
-    set_status(j->errors > 0, "%s", msg);
+    set_status(j->errors > 0 || told, "%s", msg);
 
     // The undo record: what the job made new (copies) or moved whole; the rest can't go back. The
     // job that finished last is the one Ctrl+Z undoes, unless a trash, rename, new folder or undo

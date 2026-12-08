@@ -1002,9 +1002,13 @@ order is the recommendation, Michael's to change.
    files: the listing the same, 51,993 bytes; a search 2 bytes less; a --do answer of three fields
    7 more). Unit mutants on the protocols' code: the old framings' 117 went with it, 149 new, all
    killed (about 20 new test cases, two checks found redundant and simplified); GUI mutants: 8, all
-   killed by f16. Left open (reviewer-2's LOW): a far trash the child couldn't read (X, only out of
-   memory there) shows as empty and Empty Trash says it finished; its reason belongs on the status
-   line.
+   killed by f16. Reviewer-2's LOW, closed after the merge (2026-12-08): a far trash the child
+   couldn't read (X, only out of memory there) showed as empty and Empty Trash said it finished.
+   Now the trash view's status line says which drive's trash couldn't be read and why, and so does
+   Empty Trash's end ("Emptied the trash; card: its trash couldn't be read: …"); its "more than ofx
+   empties at once" note moved there too, as the job's own end had replaced it at once. The view
+   says the reason when it is new or the line is empty, never over a later line (a Restore's), and
+   takes it off once the drive reads again. f16t checks it all with a stand-in --trash answering X.
 
 ## F16 design: network shares (2026-11-09; Michael's answers the same day)
 
